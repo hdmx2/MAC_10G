@@ -130,11 +130,18 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 **详细要求**:
 - F-003.1: 支持 IEEE 802.3 Clause 49 10GBASE-R PCS 64B/66B 编码接口
 - F-003.2: PCS 接口时钟 322.265625MHz（66-bit / 32-bit 可选宽度）
-- F-003.3: 支持 Xilinx 10G/25G Ethernet Subsystem IP（BASE-R 模式）无缝对接
+- F-003.3: **10GBASE-R PCS/PMA 完全自主RTL设计实现**（含64B/66B编解码、自同步加扰/解扰、Gearbox、块同步、BER监测），不得使用Xilinx IP核
+  - F-003.3.1: **64B/66B 编码器（pcs_64b66b_enc）**：将 XGMII 64-bit 数据 + 8-bit 控制字符编码为 66-bit 块。同步头（Sync Header）：01=纯数据块，10=控制块。控制字符映射符合 IEEE 802.3 Clause 49 Table 49-1（/S/=0xFB, /T/=0xFD, /I/=0x07, /E/=0xFE, /O/=0x9C）
+  - F-003.3.2: **64B/66B 解码器（pcs_64b66b_dec）**：将 66-bit 块解码还原为 XGMII 64-bit 数据 + 8-bit 控制字符，反向控制字符映射
+  - F-003.3.3: **自同步加扰器（pcs_scrambler）**：符合 IEEE 802.3 Clause 49.2.6，生成多项式 G(x)=x^58+x^39+1，58-bit LFSR 自同步架构。TX 路径对 64-bit payload 加扰，RX 路径解扰
+  - F-003.3.4: **自同步解扰器（pcs_descrambler）**：RX 路径逆向自同步解扰，多项式同上，接收数据直接驱动 LFSR 反馈
+  - F-003.3.5: **Gearbox 位宽转换（pcs_gearbox）**：TX 方向 66-bit @ 322.265625MHz → 32/40-bit SerDes 接口；RX 方向 32/40-bit → 66-bit。含异步 FIFO 缓冲，处理 66→32 的跨时钟域位宽不匹配
+  - F-003.3.6: **块同步 FSM（pcs_block_sync）**：符合 IEEE 802.3 Clause 49 图 49-12 状态机。状态：LOCK_0 → LOCK_1 → LOCK_2 → LOCK_3 → 64_GOOD → 64_BAD（回退）。在 RX 66-bit 流中搜索有效同步头（01/10），2-bit 移位寄存器滑动窗口匹配，锁定后持续监控
+  - F-003.3.7: **BER 监测器（pcs_ber_monitor）**：基于滑动窗口的误码率监测。窗口大小可配置（默认 10^12 比特），误码计数超过阈值（默认 10^-4）触发 hi_ber 告警。监测同步头错误、无效控制字符等异常
 - F-003.4: 弹性缓冲（Elastic Buffer）管理 XGMII 与 PCS 时钟域差异（±100ppm）
 - F-003.5: RX 侧支持 64B/66B 块同步状态指示反馈
 
-**验收标准**: 与 Xilinx 10G Ethernet Subsystem IP 对接仿真通过，10 万帧零丢包
+**验收标准**: PCS/PMA RTL仿真通过，10万帧零丢包
 
 ---
 
@@ -756,8 +763,8 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 
 | 依赖项 | 许可类型 | 说明 |
 |--------|---------|------|
-| **Xilinx 10G/25G Ethernet Subsystem** | Xilinx 标准 IP 许可 | 用于 10GBASE-R PCS/PMA，含在 Vivado 中 |
-| **Xilinx GTH/GTY Transceiver** | Xilinx 标准 IP 许可 | SerDes 硬核，含在器件中 |
+| **10GBASE-R PCS/PMA RTL源码** | 自定义 IP（完全自主RTL设计） | 64B/66B编解码、自同步加扰/解扰、Gearbox、块同步、BER监测，全部自研 |
+| **Xilinx GTH/GTY Transceiver** | Xilinx 标准 IP 许可 | SerDes 硬核，含在器件中（仅用于SerDes物理层，PCS层自研） |
 | **MAC_10G TOE IP** | 自定义 IP | 本项目开发产物 |
 
 ### 10.4 开发与验证环境
