@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_ca64e85791f211f18e22525400f8a581
+    ReservedCode1: bi2GgHBxgmVnZSDHAAtWqDV6qBWNn7xWxaSQrsIFpC+cTM3IqI8ozI2fKTULDHxVxIx6fgY73ACiTqUMo494e5pvys5JEX0c0xni7vX86z4Z+i8/CmxWWtGCap9hr+nBQNfI1ECwvOPTpa4PMqEI7y+l/S3mAnsFJEjzy5hLyxlSVOfhaF2TJ46yHJI=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_ca64e85791f211f18e22525400f8a581
+    ReservedCode2: bi2GgHBxgmVnZSDHAAtWqDV6qBWNn7xWxaSQrsIFpC+cTM3IqI8ozI2fKTULDHxVxIx6fgY73ACiTqUMo494e5pvys5JEX0c0xni7vX86z4Z+i8/CmxWWtGCap9hr+nBQNfI1ECwvOPTpa4PMqEI7y+l/S3mAnsFJEjzy5hLyxlSVOfhaF2TJ46yHJI=
+---
+
 # 10G MAC IP 产品需求文档 (PRD)
 
 > **文档编号**: MAC10G-PRD-001
@@ -911,3 +922,4 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 > **编制日期**: 2026-08-06
 > **审阅状态**: 待审阅
 > **下次更新**: 概要设计完成后同步更新
+*（内容由AI生成，仅供参考）*

@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_c94b131b91f211f1bcfc525400e6dd8f
+    ReservedCode1: YVLMKAL26Nzsb50y3Qy/lq10ZW/myNhOZ9NkUvIRAUWq02qMG0z0dsd33LjRatjrhBrta1hVLo7BH0NLOy/Gh5APFXBA2ZMdZLewdEZEexk4wD5iktzMU7QjYhlkX/09WLuIyuT0Atopk1gz9MtbAnLLgcNr/WsG6/2PT1jmOXaV+6LX/5Rm+s4UrHM=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_c94b131b91f211f1bcfc525400e6dd8f
+    ReservedCode2: YVLMKAL26Nzsb50y3Qy/lq10ZW/myNhOZ9NkUvIRAUWq02qMG0z0dsd33LjRatjrhBrta1hVLo7BH0NLOy/Gh5APFXBA2ZMdZLewdEZEexk4wD5iktzMU7QjYhlkX/09WLuIyuT0Atopk1gz9MtbAnLLgcNr/WsG6/2PT1jmOXaV+6LX/5Rm+s4UrHM=
+---
+
 # MAC_10G IP 概要设计文档（High-Level Design）
 
 > **项目名称**: MAC_10G — 10G 以太网 MAC FPGA IP 核
@@ -2260,3 +2271,4 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 4. **升级路径**：触发条件满足后 48 小时内升级至技术负责人，72 小时内提供缓解计划更新
 
 
+*（内容由AI生成，仅供参考）*

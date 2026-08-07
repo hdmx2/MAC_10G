@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_c7d0b5b991f211f1bcfc525400e6dd8f
+    ReservedCode1: LfzkYOag2DcgGoyop3+jEGzKTj4zHYMv8/4gKrZGmeF41wy6LJT9o1Ogw09SwHn6/tjF0UpwJqAf2BSxdOTCt80oNfOdVGLNQ7kuF9YKw4AgTVG39fYhAqFCiXLB/68WEtqyX8KVOzbkD6mdD2oGDg3hGQIhcYydc/1zxw59Du6Jl7duVtnH5spzxoM=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_c7d0b5b991f211f1bcfc525400e6dd8f
+    ReservedCode2: LfzkYOag2DcgGoyop3+jEGzKTj4zHYMv8/4gKrZGmeF41wy6LJT9o1Ogw09SwHn6/tjF0UpwJqAf2BSxdOTCt80oNfOdVGLNQ7kuF9YKw4AgTVG39fYhAqFCiXLB/68WEtqyX8KVOzbkD6mdD2oGDg3hGQIhcYydc/1zxw59Du6Jl7duVtnH5spzxoM=
+---
+
 # 10G MAC IP 详细设计文档（上篇：PCS/PMA + MAC核心数据通路）
 
 > **文档版本**: v0.1  
@@ -3890,3 +3901,4 @@ xgmii_rstn: ----------\___________---
 ---
 
 *文档结束 — 10G MAC IP 详细设计文档（全篇）*
+*（内容由AI生成，仅供参考）*
