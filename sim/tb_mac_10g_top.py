@@ -49,16 +49,44 @@ async def test_top_axi_write(dut):
     dut.rst_n.value = 1
     await ClockCycles(dut.sys_clk, 10)
 
-    # AXI写事务
-    dut.s_axi_awaddr.value = 0x100
+    # AXI写事务 — 写入寄存器地址0x100
+    test_addr = 0x100
+    test_data = 0xABCD1234
+    dut.s_axi_awaddr.value = test_addr
     dut.s_axi_awvalid.value = 1
-    dut.s_axi_wdata.value = 0xABCD1234
+    dut.s_axi_wdata.value = test_data
     dut.s_axi_wstrb.value = 0xF
     dut.s_axi_wvalid.value = 1
     await ClockCycles(dut.sys_clk, 2)
     dut.s_axi_awvalid.value = 0
     dut.s_axi_wvalid.value = 0
 
-    await ClockCycles(dut.sys_clk, 5)
-    # 确认B通道有响应
-    assert dut.s_axi_bvalid.value is not None, "B通道应可访问"
+    # 等待B通道响应
+    for _ in range(20):
+        await RisingEdge(dut.sys_clk)
+        if dut.s_axi_bvalid.value == 1:
+            assert dut.s_axi_bresp.value == 0, \
+                f"B通道应答错误: bresp={dut.s_axi_bresp.value}, 期望OKAY(0)"
+            break
+    else:
+        assert False, "超时: B通道未在20个周期内响应"
+
+    assert dut.s_axi_bvalid.value == 1, "写事务完成后B通道应返回有效响应"
+
+    # 读回同一地址，验证数据一致性
+    await ClockCycles(dut.sys_clk, 2)
+    dut.s_axi_araddr.value = test_addr
+    dut.s_axi_arvalid.value = 1
+    await ClockCycles(dut.sys_clk, 2)
+    dut.s_axi_arvalid.value = 0
+
+    for _ in range(20):
+        await RisingEdge(dut.sys_clk)
+        if dut.s_axi_rvalid.value == 1:
+            assert dut.s_axi_rresp.value == 0, \
+                f"R通道应答错误: rresp={dut.s_axi_rresp.value}"
+            assert dut.s_axi_rdata.value == test_data, \
+                f"读写数据不一致: 写入{test_data:#x}, 读回{dut.s_axi_rdata.value:#x}"
+            break
+    else:
+        assert False, "超时: R通道未在20个周期内响应"
