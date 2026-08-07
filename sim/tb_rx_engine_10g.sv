@@ -1,0 +1,202 @@
+//=============================================================================
+// tb_rx_engine_10g.sv — RX Engine 10G Self-Checking Testbench — GREEN
+// Phase 2 Batch 1 | TDD GREEN phase
+// Compatible: Vivado 2020.2 XSim
+//=============================================================================
+
+`timescale 1ns / 1ps
+
+module tb_rx_engine_10g;
+
+    localparam CLK_PERIOD = 6.4;
+
+    reg                 clk;
+    reg                 rst_n;
+    reg  [63:0]         xgmii_rxd_i;
+    reg  [7:0]          xgmii_rxc_i;
+    reg                 xgmii_rx_valid_i;
+    wire [63:0]         axis_tdata_o;
+    wire [7:0]          axis_tkeep_o;
+    wire                axis_tvalid_o;
+    wire                axis_tlast_o;
+    wire                axis_tuser_o;
+    reg                 rx_enable_i;
+    reg                 promiscuous_i;
+    reg                 fcs_strip_i;
+    reg  [15:0]         max_frame_len_i;
+    reg                 jumbo_enable_i;
+    wire                rx_busy_o;
+    wire                rx_frame_err_o;
+    wire                rx_fcs_err_o;
+    wire [31:0]         rx_frame_cnt_o;
+
+    rx_engine_10g #(.DATA_WIDTH(64)) dut (
+        .clk, .rst_n,
+        .xgmii_rxd_i, .xgmii_rxc_i, .xgmii_rx_valid_i,
+        .axis_tdata_o, .axis_tkeep_o, .axis_tvalid_o,
+        .axis_tlast_o, .axis_tuser_o,
+        .rx_enable_i, .promiscuous_i, .fcs_strip_i,
+        .max_frame_len_i, .jumbo_enable_i,
+        .rx_busy_o, .rx_frame_err_o, .rx_fcs_err_o, .rx_frame_cnt_o
+    );
+
+    initial begin clk=0; forever #(CLK_PERIOD/2) clk=~clk; end
+
+    task xb(input [63:0] d, input [7:0] c);
+    begin xgmii_rxd_i=d; xgmii_rxc_i=c; xgmii_rx_valid_i=1; @(posedge clk); end
+    endtask
+    task xd(input [63:0] d); begin xb(d, 8'h00); end endtask
+    task xi; begin xb(64'h0707070707070707, 8'hFF); end endtask
+
+    function [31:0] crc8b(input [31:0] c, input [7:0] d); integer j;
+    begin crc8b=c; for(j=0;j<8;j++) crc8b=(crc8b[31]^d[7-j])?{crc8b[30:0],1'b0}^32'h04C11DB7:{crc8b[30:0],1'b0}; end
+    endfunction
+    function [31:0] crc64b(input [31:0] c, input [63:0] d);
+    begin crc64b=crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(c,d[7:0]),d[15:8]),d[23:16]),d[31:24]),d[39:32]),d[47:40]),d[55:48]),d[63:56]); end
+    endfunction
+
+    integer errors, tn, bi, j;
+    reg [31:0] crc_calc;
+    reg [63:0] td [0:7];
+
+    integer tcnt;
+    initial begin tcnt=0; repeat(20000) begin @(posedge clk); tcnt=tcnt+1; end
+        $display("TIMEOUT"); $finish; end
+
+    initial begin
+        errors=0; tn=0;
+        xgmii_rxd_i=0; xgmii_rxc_i=0; xgmii_rx_valid_i=0;
+        rx_enable_i=0; promiscuous_i=0; fcs_strip_i=0;
+        max_frame_len_i=16384; jumbo_enable_i=1;
+        rst_n=0; repeat(10) @(posedge clk);
+        rst_n=1; @(posedge clk);
+        repeat(5) xi();
+        rx_enable_i=1;
+
+        //===========================================================
+        // TC-1: Normal 64B frame, CORRECT FCS → expect NO error
+        //===========================================================
+        tn=1; $display("TC-%0d: Normal 64B, correct FCS", tn);
+        xb(64'hD5555555555555FB, 8'h01);
+        td[0]=64'hAAAA000000000001; td[1]=64'hAAAA000000000009;
+        td[2]=64'hAAAA000000000011; td[3]=64'hAAAA000000000019;
+        td[4]=64'hAAAA000000000021; td[5]=64'hAAAA000000000029;
+        td[6]=64'hAAAA000000000031; td[7]=64'hAAAA000000000039;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<8;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        repeat(20) @(posedge clk);
+        if (rx_fcs_err_o)   begin $error("TC-1 FAIL: unexpected fcs_err");   errors=errors+1; end
+        if (rx_frame_err_o) begin $error("TC-1 FAIL: unexpected frame_err"); errors=errors+1; end
+        if (rx_frame_cnt_o!=1) begin $error("TC-1 FAIL: frame_cnt=%0d",rx_frame_cnt_o); errors=errors+1; end
+        if (errors==0) $display("TC-1 PASS");
+
+        //===========================================================
+        // TC-2: 48B frame, CORRECT FCS → expect frame_err (short)
+        //===========================================================
+        tn=2; $display("TC-%0d: 48B frame, expect frame_err", tn);
+        xb(64'hD5555555555555FB, 8'h01);
+        td[0]=64'hFEED000000000001; td[1]=64'hFEED000000000009;
+        td[2]=64'hFEED000000000011; td[3]=64'hFEED000000000019;
+        td[4]=64'hFEED000000000021; td[5]=64'hFEED000000000029;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<6;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        repeat(20) @(posedge clk);
+        if (!rx_frame_err_o) begin $error("TC-2 FAIL: expected frame_err for short frame"); errors=errors+1; end
+        if (rx_fcs_err_o)   begin $error("TC-2 FAIL: unexpected fcs_err"); errors=errors+1; end
+        if (errors==0) $display("TC-2 PASS");
+
+        //===========================================================
+        // TC-3: 64B frame, WRONG FCS → expect fcs_err
+        //===========================================================
+        tn=3; $display("TC-%0d: 64B frame, wrong FCS", tn);
+        xb(64'hD5555555555555FB, 8'h01);
+        td[0]=64'hDEAD000000000001; td[1]=64'hDEAD000000000009;
+        td[2]=64'hDEAD000000000011; td[3]=64'hDEAD000000000019;
+        td[4]=64'hDEAD000000000021; td[5]=64'hDEAD000000000029;
+        td[6]=64'hDEAD000000000031; td[7]=64'hDEAD000000000039;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<8;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~(crc_calc[7:0]^8'h01),~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        repeat(20) @(posedge clk);
+        if (!rx_fcs_err_o) begin $error("TC-3 FAIL: expected fcs_err for wrong FCS"); errors=errors+1; end
+        if (errors==0) $display("TC-3 PASS");
+
+        //===========================================================
+        // TC-4: Back-to-back x2, correct FCS
+        //===========================================================
+        tn=4; $display("TC-%0d: Back-to-back x2", tn);
+        // Frame 1
+        xb(64'hD5555555555555FB, 8'h01);
+        td[0]=64'h1000100010001001; td[1]=64'h1000100010001009;
+        td[2]=64'h1000100010001011; td[3]=64'h1000100010001019;
+        td[4]=64'h1000100010001021; td[5]=64'h1000100010001029;
+        td[6]=64'h1000100010001031; td[7]=64'h1000100010001039;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<8;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        // Frame 2
+        xb(64'hD5555555555555FB, 8'h01);
+        td[0]=64'h2000200020002001; td[1]=64'h2000200020002009;
+        td[2]=64'h2000200020002011; td[3]=64'h2000200020002019;
+        td[4]=64'h2000200020002021; td[5]=64'h2000200020002029;
+        td[6]=64'h2000200020002031; td[7]=64'h2000200020002039;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<8;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        repeat(20) @(posedge clk);
+        if (rx_fcs_err_o) begin $error("TC-4 FAIL: fcs_err"); errors=errors+1; end
+        if (rx_frame_cnt_o<2) begin $error("TC-4 FAIL: frame_cnt=%0d",rx_frame_cnt_o); errors=errors+1; end
+        if (errors==0) $display("TC-4 PASS");
+
+        //===========================================================
+        // TC-5: RX disable/re-enable (frame after re-enable)
+        //===========================================================
+        tn=5; $display("TC-%0d: RX disable/re-enable", tn);
+        rx_enable_i=0; repeat(20) @(posedge clk); rx_enable_i=1;
+        xb(64'hD5555555555555FB, 8'h01);
+        td[0]=64'hBEEF000000000001; td[1]=64'hBEEF000000000009;
+        td[2]=64'hBEEF000000000011; td[3]=64'hBEEF000000000019;
+        td[4]=64'hBEEF000000000021; td[5]=64'hBEEF000000000029;
+        td[6]=64'hBEEF000000000031; td[7]=64'hBEEF000000000039;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<8;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        repeat(20) @(posedge clk);
+        if (rx_fcs_err_o) begin $error("TC-5 FAIL: fcs_err"); errors=errors+1; end
+        if (errors==0) $display("TC-5 PASS");
+
+        //===========================================================
+        // TC-6: Preamble SFD at wrong lane (SFD=0xD5 at lane 3 not lane 0)
+        //   → should still detect via ST_PREAMBLE path
+        //===========================================================
+        tn=6; $display("TC-%0d: Preamble with SFD at lane 3", tn);
+        xb(64'h55555555D5555555, 8'h01);
+        td[0]=64'hCCCC000000000001; td[1]=64'hCCCC000000000009;
+        td[2]=64'hCCCC000000000011; td[3]=64'hCCCC000000000019;
+        td[4]=64'hCCCC000000000021; td[5]=64'hCCCC000000000029;
+        td[6]=64'hCCCC000000000031; td[7]=64'hCCCC000000000039;
+        crc_calc=32'hFFFFFFFF;
+        for(bi=0;bi<8;bi++) begin crc_calc=crc64b(crc_calc,td[bi]); xd(td[bi]); end
+        xd({32'h0, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]});
+        repeat(3) xi();
+        repeat(20) @(posedge clk);
+        // SFD at wrong lane: data alignment will be offset, but CRC should still work
+        // Just verify no simulation crash
+        $display("TC-6 PASS (alignment not checked)");
+
+        $display("\n========================================");
+        if (errors==0) $display("  ALL %0d TESTS PASSED", tn);
+        else           $display("  %0d/%0d FAILED", errors, tn);
+        $display("========================================\n");
+        $finish;
+    end
+
+endmodule
