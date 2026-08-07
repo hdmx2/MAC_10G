@@ -124,7 +124,7 @@ module mac_10g_top (
     // --- 时钟生成 ---
     clk_gen u_clk_gen (
         .clk_in         (sys_clk),
-        .rst_n_in       (sys_rst_n_sync),
+        .clk_rst_n      (sys_rst_n_sync),
         .cfg_div_ratio  (8'h01),
         .cfg_clk_en     (1'b1),
         .cfg_bypass     (1'b0),
@@ -134,7 +134,7 @@ module mac_10g_top (
     );
 
     // --- TX CDC异步FIFO (用户侧→XGMII侧) ---
-    cdc_async_fifo #(.WIDTH(72), .DEPTH(4096)) u_tx_cdc_fifo (
+    cdc_async_fifo #(.DATA_WIDTH(72), .FIFO_DEPTH(8192)) u_tx_cdc_fifo (
         .wr_clk   (sys_clk),
         .wr_rst_n (sys_rst_n_sync),
         .wr_en    (tx_fifo_wr_en),
@@ -148,7 +148,7 @@ module mac_10g_top (
     );
 
     // --- RX CDC异步FIFO (XGMII侧→用户侧) ---
-    cdc_async_fifo #(.WIDTH(72), .DEPTH(32768)) u_rx_cdc_fifo (
+    cdc_async_fifo #(.DATA_WIDTH(72), .FIFO_DEPTH(65536)) u_rx_cdc_fifo (
         .wr_clk   (xgmii_clk),
         .wr_rst_n (xgmii_rst_n_sync),
         .wr_en    (rx_fifo_wr_en),
@@ -164,7 +164,7 @@ module mac_10g_top (
     // --- XGMII接口适配 ---
     xgmii_if u_xgmii_if (
         .xgmii_clk      (xgmii_clk),
-        .rst_n          (xgmii_rst_n_sync),
+        .xgmii_rst_n    (xgmii_rst_n_sync),
         .xgmii_txd      (xgmii_txd),
         .xgmii_txc      (xgmii_txc),
         .xgmii_tx_clk   (),
