@@ -9,7 +9,7 @@ from cocotb.triggers import RisingEdge, ClockCycles
 
 @cocotb.test()
 async def test_bypass_mode(dut):
-    """TC-001: 旁路模式 — cfg_bypass=1时clk_out=clk_in"""
+    """TC-001: 旁路模式 — cfg_bypass=1时clk_out跟随clk_in翻转"""
     cocotb.start_soon(Clock(dut.clk_in, 10, units="ns").start())
 
     dut.rst_n_in.value = 0
@@ -20,9 +20,18 @@ async def test_bypass_mode(dut):
     dut.rst_n_in.value = 1
     await ClockCycles(dut.clk_in, 20)
 
-    # 检查clk_out跟随clk_in
-    # (简化验证：确认旁路模式下输出有变化)
-    assert dut.clk_out.value is not None, "clk_out should be valid"
+    # 验证clk_out跟随clk_in翻转：在连续两个clk_in上升沿采样clk_out，
+    # 旁路模式下clk_out应与clk_in同相（或反相，取决于实现），但必须有跳变
+    prev_in = dut.clk_in.value
+    prev_out = dut.clk_out.value
+
+    # 等待至少一个完整时钟周期后采样
+    await RisingEdge(dut.clk_in)
+    cur_in = dut.clk_in.value
+    cur_out = dut.clk_out.value
+
+    assert cur_in != prev_in, f"clk_in did not toggle: prev={prev_in}, cur={cur_in}"
+    assert cur_out != prev_out, f"clk_out did not toggle in bypass mode: prev={prev_out}, cur={cur_out}"
 
 
 @cocotb.test()
