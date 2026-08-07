@@ -7,7 +7,7 @@ module clk_gen #(
     parameter int CLK_DIV_MAX = 16  // 最大分频系数
 ) (
     input  logic                    clk_in,         // 输入时钟
-    input  logic                    rst_n_in,       // 复位(低有效)
+    input  logic                    clk_rst_n,      // 复位(低有效)
 
     // 配置寄存器接口
     input  logic [7:0]              cfg_div_ratio,  // 分频系数 (≥1)
@@ -32,8 +32,8 @@ module clk_gen #(
                            (cfg_div_ratio > CLK_DIV_MAX) ? CLK_DIV_MAX :
                            cfg_div_ratio;
 
-    always_ff @(posedge clk_in or negedge rst_n_in) begin
-        if (!rst_n_in) begin
+    always_ff @(posedge clk_in or negedge clk_rst_n) begin
+        if (!clk_rst_n) begin
             div_cnt     <= '0;
             clk_out_int <= 1'b0;
         end else if (cfg_clk_en) begin
@@ -51,8 +51,8 @@ module clk_gen #(
     //=========================================================================
     logic [3:0] lock_cnt;
 
-    always_ff @(posedge clk_in or negedge rst_n_in) begin
-        if (!rst_n_in) begin
+    always_ff @(posedge clk_in or negedge clk_rst_n) begin
+        if (!clk_rst_n) begin
             lock_cnt   <= '0;
             clk_locked <= 1'b0;
         end else begin
@@ -77,7 +77,9 @@ module clk_gen #(
     // 复位时输出=0
     property reset_out_low;
         @(posedge clk_in)
-        !rst_n_in |-> clk_out == 1'b0;
+        !clk_rst_n |-> clk_out == 1'b0;
     endproperty
+    reset_out_low_check: assert property (reset_out_low)
+        else $error("[clk_gen] clk_out not low during reset");
 
 endmodule
