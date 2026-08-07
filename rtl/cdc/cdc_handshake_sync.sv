@@ -134,6 +134,10 @@ module cdc_handshake_sync #(
         endcase
     end
 
+    // SDC: set_max_delay -from [get_cells data_hold_reg*] -to [get_cells *dst_data*] -datapath_only 3.0
+    // 说明: data_hold 在 src_clk 域锁存, dst_data 在 dst_clk 域被组合逻辑读出
+    //       握手协议保证 data_hold 在 dst_valid 断言前已稳定, 但仍需约束跨域组合路径
+    //       避免因布局布线导致 data_hold→dst_data 延迟超过 dst_clk 半个周期
     assign dst_data  = data_hold;
     assign ack_from_dst = (dst_state == DST_VALID);
 
