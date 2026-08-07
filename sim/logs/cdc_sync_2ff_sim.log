@@ -1,0 +1,20 @@
+=== cdc_sync_2ff Simulation Log ===
+=== STDOUT ===
+
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/cdc2ff_snap/xsim_script.tcl
+# xsim {cdc2ff_snap} -autoloadwcfg -tclbatch {C:\work\MAC_10G\sim\run.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source {C:workMAC_10Gsim
+un.tcl}
+couldn't read file "C:workMAC_10Gsim
+un.tcl": no such file or directory
+xsim% INFO: [Common 17-206] Exiting xsim at Fri Aug  7 17:04:55 2026...
+
+=== STDERR ===
+

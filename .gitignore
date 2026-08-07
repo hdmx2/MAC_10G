@@ -1,0 +1,51 @@
+# XSIM generated files
+sim/xsim.dir/
+sim/xsim*.jou
+sim/xsim*.log
+sim/xvlog.log
+sim/xvlog.pb
+sim/xelab.log
+sim/xelab.pb
+sim/webtalk*.jou
+sim/webtalk*.log
+sim/webtalk_*.backup.*
+
+# XSIM coverage
+sim/coverage/
+sim/cov_project/
+
+# Vivado project
+.Xil/
+
+# Temp files
+sim/temp/
+
+# Sim logs directory exception: sim/logs/*.log are tracked (N-06)
+!sim/logs/
+sim/logs/*
+!sim/logs/*.log
+
+# Cocotb DLLs
+sim/*.dll
+
+# Stub / temporary generated files
+sim/stub_*.sv
+
+# TCL / helper scripts (generated)
+sim/run.tcl
+sim/run_sim.bat
+sim/run_tdd.tcl
+sim/run_xsim.py
+sim/tdd_*.py
+sim/coverage_*.py
+sim/coverage_*.tcl
+sim/cov_stim.tcl
+sim/gen_stub.py
+sim/synth_check.tcl
+
+# Output
+output/
+
+# Python cache
+__pycache__/
+*.pyc

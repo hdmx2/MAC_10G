@@ -386,6 +386,7 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 |---------|--------|------|
 | **线速** | 10 Gbps 全双工 | TX 和 RX 同时达到 10Gbps 无丢包 |
 | **最小帧（64B）线速** | 14.88 Mpps | 64 字节帧的极限包转发率 |
+| **最小帧背靠背线速** | 14.88 Mpps，最小 IFG（12 字节） | 64B 帧背靠背连续发送，帧间隔 67.2ns，MAC 层应支持线速转发；上层协议栈允许有界降速 |
 | **最大帧（16384B）吞吐** | ≥ 99.99% | 巨帧场景下的有效数据吞吐率 |
 | **丢包率** | 0%（正常工况） | 在时钟频率偏差 ≤ ±100ppm 条件下 |
 
@@ -454,6 +455,8 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 | | `usxgmii_rxp/rxn` | 输入 | 串行差分 RX |
 
 ### 5.2 AXI4-Stream 数据接口
+
+> **接口位宽澄清（MAJ-004）**：AXI-Stream 用户侧接口为 **64-bit 纯数据**（`tdata[63:0]`）。`tkeep[7:0]`、`tlast`、`tuser` 为独立 sideband 信号，不计入数据位宽。TX/RX FIFO 内部将 64-bit 数据 + 8-bit tkeep + 其他 control bits 打包为 72-bit 写入，此为 FIFO 实现细节，与用户侧暴露接口正交。
 
 | 信号名称 | 方向 | 位宽 | 说明 |
 |---------|------|------|------|
@@ -741,12 +744,11 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 **描述**: 兼容 Xilinx Zynq UltraScale+ 和 Kintex UltraScale+ 系列器件。
 
 **详细要求**:
-- C-002.1: 支持 Zynq UltraScale+ 系列（xczu3eg 及以上）
-- C-002.2: 支持 Kintex UltraScale+ 系列（xcku3p 及以上）
-- C-002.3: RTL 使用纯 SystemVerilog（IEEE 1800-2017），不依赖器件原语（除顶层 GTH/GTY wrapper 外）
-- C-002.4: GTH/GTY 封装在独立 wrapper 模块中，主 RTL 通过 XGMII 或 PCS 数据接口连接
+- C-002.1: 支持 Xilinx Zynq UltraScale+ xczu15eg-ffvb1156-2-i（开发验证平台与目标交付平台统一，不区分）
+- C-002.2: RTL 使用纯 SystemVerilog（IEEE 1800-2017），不依赖器件原语（除顶层 GTH/GTY wrapper 外）
+- C-002.3: GTH/GTY 封装在独立 wrapper 模块中，主 RTL 通过 XGMII 或 PCS 数据接口连接
 
-**验收标准**: 同一套 RTL 在 Zynq US+ 和 Kintex US+ 上综合均通过，时序均可收敛
+**验收标准**: RTL 在 xczu15eg-ffvb1156-2-i 上综合通过，时序收敛
 
 ---
 
@@ -756,18 +758,20 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 
 | 项目 | 预算值 | 说明 |
 |------|--------|------|
-| 静态功耗 | ≤ 2.0 W | 不含 GTH/GTY SerDes |
-| 动态功耗（10G 线速） | ≤ 5.0 W | 含 MAC + TCP/IP 协议栈 |
-| GTH/GTY 功耗（每通道） | ≤ 1.5 W | 参考 Xilinx 数据手册 |
-| 总计 | ≤ 8.5 W | MAC + TCP/IP + 4 通道 GTH |
+| 典型功耗（10G 线速） | ≤ 30 W | 含 MAC + PCS/PMA + 4ch GTY（CRT-002 评审修正，详见 HLD §9.4 功耗预算评估） |
+| 最大功耗（最坏工况） | ≤ 40 W | 含 100% 动态翻转 + 最高结温条件下的功耗上限 |
+| 散热方案 | 风冷（散热片+风扇） | 裕量 > 40%，满足 GJB 7400 热设计要求 |
+| 说明 | — | 功耗预算基于 HLD §9.2 资源预估的初步估算，精确值需综合后使用 XPE |
 
 ### 10.2 器件选型
 
+> **决策依据**: 详见 Development_Plan §1.2「项目目标 — 平台目标」统一器件选型决策（CRT-001），两文档器件信息保持一致。
+
 | 项目 | 选型 | 说明 |
 |------|------|------|
-| **目标 FPGA 系列** | Xilinx UltraScale+ | Zynq US+ 或 Kintex US+ |
-| **最小器件** | xczu3eg-sfvc784-2-i | （与 1G 相同器件，也可用于 10G 评估） |
-| **推荐器件** | xczu7ev 或 xcku5p | 满足资源预算的 10G 量产器件 |
+| **目标 FPGA 系列** | Xilinx Zynq UltraScale+ | 统一为 xczu15eg-ffvb1156-2-i |
+| **统一器件** | xczu15eg-ffvb1156-2-i | 开发验证平台与目标交付平台统一（CRT-001），不区分 |
+| **说明** | — | 封装 ffvb1156，速度等级 -2，工业级（-i） |
 | **SerDes 速率** | ≥ 10.3125 Gbps | 满足 10GBASE-R 线速率 |
 
 ### 10.3 IP 核许可
