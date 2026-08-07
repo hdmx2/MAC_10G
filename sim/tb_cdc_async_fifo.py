@@ -51,10 +51,12 @@ async def test_basic_write_read(dut):
 
     await reset_fifo(dut)
 
+    written_data = 0xABCD1234DEADBEEF
+
     # 写一个数据
     await RisingEdge(dut.wr_clk)
     dut.wr_en.value = 1
-    dut.wr_data.value = 0xABCD1234DEADBEEF
+    dut.wr_data.value = written_data
     await RisingEdge(dut.wr_clk)
     dut.wr_en.value = 0
 
@@ -64,15 +66,15 @@ async def test_basic_write_read(dut):
     # FWFT: 数据应在empty=0时自动出现在输出
     assert dut.empty.value == 0, "写入后empty应=0"
 
-    # 读数据
+    # 验证FWFT模式下数据自动出现在输出端口
+    assert dut.rd_data.value == written_data, \
+        f"Data mismatch in FWFT: got {dut.rd_data.value:#x}, expected {written_data:#x}"
+
+    # 读数据（触发下一次FWFT输出）
     await RisingEdge(dut.rd_clk)
-    rd_val = dut.rd_data.value.integer
     dut.rd_en.value = 1
     await RisingEdge(dut.rd_clk)
     dut.rd_en.value = 0
-
-    # 注意：FWFT模式下，第一个数据在读使能前已出现在输出
-    # rd_en触发下一次读取
 
 
 @cocotb.test()
@@ -163,3 +165,117 @@ async def test_random_write_read(dut):
             read_back.append(dut.rd_data.value.integer)
         else:
             dut.rd_en.value = 0
+
+
+# ============================================================
+# AT-03: 参数化测试 — FIFO_DEPTH sweep (4/8/16/32/64)
+# ============================================================
+for fifo_depth in [4, 8, 16, 32, 64]:
+    @cocotb.test(skip=False)
+    async def _param_depth_test(dut, d=fifo_depth):
+        """参数化: FIFO_DEPTH={d} — 写满后full=1, 读空后empty=1"""
+        cocotb.start_soon(Clock(dut.wr_clk, 10, units="ns").start())
+        cocotb.start_soon(Clock(dut.rd_clk, 8, units="ns").start())
+
+        dut.wr_en.value = 0
+        dut.wr_data.value = 0
+        dut.rd_en.value = 0
+
+        await reset_fifo(dut)
+
+        # 写满
+        for i in range(d):
+            await RisingEdge(dut.wr_clk)
+            while dut.full.value == 1:
+                await RisingEdge(dut.wr_clk)
+            dut.wr_en.value = 1
+            dut.wr_data.value = 0x1000 + i
+        await RisingEdge(dut.wr_clk)
+        dut.wr_en.value = 0
+
+        await ClockCycles(dut.wr_clk, 3)
+        assert dut.full.value == 1, f"FIFO_DEPTH={d}: 写满后full应=1"
+
+        # 读空
+        for _ in range(d):
+            await RisingEdge(dut.rd_clk)
+            while dut.empty.value == 1:
+                await RisingEdge(dut.rd_clk)
+            dut.rd_en.value = 1
+        await RisingEdge(dut.rd_clk)
+        dut.rd_en.value = 0
+
+        await ClockCycles(dut.rd_clk, 5)
+        assert dut.empty.value == 1, f"FIFO_DEPTH={d}: 读空后empty应=1"
+
+    _param_depth_test.__name__ = f"test_param_fifo_depth_{fifo_depth}"
+    _param_depth_test.__qualname__ = _param_depth_test.__name__
+    globals()[_param_depth_test.__name__] = _param_depth_test
+
+
+# ============================================================
+# AT-05: FIFO回绕测试 — 写满→读空→再写满的完整循环
+# ============================================================
+@cocotb.test()
+async def test_fifo_wraparound(dut):
+    """TC-006: 回绕测试 — 写满→读空→再写满，验证Gray码指针回绕时满/空判断"""
+    cocotb.start_soon(Clock(dut.wr_clk, 10, units="ns").start())
+    cocotb.start_soon(Clock(dut.rd_clk, 8, units="ns").start())
+
+    dut.wr_en.value = 0
+    dut.wr_data.value = 0
+    dut.rd_en.value = 0
+
+    await reset_fifo(dut)
+
+    # 第1轮: 写满16个
+    for i in range(16):
+        await RisingEdge(dut.wr_clk)
+        while dut.full.value == 1:
+            await RisingEdge(dut.wr_clk)
+        dut.wr_en.value = 1
+        dut.wr_data.value = 0xA000 + i
+    await RisingEdge(dut.wr_clk)
+    dut.wr_en.value = 0
+
+    await ClockCycles(dut.wr_clk, 3)
+    assert dut.full.value == 1, "第1轮: 写满16个后full应=1"
+
+    # 第1轮: 读空16个
+    for _ in range(16):
+        await RisingEdge(dut.rd_clk)
+        while dut.empty.value == 1:
+            await RisingEdge(dut.rd_clk)
+        dut.rd_en.value = 1
+    await RisingEdge(dut.rd_clk)
+    dut.rd_en.value = 0
+
+    await ClockCycles(dut.rd_clk, 5)
+    assert dut.empty.value == 1, "第1轮: 读空后empty应=1"
+
+    # 第2轮: 再写满（Gray码指针已回绕）
+    for i in range(16):
+        await RisingEdge(dut.wr_clk)
+        while dut.full.value == 1:
+            await RisingEdge(dut.wr_clk)
+        dut.wr_en.value = 1
+        dut.wr_data.value = 0xB000 + i
+    await RisingEdge(dut.wr_clk)
+    dut.wr_en.value = 0
+
+    await ClockCycles(dut.wr_clk, 3)
+    assert dut.full.value == 1, "第2轮(回绕后): 写满16个后full应=1"
+    assert dut.empty.value == 0, "第2轮(回绕后): 有数据时empty应=0"
+
+    # 第2轮: 再读空
+    for _ in range(16):
+        await RisingEdge(dut.rd_clk)
+        while dut.empty.value == 1:
+            await RisingEdge(dut.rd_clk)
+        dut.rd_en.value = 1
+    await RisingEdge(dut.rd_clk)
+    dut.rd_en.value = 0
+
+    await ClockCycles(dut.rd_clk, 5)
+    assert dut.empty.value == 1, "第2轮(回绕后): 读空后empty应=1"
+    assert dut.full.value == 0, "第2轮(回绕后): 读空后full应=0"
