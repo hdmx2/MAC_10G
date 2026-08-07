@@ -12,7 +12,7 @@ module xgmii_if #(
 ) (
     // 时钟和复位
     input  logic                       xgmii_clk,      // 156.25MHz
-    input  logic                       rst_n,
+    input  logic                       xgmii_rst_n,
 
     // ====================================================================
     // XGMII TX 侧 (MAC → PHY)
@@ -86,5 +86,38 @@ module xgmii_if #(
         @(posedge xgmii_rx_clk)
         1'b1 |-> !$isunknown(axis_rx_tdata);
     endproperty
+
+    // AQ-07: AXI4-Stream TX valid-ready 握手合规检查
+    property tx_valid_ready_handshake;
+        @(posedge xgmii_clk)
+        (axis_tx_tvalid && axis_tx_tready) |-> !$isunknown(axis_tx_tdata);
+    endproperty
+    tx_handshake_check: assert property (tx_valid_ready_handshake)
+        else $error("[xgmii_if] TX valid-ready handshake with unknown data");
+
+    // AQ-07: AXI4-Stream RX valid-ready 握手合规检查
+    property rx_valid_ready_handshake;
+        @(posedge xgmii_rx_clk)
+        (axis_rx_tvalid && axis_rx_tready) |-> !$isunknown(xgmii_rxd);
+    endproperty
+    rx_handshake_check: assert property (rx_valid_ready_handshake)
+        else $error("[xgmii_if] RX valid-ready handshake with unknown data");
+
+    // AQ-07: tkeep ↔ txc 一致性检查 (TX侧)
+    // txc[7:0] 对应 tkeep 的 byte-enable 映射: txc[i]=1 → tkeep[i]=0 (控制字节)
+    property tkeep_txc_consistency_tx;
+        @(posedge xgmii_clk)
+        1'b1 |-> (axis_tx_tkeep == ~xgmii_txc);
+    endproperty
+    tkeep_txc_tx_check: assert property (tkeep_txc_consistency_tx)
+        else $error("[xgmii_if] TX tkeep/txc mapping mismatch");
+
+    // AQ-07: tkeep ↔ txc 一致性检查 (RX侧)
+    property tkeep_txc_consistency_rx;
+        @(posedge xgmii_rx_clk)
+        1'b1 |-> (xgmii_rxc == ~axis_rx_tkeep);
+    endproperty
+    tkeep_txc_rx_check: assert property (tkeep_txc_consistency_rx)
+        else $error("[xgmii_if] RX tkeep/txc mapping mismatch");
 
 endmodule
