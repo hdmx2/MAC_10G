@@ -75,3 +75,45 @@ async def test_param_sweep_N1(dut):
         await ClockCycles(dut.clk_dst, 3)
         assert dut.signal_out.value == dut.signal_in.value, \
             "同步后应一致"
+
+
+# ============================================================
+# AT-03: 参数化测试 — N width sweep (2/4/8/16/32)
+# ============================================================
+for test_n in [2, 4, 8, 16, 32]:
+    @cocotb.test(skip=False)
+    async def _param_n_test(dut, n=test_n):
+        """参数化: N={n} — 多bit同步正跳变后输出与输入一致"""
+        cocotb.start_soon(Clock(dut.clk_dst, 10, units="ns").start())
+
+        dut.rst_n_dst.value = 0
+        dut.signal_in.value = 0
+        await ClockCycles(dut.clk_dst, 5)
+        dut.rst_n_dst.value = 1
+        await ClockCycles(dut.clk_dst, 3)
+
+        # 正跳变: 所有bit翻转
+        dut.signal_in.value = (1 << n) - 1
+        await ClockCycles(dut.clk_dst, 3)
+
+        assert dut.signal_out.value == (1 << n) - 1, \
+            f"N={n}: 正跳变输出应为全1, got={dut.signal_out.value:#x}"
+
+        # 负跳变: 全部清零
+        dut.signal_in.value = 0
+        await ClockCycles(dut.clk_dst, 3)
+
+        assert dut.signal_out.value == 0, \
+            f"N={n}: 负跳变输出应为0, got={dut.signal_out.value}"
+
+        # 随机模式
+        for _ in range(5):
+            val = random.randint(0, (1 << n) - 1)
+            dut.signal_in.value = val
+            await ClockCycles(dut.clk_dst, 3)
+            assert dut.signal_out.value == val, \
+                f"N={n}: 随机值同步不一致"
+
+    _param_n_test.__name__ = f"test_param_N{n}"
+    _param_n_test.__qualname__ = _param_n_test.__name__
+    globals()[_param_n_test.__name__] = _param_n_test
