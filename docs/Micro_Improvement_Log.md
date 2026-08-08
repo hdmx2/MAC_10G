@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f8f5f1ff932211f1a102525400826444
+    ReservedCode1: FNyaP8GaemPFxzfyHQ3OMDoTN4qzUmj3H3YJEqmpdpoITalJlyozfyrc2owE4rVKS6kjhn7oO/iDZ4pJHNhuXFAAkC85utj3rnR5O19Wa0tkmV8SWAeyfJ1HeNVoVbqiiuMmgZNQYtS1MPzbBY4lvmWcfxjDb0ho3n23KmSwKL3XXlxV9sAnF+eCBRk=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f8f5f1ff932211f1a102525400826444
+    ReservedCode2: FNyaP8GaemPFxzfyHQ3OMDoTN4qzUmj3H3YJEqmpdpoITalJlyozfyrc2owE4rVKS6kjhn7oO/iDZ4pJHNhuXFAAkC85utj3rnR5O19Wa0tkmV8SWAeyfJ1HeNVoVbqiiuMmgZNQYtS1MPzbBY4lvmWcfxjDb0ho3n23KmSwKL3XXlxV9sAnF+eCBRk=
+---
+
 # MAC_10G 微改进日志 (Micro-Improvement Log)
 
 > **Dev_Plan 引用**: §3.2.2 微改进四步法
@@ -399,4 +410,36 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 ---
 
+## MI-008: WBS-2.6 flow_ctrl_10g — IEEE 802.3x PAUSE 流控 TDD | 2026-08-08
+
+**关联 Issue**: WBS-2.6 | 负责人: DEV-01
+**环境**: Vivado 2020.2 xvlog/xelab/xsim (XSim 原生)
+**commit**: `b409613` (RED) → `66fe06f` (GREEN) → `7c987b0` (REFACTOR)
+
+### 关键发现
+
+**定时器设计**: 16-bit pause_quanta × 8 cycles/quanta = {quanta, 3'b000}，19-bit 递减计数器。零 quanta 特殊处理直接清零计数器 + 释放暂停（IEEE 802.3 §31 Annex 31B）。新 PAUSE 帧无条件覆盖当前定时器。
+
+**输出一致性**: `tx_pause_apply_o` 与 `pause_timer_active_o` 始终同步，`cycle_cnt == 1` 时提前一周期清零输出（NBA 确保下一拍有效）。
+
+**SVA (REFACTOR)**: 4 条 assert（active/tx 一致性、cycle_cnt 上限 524280、零 quanta 清零、rx_pause_req_i 单拍脉冲）+ 4 条 cover（PAUSE 触发/到期/覆盖/零 quanta）。
+
+| 步骤 | 内容 |
+|------|------|
+| **Step 1: 改进点选择** | IEEE 802.3x PAUSE 帧流控，控制 TX 暂停/释放 |
+| **Step 2: 增量测试** | RED: 8/10 FAIL (stub) → GREEN: 10/10 PASS → REFACTOR: SVA 回归 10/10 PASS |
+| **Step 3: 实施改进** | commit: `b409613` (RED) → `66fe06f` (GREEN) → `7c987b0` (REFACTOR) |
+| **Step 4: 记录与审查** | 已完成 |
+
+### 改进效果
+
+| 指标 | 改进前 (RED stub) | 改进后 (REFACTOR) |
+|------|------------------|-------------------|
+| 流控准确率 | 全 0（从不暂停） | 10/10 PASS |
+| SVA 断言 | 0 | 4 assert + 4 cover |
+| 零 quanta 处理 | 未实现 | 即时取消暂停 |
+
+---
+
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
+*（内容由AI生成，仅供参考）*
