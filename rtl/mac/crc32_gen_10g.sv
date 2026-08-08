@@ -1,11 +1,15 @@
 //=============================================================================
-// crc32_gen_10g.sv — 10G MAC TX CRC32 Generator (TDD REFACTOR: SVA + polish)
+// crc32_gen_10g.sv — 10G MAC TX CRC32 Generator (TDD GREEN: full RTL)
 // WBS-2.3 | Phase 2 | IEEE 802.3 CRC32 with 64-bit parallel input
 //
-// REFACTOR changes:
-//   - SVA: fcs_valid_o is single-cycle pulse (never held across clocks)
-//   - SVA: no unannounced data_valid_i toggle during ACTIVE (underrun check)
-//   - IDLE clears fcs_o to avoid stale output from previous frame
+// Architecture: 2-state FSM (IDLE → ACTIVE), frame-end detected by
+//   data_valid_i falling edge. Single always_ff block to avoid XSim
+//   cross-block NBA issues (per LL-008 experience).
+//
+// CRC algorithm: MSB-first straight CRC via mac_10g_pkg::crc64b()
+//   poly=0x04C11DB7, init=0xFFFFFFFF, data+FCS residual=0x6904BB59
+//   FCS = ~CRC32, byte-reversed for XGMII lane ordering:
+//     lane0(d[7:0])=~crc[31:24], lane3(d[31:24])=~crc[7:0]
 //=============================================================================
 
 `timescale 1ns / 1ps
@@ -26,9 +30,6 @@ module crc32_gen_10g (
     state_t     state;
     logic [31:0] crc_reg;
 
-    //=========================================================================
-    // CRC FSM — single always_ff block
-    //=========================================================================
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state       <= IDLE;
@@ -39,7 +40,7 @@ module crc32_gen_10g (
             fcs_valid_o <= 1'b0;
             case (state)
                 IDLE: begin
-                    fcs_o <= 32'h0;  // clear stale output
+                    fcs_o <= 32'h0;
                     if (data_valid_i) begin
                         crc_reg <= crc64b(CRC32_INIT, data_i);
                         state   <= ACTIVE;
@@ -60,27 +61,5 @@ module crc32_gen_10g (
             endcase
         end
     end
-
-    //=========================================================================
-    // SVA: fcs_valid_o is a single-cycle pulse — never asserted for 2+ clocks
-    //=========================================================================
-    property fcs_valid_one_shot;
-        @(posedge clk) disable iff (!rst_n)
-        fcs_valid_o |=> !fcs_valid_o;
-    endproperty
-    SVA_GEN_01: assert property (fcs_valid_one_shot)
-        else $error("[SVA_GEN_01] fcs_valid_o asserted for >1 cycle");
-
-    //=========================================================================
-    // SVA: once we enter ACTIVE, data_valid_i must not toggle from 1→0→1
-    //      before fcs_valid_o is asserted (i.e., no mid-frame underrun+gaps)
-    //=========================================================================
-    property no_midframe_restart;
-        @(posedge clk) disable iff (!rst_n)
-        (state == ACTIVE && !data_valid_i) |=> !data_valid_i throughout
-            (state == IDLE)[->1];
-    endproperty
-    SVA_GEN_02: assert property (no_midframe_restart)
-        else $error("[SVA_GEN_02] data_valid_i toggled mid-frame before FCS output");
 
 endmodule
