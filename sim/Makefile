@@ -1,0 +1,95 @@
+# MAC_10G Phase 2 — Vivado 2020.2 XSim 原生 Makefile (xvlog/xelab/xsim)
+# Targets: test_tx, test_rx, clean
+# 工具链: C:\Xilinx\Vivado\2020.2\bin
+
+# ========== 环境变量 ==========
+VIVADO_BIN := C:/Xilinx/Vivado/2020.2/bin
+MSVC_HOME := C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231
+MSVC_BIN  := $(MSVC_HOME)/bin/Hostx64/x64
+MSVC_INC  := $(MSVC_HOME)/include
+MSVC_LIB  := $(MSVC_HOME)/lib/x64
+WINSDK_INC := C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0
+WINSDK_LIB := C:/Program Files (x86)/Windows Kits/10/Lib/10.0.26100.0
+
+export PATH := $(VIVADO_BIN);$(MSVC_BIN);$(PATH)
+export LIB := $(MSVC_LIB);$(WINSDK_LIB)/ucrt/x64;$(WINSDK_LIB)/um/x64;C:/Xilinx/Vivado/2020.2/lib/win64.o
+export INCLUDE := $(MSVC_INC);$(WINSDK_INC)/ucrt;$(WINSDK_INC)/um;$(WINSDK_INC)/shared
+
+# ========== 文件路径 ==========
+RTL_MAC := ../rtl/mac
+WORK_LIB := xil_defaultlib
+
+# 编译源文件
+RTL_SRCS := $(wildcard $(RTL_MAC)/*.sv)
+TX_SRCS  := $(RTL_SRCS) tb_tx_engine_10g.sv
+RX_SRCS  := $(RTL_SRCS) tb_rx_engine_10g.sv
+GEN_SRCS := $(RTL_SRCS) tb_crc32_gen_10g.sv
+CHK_SRCS := $(RTL_SRCS) tb_crc32_chk_10g.sv
+
+# ========== 编译选项 ==========
+XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM
+XELAB_OPTS := -L $(WORK_LIB) --debug typical
+
+# ========== Targets ==========
+.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk clean
+
+test_tx:
+	@echo "=== XSim test_tx: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(TX_SRCS)
+	@echo "=== XSim test_tx: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_tx_engine_10g $(WORK_LIB).tb_tx_engine_10g
+	@echo "=== XSim test_tx: xsim ==="
+	xsim tb_tx_engine_10g --runall 2>&1 | tee xsim_tx.log
+	@echo "=== XSim test_tx: 结果 ==="
+	@if grep -q "PASS" xsim_tx.log && ! grep -q "FAIL" xsim_tx.log; then \
+		echo "[test_tx] RESULT: PASS"; \
+	else \
+		echo "[test_tx] RESULT: FAIL"; \
+	fi
+
+test_rx:
+	@echo "=== XSim test_rx: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(RX_SRCS)
+	@echo "=== XSim test_rx: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_rx_engine_10g $(WORK_LIB).tb_rx_engine_10g
+	@echo "=== XSim test_rx: xsim ==="
+	xsim tb_rx_engine_10g --runall 2>&1 | tee xsim_rx.log
+	@echo "=== XSim test_rx: 结果 ==="
+	@if grep -q "PASS" xsim_rx.log && ! grep -q "FAIL" xsim_rx.log; then \
+		echo "[test_rx] RESULT: PASS"; \
+	else \
+		echo "[test_rx] RESULT: FAIL"; \
+	fi
+
+test_crc32_gen:
+	@echo "=== XSim test_crc32_gen: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(GEN_SRCS)
+	@echo "=== XSim test_crc32_gen: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_crc32_gen_10g $(WORK_LIB).tb_crc32_gen_10g
+	@echo "=== XSim test_crc32_gen: xsim ==="
+	xsim tb_crc32_gen_10g --runall 2>&1 | tee xsim_gen.log
+	@echo "=== XSim test_crc32_gen: 结果 ==="
+	@if grep -q "RESULT: PASS" xsim_gen.log; then \
+		echo "[test_crc32_gen] RESULT: PASS"; \
+	else \
+		echo "[test_crc32_gen] RESULT: FAIL"; \
+	fi
+
+test_crc32_chk:
+	@echo "=== XSim test_crc32_chk: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(CHK_SRCS)
+	@echo "=== XSim test_crc32_chk: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_crc32_chk_10g $(WORK_LIB).tb_crc32_chk_10g
+	@echo "=== XSim test_crc32_chk: xsim ==="
+	xsim tb_crc32_chk_10g --runall 2>&1 | tee xsim_chk.log
+	@echo "=== XSim test_crc32_chk: 结果 ==="
+	@if grep -q "RESULT: PASS" xsim_chk.log; then \
+		echo "[test_crc32_chk] RESULT: PASS"; \
+	else \
+		echo "[test_crc32_chk] RESULT: FAIL"; \
+	fi
+
+clean:
+	@echo "=== Clean XSim artifacts ==="
+	rm -rf xsim.dir *.log *.pb *.jou *.wdb webtalk* .Xil xsim_tx.log xsim_rx.log
+	@echo "=== Clean done ==="
