@@ -366,4 +366,37 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 ---
 
+## MI-007: WBS-2.4 addr_filter_10g — MAC 地址过滤器 TDD | 2026-08-08
+
+**关联 Issue**: WBS-2.4 | 负责人: DEV-02
+**环境**: Vivado 2020.2 xvlog/xelab/xsim (XSim 原生)
+**commit**: `9abf8f1` (RED→GREEN→REFACTOR)
+
+### 关键发现
+
+**地址分类**: 从 XGMII 64-bit 首拍 data_i[47:0] 提取 dst_mac，bit[0]=group_bit(I/G)，&data_i[47:0]=is_broadcast，data_i[45:40]=hash_idx。
+
+**过滤优先级**: promiscuous 旁路 > broadcast 精确匹配 > unicast MAC 精确匹配 > multicast hash 过滤。addr_type_o 编码 00=unicast / 01=multicast / 10=broadcast。
+
+**TB 时序修复**: #1 延迟 + T08 #1 延迟避免 XSim 下 registered 输出竞态；T10 修正为 multicast_en_i=0 + MC_MAC 发送（原为 broadcast_en_i=1 + BC_MAC 逻辑矛盾）。
+
+**SVA (REFACTOR)**: 4 条 assert（addr_type_o != 2'b11、promiscuous 时 addr_hit_o=0、rx_enable_i=0 时输出清零、first_beat 单拍脉冲）+ 5 条 cover（unicast/multicast/broadcast pass、promiscuous、frame drop）。
+
+| 步骤 | 内容 |
+|------|------|
+| **Step 1: 改进点选择** | 10G MAC RX 地址过滤器，单播/多播/广播分类 + promiscuous 旁路 + hash 过滤 |
+| **Step 2: 增量测试** | RED: 7/14 PASS (stub) → GREEN: 14/14 PASS → REFACTOR: SVA 回归 14/14 PASS |
+| **Step 3: 实施改进** | commit: `9abf8f1` (RED→GREEN→REFACTOR) |
+| **Step 4: 记录与审查** | 已完成 |
+
+### 改进效果
+
+| 指标 | 改进前 (RED stub) | 改进后 (REFACTOR) |
+|------|------------------|-------------------|
+| 过滤准确率 | 全 0（全部 drop） | 14/14 PASS |
+| SVA 断言 | 0 | 4 assert + 5 cover |
+| TB 时序 | 竞态未解决 | #1 延迟 + T08 修复 |
+
+---
+
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
