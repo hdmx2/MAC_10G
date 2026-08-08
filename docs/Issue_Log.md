@@ -62,6 +62,11 @@
 | **ISS-027** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: tx_underrun_o 占位。** DD §11 定义 tx_underrun_o 用于检测 STALL 超时，当前 RTL 将 tx_underrun_o 固定为 1'b0，未实现 STALL 超时检测逻辑。若下游长时间反压（axis_tready_o=0），上游数据可能在 AXI-Stream 接口丢失且无标志位上报。 | STALL 超时检测需要额外的超时计数器与阈值参数，应在 Phase 2 后续批次或 Phase 3 中与 flow control 模块一并实现。 | 1) Phase 2 Batch 2 或 Phase 3 实现 STALL 超时检测；2) 定义 STALL_TIMEOUT 参数（建议 64~256 cycles）；3) 超时后置 tx_underrun_o=1 并跳转 ST_IFG 丢弃当前帧。 | **DEV-01** | **Open** | V2.0 | — | QA-01 |
 | **ISS-028** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: ifg_delay_i/ifg_deficit_i 端口就绪但未集成。** DD §11 定义 ifg_delay_i（IFG 运行时调整）和 ifg_deficit_i（deficit idle count），当前 RTL 已声明端口但 IFG 计数器仍使用硬编码 IFG_MIN 参数，未受 ifg_delay_i/ifg_deficit_i 动态控制。 | IFG 动态调整涉及 deficit idle count 累加/递减机制（IEEE 802.3 Clause 46.3.1.4），逻辑较复杂，建议在 Batch 2 联调阶段实现。 | 1) Phase 2 Batch 2 将 IFG 计数器从固定 IFG_MIN 改为参数化：`ifg_target = IFG_MIN + ifg_delay_i`；2) 实现 deficit_idle_cnt 累加器（绑定 ifg_deficit_i），在 IFG 计数中体现 deficit 补偿；3) 补充 IFG 动态调整的 SVA 断言。 | **DEV-01** | **Open** | V2.0 | — | QA-01 |
 | **ISS-029** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: jumbo_enable_i 端口就绪但未集成。** DD §11 定义 jumbo_enable_i 用于启用巨帧（>1518B），当前 RTL 已声明端口但 max_frame_len_i 检查逻辑未引用 jumbo_enable_i，巨帧支持尚未生效。 | 巨帧支持需要与上层协议栈协商 MSS，且需在 rx_engine 侧同步实现 jabber 阈值放宽。Phase 2 后续批次中与 WBS-2.4 帧长管理模块一并实现。 | 1) 在 ST_DATA 中增加帧长检查：`if (byte_cnt > max_frame_len_i && !jumbo_enable_i) → 截断或报错`；2) 与 rx_engine 的 jumbo_enable_i 逻辑对齐；3) 补充巨帧 TB 用例。 | **DEV-01** | **Open** | V2.0 | RISK-005 | QA-01 |
+| **ISS-030** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: rx_runt_cnt_o 端口就绪，计数器逻辑待实现。** DD §12 定义 rx_runt_cnt_o 用于统计 runt 帧（<64B）数量。当前 RTL 已声明 32-bit 端口并在复位时赋 0，但 FSM 中无递增逻辑。 | 统计计数器属于性能监控功能，非核心数据路径。Phase 2 Batch 2 与 WBS-2.4 统计模块一并实现。 | 在 ST_CHECK 中根据 `rx_frame_err_o`（runt 判定）递增 rx_runt_cnt_o；补充 TB 用例验证计数累加。 | **DEV-02** | **Open** | V2.0 | — | QA-02 |
+| **ISS-031** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: rx_jabber_cnt_o 端口就绪，计数器逻辑待实现。** DD §12 定义 rx_jabber_cnt_o 用于统计 jabber/giant 帧（>max_frame_len）数量。当前 RTL 已声明 32-bit 端口并在复位时赋 0，但 FSM 中无递增逻辑。 | 与 ISS-029/ISS-030 类似，统计计数器推迟至 Batch 2。 | 在进入 ST_DROP（jabber 分支）时递增 rx_jabber_cnt_o；补充 TB 用例验证 jabber 计数。 | **DEV-02** | **Open** | V2.0 | — | QA-02 |
+| **ISS-032** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: rx_fcs_err_cnt_o 端口就绪，计数器逻辑待实现。** DD §12 定义 rx_fcs_err_cnt_o 用于统计 FCS 校验失败的帧数。当前 RTL 已声明 32-bit 端口并在复位时赋 0，但 FSM 中无递增逻辑。 | 统计计数器推迟至 Batch 2。 | 在 ST_CHECK 中根据 `rx_fcs_err_o` 递增 rx_fcs_err_cnt_o；补充 TB 用例。 | **DEV-02** | **Open** | V2.0 | — | QA-02 |
+| **ISS-033** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: rx_good_cnt_o 端口就绪，计数器逻辑待实现。** DD §12 定义 rx_good_cnt_o 用于统计正确接收的帧数。当前 RTL 已声明 32-bit 端口并在复位时赋 0，但 FSM 中无递增逻辑。 | 统计计数器推迟至 Batch 2。 | 在 ST_CHECK 中当 `!rx_frame_err_o && !rx_fcs_err_o` 时递增 rx_good_cnt_o；补充 TB 用例。 | **DEV-02** | **Open** | V2.0 | — | QA-02 |
+| **ISS-034** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: axis_tready_i 端口就绪，下游反压逻辑待实现。** DD §12 定义 axis_tready_i 用于下游对 rx_engine 的反压控制。当前 RTL 已声明端口但 FSM 未引用该信号，下游反压时 rx_engine 仍持续输出数据，可能导致 FIFO 溢出。 | 反压机制涉及 AXI-Stream 握手协议完整实现（valid/ready 握手），需与 tx_engine 的 STALL 逻辑对齐。推迟至 Batch 2 与 flow control 模块联调时实现。 | 1) 在 ST_DATA 中增加 axis_tready_i 门控：`if (!axis_tready_i) → 保持当前输出不变`；2) 补充反压 TB 用例（tready=0 持续多拍）；3) 与 tx_engine 的 underrun 检测对齐。 | **DEV-02** | **Open** | V2.0 | RISK-005 | QA-02 |
 
 ---
 
@@ -69,20 +74,21 @@
 
 | 维度 | 数量 |
 |------|------|
-| 总Issue数 | 29 |
+| 总Issue数 | 34 |
 | Critical | 3 |
 | Major | 14 |
-| Minor | 11 |
+| Minor | 16 |
 | Suggestion | 0 |
-| Open状态 | 21 |
+| Open状态 | 26 |
 | Resolved状态 | 4 |
 | Deferred状态 | 1 |
 | 类型: Bug | 7 |
-| 类型: 改进 | 18 |
+| 类型: 改进 | 23 |
 | 类型: 合规 | 1 |
 | 发现阶段: 需求 | 5 |
 | 发现阶段: 设计 | 10 |
 | 发现阶段: Phase1审计 | 3 |
+| 发现阶段: Phase2审计 | 8 |
 | 发现阶段: 评审 | 1 |
 | 发现阶段: Phase1终审 | 7 |
 
@@ -92,6 +98,7 @@
 
 | 日期 | 版本 | 变更说明 | 作者 |
 |------|------|---------|------|
+| 2026-08-08 | V1.3 | Phase 2 Batch 1 审计修复（rx_engine）：rx_engine_10g 审计 Major 修复（SEC-XGMII-01/QA-STYLE-01/SEC-XGMII-02/QA-SVA-02）+ PM-ISS-02 新增端口记为 ISS-030~ISS-034（Open，计数器与反压逻辑待后续批次实现） | File Agent |
 | 2026-08-08 | V1.2 | Phase 2 Batch 1 审计修复（QA-8023-01）：tx_engine_10g 新增 DD §11 定义端口（tx_underrun_o/ifg_delay_i/ifg_deficit_i/jumbo_enable_i），记为 ISS-027~ISS-029（Open，待后续批次实现） | File Agent |
 | 2026-08-07 | V1.1 | Phase 1 终审新发现：增加 ISS-020~ISS-026（N-01~N-07），其中 ISS-024/ISS-025/ISS-026（N-05/N-06/N-07）已完成修复标记为 Resolved | File Agent |
 | 2026-08-06 | V1.0 | 初始版本，预填15条Issue（基于MAC_1G V7整改经验推导），覆盖CDC/时序/FIFO/MDIO/PCS-PMA/位宽/统计/热保护/复位/WDT/协议栈/CRC/中断等模块 | 架构师 |

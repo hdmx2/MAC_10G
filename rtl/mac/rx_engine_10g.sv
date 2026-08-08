@@ -8,9 +8,17 @@
 // - Add PREAMBLE timeout (return to IDLE if valid lost)
 // - Add ST_DATA valid-loss watchdog
 // - Code style: explicit case states, improved readability
+// Audit Fix (2026-08-08):
+// - SEC-XGMII-01: Add jabber/giant frame detection (byte_cnt > max_frame_len && !jumbo_enable → ST_DROP)
+// - QA-STYLE-01: Replace embedded crc8b/crc64b with import mac_10g_pkg::*
+// - SEC-XGMII-02: ST_DROP rx_busy_o=0; send empty beat with tuser=1 on DROP exit
+// - QA-SVA-02: Fix as_05 disable iff (!$past(rst_n)) to avoid post-reset false fail
+// - PM-ISS-02: Add ports axis_tready_i, rx_runt_cnt_o, rx_jabber_cnt_o, rx_fcs_err_cnt_o, rx_good_cnt_o
 //=============================================================================
 
 `timescale 1ns / 1ps
+
+import mac_10g_pkg::*;
 
 module rx_engine_10g #(
     parameter int DATA_WIDTH        = 64,
@@ -27,6 +35,7 @@ module rx_engine_10g #(
     output logic                     axis_tvalid_o,
     output logic                     axis_tlast_o,
     output logic                     axis_tuser_o,
+    input  logic                     axis_tready_i,
     input  logic                     rx_enable_i,
     input  logic                     promiscuous_i,
     input  logic                     fcs_strip_i,
@@ -35,7 +44,11 @@ module rx_engine_10g #(
     output logic                     rx_busy_o,
     output logic                     rx_frame_err_o,
     output logic                     rx_fcs_err_o,
-    output logic [31:0]              rx_frame_cnt_o
+    output logic [31:0]              rx_frame_cnt_o,
+    output logic [31:0]              rx_runt_cnt_o,
+    output logic [31:0]              rx_jabber_cnt_o,
+    output logic [31:0]              rx_fcs_err_cnt_o,
+    output logic [31:0]              rx_good_cnt_o
 );
 
     typedef enum logic [2:0] {
@@ -61,38 +74,28 @@ module rx_engine_10g #(
         axis_tuser_o |-> axis_tvalid_o);
     as_04: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> !axis_tvalid_o);
-    as_05: assert property(@(posedge clk) disable iff(!rst_n)
+    as_05: assert property(@(posedge clk) disable iff (!$past(rst_n))
         (state == ST_CHECK) |=> $past(rx_frame_cnt_o)+1 == rx_frame_cnt_o);
     as_06: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> (crc_reg == 32'hFFFFFFFF));
     as_07: assert property(@(posedge clk) disable iff(!rst_n)
         (state inside {ST_PREAMBLE, ST_DATA, ST_CHECK, ST_DROP}) |-> rx_busy_o);
 
-    //=========================================================================
-    // IEEE 802.3 CRC32 (poly 0x04C11DB7, MSB-first, straight)
-    //=========================================================================
-    function automatic logic [31:0] crc8b(input [31:0] c, input [7:0] d);
-        integer i;
-        begin crc8b=c; for(i=0;i<8;i++) crc8b=(crc8b[31]^d[7-i])?{crc8b[30:0],1'b0}^32'h04C11DB7:{crc8b[30:0],1'b0}; end
-    endfunction
-
-    function automatic logic [31:0] crc64b(input [31:0] c, input [63:0] d);
-        begin crc64b=
-            crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(
-                c,d[7:0]),d[15:8]),d[23:16]),d[31:24]),
-                d[39:32]),d[47:40]),d[55:48]),d[63:56]);
-        end
-    endfunction
+    // CRC32 functions imported from mac_10g_pkg (QA-STYLE-01 fix)
 
     //=========================================================================
     // FSM + Data Path (transition block captures first beat)
     //=========================================================================
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state          <= ST_IDLE;
-            byte_cnt       <= 0;
-            rx_frame_cnt_o <= 0;
-            rx_busy_o      <= 0;
+            state            <= ST_IDLE;
+            byte_cnt         <= 0;
+            rx_frame_cnt_o   <= 0;
+            rx_runt_cnt_o    <= 0;
+            rx_jabber_cnt_o  <= 0;
+            rx_fcs_err_cnt_o <= 0;
+            rx_good_cnt_o    <= 0;
+            rx_busy_o        <= 0;
             rx_frame_err_o <= 0;
             rx_fcs_err_o   <= 0;
             axis_tdata_o   <= 0;
@@ -143,8 +146,8 @@ module rx_engine_10g #(
                     end
 
                     ST_DROP: begin
-                        axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 1;
-                        rx_busy_o <= 1;
+                        axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
+                        rx_busy_o <= 0;
                     end
 
                     default: ;
@@ -186,10 +189,17 @@ module rx_engine_10g #(
                     end
 
                     ST_DROP: begin
-                        axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 1;
-                        rx_busy_o <= 1;
-                        if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00)
-                            byte_cnt <= byte_cnt + 8;
+                        if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFF) begin
+                            // Last DROP cycle: send empty beat with tuser=1
+                            axis_tvalid_o <= 1; axis_tlast_o <= 1; axis_tuser_o <= 1;
+                            axis_tdata_o  <= 0; axis_tkeep_o  <= 0;
+                            rx_busy_o     <= 0;
+                        end else begin
+                            axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
+                            rx_busy_o     <= 0;
+                            if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00)
+                                byte_cnt <= byte_cnt + 8;
+                        end
                     end
 
                     default: ;
@@ -221,7 +231,9 @@ module rx_engine_10g #(
             end
 
             ST_DATA: begin
-                if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFF)
+                if (byte_cnt > max_frame_len_i && !jumbo_enable_i)
+                    next_state = ST_DROP;
+                else if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFF)
                     next_state = ST_CHECK;
                 else if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFE)
                     next_state = ST_DROP;
