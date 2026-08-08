@@ -1,6 +1,6 @@
 //=============================================================================
 // flow_ctrl_10g.sv — IEEE 802.3x PAUSE Flow Control
-// WBS-2.6 | Phase 2 | TDD GREEN — full implementation
+// WBS-2.6 | Phase 2 | TDD REFACTOR — SVA assertions + polish
 //
 // Specification:
 //   - Receives PAUSE requests from rx_engine (rx_pause_req_i pulse + quanta)
@@ -75,5 +75,40 @@ module flow_ctrl_10g (
             // else: hold current state
         end
     end
+
+    // =====================================================================
+    //  SVA Assertions
+    // =====================================================================
+
+    `ifdef XSIM
+    // pause_timer_active_o must track tx_pause_apply_o exactly
+    assert_pause_active_consist: assert property (@(posedge clk) disable iff (!rst_n)
+        pause_timer_active_o == tx_pause_apply_o)
+    else $error("[SVA] pause_timer_active_o (%b) != tx_pause_apply_o (%b) at %t",
+                pause_timer_active_o, tx_pause_apply_o, $time);
+
+    // cycle_cnt is bounded: never exceeds max 65535 × 8 = 524280
+    assert_cycle_cnt_bound: assert property (@(posedge clk) disable iff (!rst_n)
+        cycle_cnt <= 21'd524280)
+    else $error("[SVA] cycle_cnt=%0d exceeds max 524280 at %t", cycle_cnt, $time);
+
+    // Zero-quanta PAUSE: if rx_pause_req_i && quanta==0,
+    //   then next cycle tx_pause_apply_o == 0
+    assert_zero_quanta: assert property (@(posedge clk) disable iff (!rst_n)
+        (rx_pause_req_i && rx_pause_quanta_i == 16'h0) |=>
+        (tx_pause_apply_o == 1'b0 && pause_timer_active_o == 1'b0))
+    else $error("[SVA] zero-quanta PAUSE did not clear outputs at %t", $time);
+
+    // PAUSE pulse: rx_pause_req_i must be a single-cycle pulse
+    assert_pause_pulse: assert property (@(posedge clk) disable iff (!rst_n)
+        rx_pause_req_i |=> !rx_pause_req_i)
+    else $error("[SVA] rx_pause_req_i asserted for consecutive cycles at %t", $time);
+
+    // Cover points
+    cover_pause_trigger:  cover property (@(posedge clk) rx_pause_req_i && rx_pause_quanta_i > 0);
+    cover_pause_expire:   cover property (@(posedge clk) tx_pause_apply_o ##1 !tx_pause_apply_o);
+    cover_pause_override: cover property (@(posedge clk) pause_timer_active_o && rx_pause_req_i);
+    cover_zero_quanta:    cover property (@(posedge clk) rx_pause_req_i && rx_pause_quanta_i == 16'h0);
+    `endif
 
 endmodule
