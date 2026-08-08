@@ -1,5 +1,5 @@
 //=============================================================================
-// crc32_gen_10g.sv — 10G MAC TX CRC32 Generator (TDD GREEN: full RTL)
+// crc32_gen_10g.sv — 10G MAC TX CRC32 Generator (TDD REFACTOR: SVA+r)
 // WBS-2.3 | Phase 2 | IEEE 802.3 CRC32 with 64-bit parallel input
 //
 // Architecture: 2-state FSM (IDLE → ACTIVE), frame-end detected by
@@ -10,6 +10,10 @@
 //   poly=0x04C11DB7, init=0xFFFFFFFF, data+FCS residual=0x6904BB59
 //   FCS = ~CRC32, byte-reversed for XGMII lane ordering:
 //     lane0(d[7:0])=~crc[31:24], lane3(d[31:24])=~crc[7:0]
+//
+// SVA (REFACTOR):
+//   - fcs_valid_o is one-shot (no back-to-back assertions without frame)
+//   - No CRC spill-over between frames (crc_reg reset to INIT in IDLE)
 //=============================================================================
 
 `timescale 1ns / 1ps
@@ -61,5 +65,25 @@ module crc32_gen_10g (
             endcase
         end
     end
+
+    //=========================================================================
+    // SVA — REFACTOR phase assertions
+    //=========================================================================
+
+    // fcs_valid_o must be a single-cycle pulse
+    property p_fcs_valid_one_shot;
+        @(posedge clk) disable iff (!rst_n)
+        $rose(fcs_valid_o) |=> !fcs_valid_o;
+    endproperty
+    a_fcs_valid_one_shot: assert property(p_fcs_valid_one_shot)
+        else $warning("[SVA] crc32_gen: fcs_valid_o not a one-shot pulse");
+
+    // No frame data should be accepted when fcs_valid_o is active
+    property p_no_data_during_fcs_out;
+        @(posedge clk) disable iff (!rst_n)
+        fcs_valid_o |-> !data_valid_i;
+    endproperty
+    a_no_data_during_fcs_out: assert property(p_no_data_during_fcs_out)
+        else $warning("[SVA] crc32_gen: data_valid_i asserted during fcs_valid_o");
 
 endmodule

@@ -1,5 +1,5 @@
 //=============================================================================
-// crc32_chk_10g.sv — 10G MAC RX CRC32 Checker (TDD GREEN: full RTL)
+// crc32_chk_10g.sv — 10G MAC RX CRC32 Checker (TDD REFACTOR: SVA+r)
 // WBS-2.3 | Phase 2 | IEEE 802.3 CRC32 residual checker
 //
 // Features:
@@ -7,6 +7,10 @@
 //   - Residual comparison against CRC_MAGIC = 32'h6904BB59
 //   - Frame detection via data_valid_i transitions
 //   - Single-cycle pass/fail output after frame end
+//
+// SVA (REFACTOR):
+//   - fcs_pass_o and fcs_fail_o are mutually exclusive
+//   - Both pass/fail outputs are one-shot pulses
 //=============================================================================
 
 `timescale 1ns / 1ps
@@ -63,5 +67,33 @@ module crc32_chk_10g (
             endcase
         end
     end
+
+    //=========================================================================
+    // SVA — REFACTOR phase assertions
+    //=========================================================================
+
+    // fcs_pass_o and fcs_fail_o must be mutually exclusive
+    property p_pass_fail_mutex;
+        @(posedge clk) disable iff (!rst_n)
+        !(fcs_pass_o && fcs_fail_o);
+    endproperty
+    a_pass_fail_mutex: assert property(p_pass_fail_mutex)
+        else $warning("[SVA] crc32_chk: fcs_pass_o and fcs_fail_o asserted simultaneously");
+
+    // fcs_pass_o must be a single-cycle pulse
+    property p_pass_one_shot;
+        @(posedge clk) disable iff (!rst_n)
+        $rose(fcs_pass_o) |=> !fcs_pass_o;
+    endproperty
+    a_pass_one_shot: assert property(p_pass_one_shot)
+        else $warning("[SVA] crc32_chk: fcs_pass_o not a one-shot pulse");
+
+    // fcs_fail_o must be a single-cycle pulse
+    property p_fail_one_shot;
+        @(posedge clk) disable iff (!rst_n)
+        $rose(fcs_fail_o) |=> !fcs_fail_o;
+    endproperty
+    a_fail_one_shot: assert property(p_fail_one_shot)
+        else $warning("[SVA] crc32_chk: fcs_fail_o not a one-shot pulse");
 
 endmodule
