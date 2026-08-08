@@ -25,13 +25,14 @@ TX_SRCS  := $(RTL_SRCS) tb_tx_engine_10g.sv
 RX_SRCS  := $(RTL_SRCS) tb_rx_engine_10g.sv
 GEN_SRCS := $(RTL_SRCS) tb_crc32_gen_10g.sv
 CHK_SRCS := $(RTL_SRCS) tb_crc32_chk_10g.sv
+AF_SRCS  := $(RTL_SRCS) tb_addr_filter_10g.sv
 
 # ========== 编译选项 ==========
 XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM
 XELAB_OPTS := -L $(WORK_LIB) --debug typical
 
 # ========== Targets ==========
-.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk clean
+.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter clean
 
 test_tx:
 	@echo "=== XSim test_tx: xvlog ==="
@@ -87,6 +88,20 @@ test_crc32_chk:
 		echo "[test_crc32_chk] RESULT: PASS"; \
 	else \
 		echo "[test_crc32_chk] RESULT: FAIL"; \
+	fi
+
+test_addr_filter:
+	@echo "=== XSim test_addr_filter: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(AF_SRCS)
+	@echo "=== XSim test_addr_filter: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_addr_filter_10g $(WORK_LIB).tb_addr_filter_10g
+	@echo "=== XSim test_addr_filter: xsim ==="
+	xsim tb_addr_filter_10g --runall 2>&1 | tee xsim_af.log
+	@echo "=== XSim test_addr_filter: 结果 ==="
+	@if grep -q "RESULT: PASS" xsim_af.log; then \
+		echo "[test_addr_filter] RESULT: PASS"; \
+	else \
+		echo "[test_addr_filter] RESULT: FAIL"; \
 	fi
 
 clean:
