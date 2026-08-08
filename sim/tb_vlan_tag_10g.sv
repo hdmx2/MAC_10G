@@ -1,6 +1,6 @@
 //=============================================================================
 // tb_vlan_tag_10g.sv — Testbench for vlan_tag_10g (WBS-2.5)
-// TDD RED: 12 tests, expected to FAIL against stub (all zeros)
+// TDD GREEN: 12 tests, parallel send+collect via fork/join
 //=============================================================================
 
 `timescale 1ns / 1ps
@@ -39,10 +39,13 @@ module tb_vlan_tag_10g;
     int         ins_len, tagged_len, rem_len;
     int         total_tests, passed_tests;
 
-    //=========================================================================
-    // Tasks
-    //=========================================================================
+    // Collected output
+    logic [63:0] cap_d [$];
+    logic [7:0]  cap_k [$];
 
+    //=========================================================================
+    // Helper functions
+    //=========================================================================
     function automatic logic [63:0] pk(input logic [7:0] bytes [0:MAXL-1], input int base);
         return {bytes[base+0], bytes[base+1], bytes[base+2], bytes[base+3],
                 bytes[base+4], bytes[base+5], bytes[base+6], bytes[base+7]};
@@ -71,28 +74,29 @@ module tb_vlan_tag_10g;
         end_frame();
     endtask
 
-    task automatic wait_output(ref logic [63:0] od[], ref logic [7:0] ok[], input int maxb);
-        int cnt, to; cnt = 0; to = 0;
-        od = new[0]; ok = new[0];
-        while (cnt < maxb && to < 200) begin
+    task automatic collect_output(input int maxb);
+        int cnt, to, idle_to;
+        cnt = 0; to = 0; idle_to = 0;
+        cap_d.delete(); cap_k.delete();
+        while (to < 500 && idle_to < 50) begin
             @(posedge clk); to++;
             if (data_valid_o) begin
-                od = new[od.size()+1](od); ok = new[ok.size()+1](ok);
-                od[od.size()-1] = data_o; ok[ok.size()-1] = keep_o;
-                cnt++; to = 0;
+                cap_d.push_back(data_o); cap_k.push_back(keep_o);
+                cnt++; idle_to = 0;
+            end else if (cnt > 0) begin
+                idle_to++;
             end
         end
     endtask
 
-    function automatic int check(input logic [63:0] od[], input logic [7:0] ok[],
-                                 input logic [7:0] exp [0:MAXL-1], input int elen, input string tn);
+    function automatic int check(input logic [7:0] exp [0:MAXL-1], input int elen, input string tn);
         int bi, bj, e; e = 0; bj = 0;
-        for (bi = 0; bi < od.size(); bi++) begin
-            int k; logic [7:0] km; km = ok[bi];
+        for (bi = 0; bi < cap_d.size(); bi++) begin
+            int k; logic [7:0] km; km = cap_k[bi];
             for (k = 7; k >= 0; k--) if (km[k]) begin
                 if (bj >= elen) begin $display("[FAIL] %s: extra byte b%0d l%0d", tn, bi, 7-k); e++; bj++; continue; end
-                if (od[bi][(k*8)+:8] !== exp[bj]) begin
-                    $display("[FAIL] %s: b%0d l%0d got 0x%02X exp 0x%02X", tn, bi, 7-k, od[bi][(k*8)+:8], exp[bj]); e++;
+                if (cap_d[bi][(k*8)+:8] !== exp[bj]) begin
+                    $display("[FAIL] %s: b%0d l%0d got 0x%02X exp 0x%02X", tn, bi, 7-k, cap_d[bi][(k*8)+:8], exp[bj]); e++;
                 end
                 bj++;
             end
@@ -149,120 +153,111 @@ module tb_vlan_tag_10g;
     //=========================================================================
     // Main
     //=========================================================================
-    logic [63:0] cap_d [];
-    logic [7:0]  cap_k [];
-
     initial begin
         total_tests=0; passed_tests=0;
         init_frm(); apply_rst();
 
         // TC1: Pass-through 64B
-        $display("=== TC1 ==="); total_tests++;
+        total_tests++; $display("=== TC1 ===");
         vlan_mode_i <= 2'b00; @(posedge clk);
-        send_frame(frm64, FRM64_LEN);
-        wait_output(cap_d, cap_k, 8);
-        if (check(cap_d, cap_k, frm64, FRM64_LEN, "TC1")==0) begin $display("[PASS] TC1"); passed_tests++; end
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
+        if (check(frm64, FRM64_LEN, "TC1")==0) begin $display("[PASS] TC1"); passed_tests++; end
 
         // TC2: Insert 64B
-        $display("=== TC2 ==="); total_tests++;
-        vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI;
+        total_tests++; $display("=== TC2 ===");
         insert_exp(frm64, FRM64_LEN, TEST_TCI, ins_exp, ins_len);
-        @(posedge clk);
-        send_frame(frm64, FRM64_LEN);
-        wait_output(cap_d, cap_k, 9);
-        if (check(cap_d, cap_k, ins_exp, ins_len, "TC2")==0) begin $display("[PASS] TC2"); passed_tests++; end
+        vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI; @(posedge clk);
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
+        if (check(ins_exp, ins_len, "TC2")==0) begin $display("[PASS] TC2"); passed_tests++; end
 
         // TC3: Remove tagged 68B
-        $display("=== TC3 ==="); total_tests++;
+        total_tests++; $display("=== TC3 ===");
         tag_frame(frm64, FRM64_LEN, TEST_TCI, tagged_frm, tagged_len);
         remove_exp(tagged_frm, tagged_len, rem_exp, rem_len);
         vlan_mode_i <= 2'b10; @(posedge clk);
-        send_frame(tagged_frm, tagged_len);
-        wait_output(cap_d, cap_k, 9);
-        if (check(cap_d, cap_k, rem_exp, rem_len, "TC3")==0) begin $display("[PASS] TC3"); passed_tests++; end
+        fork send_frame(tagged_frm, tagged_len); collect_output(16); join
+        if (check(rem_exp, rem_len, "TC3")==0) begin $display("[PASS] TC3"); passed_tests++; end
 
         // TC4: Pass-through 60B
-        $display("=== TC4 ==="); total_tests++;
+        total_tests++; $display("=== TC4 ===");
         vlan_mode_i <= 2'b00; @(posedge clk);
-        send_frame(frm64, 60);
-        wait_output(cap_d, cap_k, 8);
-        if (check(cap_d, cap_k, frm64, 60, "TC4")==0) begin $display("[PASS] TC4"); passed_tests++; end
+        fork send_frame(frm64, 60); collect_output(16); join
+        if (check(frm64, 60, "TC4")==0) begin $display("[PASS] TC4"); passed_tests++; end
 
         // TC5: Mode switch mid-frame
-        $display("=== TC5 ==="); total_tests++;
+        total_tests++; $display("=== TC5 ===");
         vlan_mode_i <= 2'b00; @(posedge clk);
-        send_beat(pk(frm64,0),8'hFF); vlan_mode_i<=2'b01;
-        send_beat(pk(frm64,8),8'hFF); send_beat(pk(frm64,16),8'hFF); send_beat(pk(frm64,24),8'hFF);
-        send_beat(pk(frm64,32),8'hFF); send_beat(pk(frm64,40),8'hFF); send_beat(pk(frm64,48),8'hFF);
-        send_beat(pk(frm64,56),8'hFF); end_frame();
-        wait_output(cap_d, cap_k, 8);
-        if (check(cap_d, cap_k, frm64, FRM64_LEN, "TC5")==0) begin $display("[PASS] TC5"); passed_tests++; end
+        fork
+            begin
+                send_beat(pk(frm64,0),8'hFF); vlan_mode_i<=2'b01;
+                send_beat(pk(frm64,8),8'hFF); send_beat(pk(frm64,16),8'hFF); send_beat(pk(frm64,24),8'hFF);
+                send_beat(pk(frm64,32),8'hFF); send_beat(pk(frm64,40),8'hFF); send_beat(pk(frm64,48),8'hFF);
+                send_beat(pk(frm64,56),8'hFF); end_frame();
+            end
+            collect_output(16);
+        join
+        if (check(frm64, FRM64_LEN, "TC5")==0) begin $display("[PASS] TC5"); passed_tests++; end
 
-        // TC6: Back-to-back
-        $display("=== TC6 ==="); total_tests++;
+        // TC6: Back-to-back pass-through then insert
+        total_tests++; $display("=== TC6 ===");
         vlan_mode_i <= 2'b00; @(posedge clk);
-        send_frame(frm64, FRM64_LEN); wait_output(cap_d, cap_k, 8);
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
         vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI;
         insert_exp(frm64, FRM64_LEN, TEST_TCI, ins_exp, ins_len);
         @(posedge clk);
-        send_frame(frm64, FRM64_LEN); wait_output(cap_d, cap_k, 9);
-        if (check(cap_d, cap_k, ins_exp, ins_len, "TC6")==0) begin $display("[PASS] TC6"); passed_tests++; end
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
+        if (check(ins_exp, ins_len, "TC6")==0) begin $display("[PASS] TC6"); passed_tests++; end
 
         // TC7: Insert cross-cycle
-        $display("=== TC7 ==="); total_tests++;
-        vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI;
-        insert_exp(frm64, FRM64_LEN, TEST_TCI, ins_exp, ins_len);
-        @(posedge clk);
-        send_frame(frm64, FRM64_LEN); wait_output(cap_d, cap_k, 9);
-        if (check(cap_d, cap_k, ins_exp, ins_len, "TC7")==0) begin $display("[PASS] TC7"); passed_tests++; end
+        total_tests++; $display("=== TC7 ===");
+        vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI; @(posedge clk);
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
+        if (check(ins_exp, ins_len, "TC7")==0) begin $display("[PASS] TC7"); passed_tests++; end
 
         // TC8: Remove cross-cycle
-        $display("=== TC8 ==="); total_tests++;
-        tag_frame(frm64, FRM64_LEN, TEST_TCI, tagged_frm, tagged_len);
-        remove_exp(tagged_frm, tagged_len, rem_exp, rem_len);
+        total_tests++; $display("=== TC8 ===");
         vlan_mode_i <= 2'b10; @(posedge clk);
-        send_frame(tagged_frm, tagged_len); wait_output(cap_d, cap_k, 9);
-        if (check(cap_d, cap_k, rem_exp, rem_len, "TC8")==0) begin $display("[PASS] TC8"); passed_tests++; end
+        fork send_frame(tagged_frm, tagged_len); collect_output(16); join
+        if (check(rem_exp, rem_len, "TC8")==0) begin $display("[PASS] TC8"); passed_tests++; end
 
         // TC9: Insert 60B
-        $display("=== TC9 ==="); total_tests++;
-        vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI;
+        total_tests++; $display("=== TC9 ===");
         insert_exp(frm64, 60, TEST_TCI, ins_exp, ins_len);
-        @(posedge clk);
-        send_frame(frm64, 60); wait_output(cap_d, cap_k, 8);
-        if (check(cap_d, cap_k, ins_exp, ins_len, "TC9")==0) begin $display("[PASS] TC9"); passed_tests++; end
+        vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI; @(posedge clk);
+        fork send_frame(frm64, 60); collect_output(16); join
+        if (check(ins_exp, ins_len, "TC9")==0) begin $display("[PASS] TC9"); passed_tests++; end
 
         // TC10: Remove tagged 64B->60B
-        $display("=== TC10 ==="); total_tests++;
+        total_tests++; $display("=== TC10 ===");
         begin
             logic [7:0] t60 [0:MAXL-1], e60 [0:MAXL-1];
             int t60_len, e60_len;
             tag_frame(frm64, 60, TEST_TCI, t60, t60_len);
             remove_exp(t60, t60_len, e60, e60_len);
             vlan_mode_i <= 2'b10; @(posedge clk);
-            send_frame(t60, t60_len); wait_output(cap_d, cap_k, 8);
-            if (check(cap_d, cap_k, e60, e60_len, "TC10")==0) begin $display("[PASS] TC10"); passed_tests++; end
+            fork send_frame(t60, t60_len); collect_output(16); join
+            if (check(e60, e60_len, "TC10")==0) begin $display("[PASS] TC10"); passed_tests++; end
         end
 
-        // TC11: Insert->Pass-through toggle
-        $display("=== TC11 ==="); total_tests++;
+        // TC11: Insert then pass-through toggle
+        total_tests++; $display("=== TC11 ===");
         vlan_mode_i <= 2'b01; vlan_tag_i <= TEST_TCI; @(posedge clk);
-        send_frame(frm64, FRM64_LEN); wait_output(cap_d, cap_k, 9);
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
         vlan_mode_i <= 2'b00; @(posedge clk);
-        send_frame(frm64, FRM64_LEN); wait_output(cap_d, cap_k, 8);
-        if (check(cap_d, cap_k, frm64, FRM64_LEN, "TC11")==0) begin $display("[PASS] TC11"); passed_tests++; end
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
+        if (check(frm64, FRM64_LEN, "TC11")==0) begin $display("[PASS] TC11"); passed_tests++; end
 
-        // TC12: Remove non-tagged
-        $display("=== TC12 ==="); total_tests++;
+        // TC12: Remove non-tagged (pass-through)
+        total_tests++; $display("=== TC12 ===");
         vlan_mode_i <= 2'b10; @(posedge clk);
-        send_frame(frm64, FRM64_LEN); wait_output(cap_d, cap_k, 8);
-        if (check(cap_d, cap_k, frm64, FRM64_LEN, "TC12")==0) begin $display("[PASS] TC12"); passed_tests++; end
+        fork send_frame(frm64, FRM64_LEN); collect_output(16); join
+        if (check(frm64, FRM64_LEN, "TC12")==0) begin $display("[PASS] TC12"); passed_tests++; end
 
         $display("========================================");
         $display("  Total: %0d  Pass: %0d  Fail: %0d", total_tests, passed_tests, total_tests-passed_tests);
         $display("========================================");
         if (total_tests==passed_tests) $display("  RESULT: ALL PASS");
-        else $display("  RESULT: FAIL (expected in RED phase)");
+        else $display("  RESULT: FAIL");
         $display("========================================");
         $finish;
     end
