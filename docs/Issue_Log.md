@@ -59,6 +59,9 @@
 | **ISS-024** | **改进** | **Phase1终审** | **2026-08-07** | **评审组** | **CDC/MTBF** | **Minor** | **N-05: MTBF 分析形式化不足**。AS-01 的 MTBF 分析以代码注释形式存在，引用 τ=50ps 和 MTBF≈10^8 小时但未给出计算过程和参数来源。GJB 7400 要求正式的 MTBF 计算文档。 | Phase 1 审计修复优先完成 RTL 级 CDC 同步器升级（3-FF + ASYNC_REG），MTBF 正式文档化作为 Phase 2 改进建议。 | 编写独立 MTBF 计算文档 `docs/MTBF_Analysis_Report.md`，含 τ 值来源、计算公式、器件型号、温度范围、Xilinx UG949/XAPP 引用。 | **SEC-01** | **Resolved** | V2.0 | — | SA-01 |
 | **ISS-025** | **改进** | **Phase1终审** | **2026-08-07** | **评审组** | **仿真验证** | **Minor** | **N-06: 仿真日志未归档**。全量回归的仿真日志（`.log` 文件）未归档至固定目录，缺乏可追溯的证据链。 | `run_xsim_tdd.py` 初始版本聚焦功能实现，未考虑日志归档。 | 修改 `run_xsim_tdd.py`：创建 `sim/logs/` 目录，每次仿真运行的 xsim.log 输出到 `sim/logs/{module}_sim.log`，添加 `.gitignore` 例外规则（`logs/*.log` 纳入版本控制）。 | **VER-01** | **Resolved** | V2.0 | — | QA-01 |
 | **ISS-026** | **改进** | **Phase1终审** | **2026-08-07** | **评审组** | **文档一致性** | **Minor** | **N-07: PRD 器件选型缺失。**PRD 中仅提"Zynq UltraScale+"，未指定具体器件型号（xczu15eg-ffvb1156-2-i）。Dev_Plan §1.2 已锁定器件型号但 PRD 缺少显式引用。 | PRD 初版基于 MAC_1G 基线编写，器件选型在 Dev_Plan 中决策后未回溯更新 PRD 引用链。 | PRD §10.2 补充对 Dev_Plan §1.2 的显式引用。 | **DOC-01** | **Resolved** | V2.0 | — | SA-01 |
+| **ISS-027** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: tx_underrun_o 占位。** DD §11 定义 tx_underrun_o 用于检测 STALL 超时，当前 RTL 将 tx_underrun_o 固定为 1'b0，未实现 STALL 超时检测逻辑。若下游长时间反压（axis_tready_o=0），上游数据可能在 AXI-Stream 接口丢失且无标志位上报。 | STALL 超时检测需要额外的超时计数器与阈值参数，应在 Phase 2 后续批次或 Phase 3 中与 flow control 模块一并实现。 | 1) Phase 2 Batch 2 或 Phase 3 实现 STALL 超时检测；2) 定义 STALL_TIMEOUT 参数（建议 64~256 cycles）；3) 超时后置 tx_underrun_o=1 并跳转 ST_IFG 丢弃当前帧。 | **DEV-01** | **Open** | V2.0 | — | QA-01 |
+| **ISS-028** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: ifg_delay_i/ifg_deficit_i 端口就绪但未集成。** DD §11 定义 ifg_delay_i（IFG 运行时调整）和 ifg_deficit_i（deficit idle count），当前 RTL 已声明端口但 IFG 计数器仍使用硬编码 IFG_MIN 参数，未受 ifg_delay_i/ifg_deficit_i 动态控制。 | IFG 动态调整涉及 deficit idle count 累加/递减机制（IEEE 802.3 Clause 46.3.1.4），逻辑较复杂，建议在 Batch 2 联调阶段实现。 | 1) Phase 2 Batch 2 将 IFG 计数器从固定 IFG_MIN 改为参数化：`ifg_target = IFG_MIN + ifg_delay_i`；2) 实现 deficit_idle_cnt 累加器（绑定 ifg_deficit_i），在 IFG 计数中体现 deficit 补偿；3) 补充 IFG 动态调整的 SVA 断言。 | **DEV-01** | **Open** | V2.0 | — | QA-01 |
+| **ISS-029** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: jumbo_enable_i 端口就绪但未集成。** DD §11 定义 jumbo_enable_i 用于启用巨帧（>1518B），当前 RTL 已声明端口但 max_frame_len_i 检查逻辑未引用 jumbo_enable_i，巨帧支持尚未生效。 | 巨帧支持需要与上层协议栈协商 MSS，且需在 rx_engine 侧同步实现 jabber 阈值放宽。Phase 2 后续批次中与 WBS-2.4 帧长管理模块一并实现。 | 1) 在 ST_DATA 中增加帧长检查：`if (byte_cnt > max_frame_len_i && !jumbo_enable_i) → 截断或报错`；2) 与 rx_engine 的 jumbo_enable_i 逻辑对齐；3) 补充巨帧 TB 用例。 | **DEV-01** | **Open** | V2.0 | RISK-005 | QA-01 |
 
 ---
 
@@ -66,12 +69,12 @@
 
 | 维度 | 数量 |
 |------|------|
-| 总Issue数 | 26 |
+| 总Issue数 | 29 |
 | Critical | 3 |
 | Major | 14 |
-| Minor | 8 |
+| Minor | 11 |
 | Suggestion | 0 |
-| Open状态 | 18 |
+| Open状态 | 21 |
 | Resolved状态 | 4 |
 | Deferred状态 | 1 |
 | 类型: Bug | 7 |
@@ -89,6 +92,7 @@
 
 | 日期 | 版本 | 变更说明 | 作者 |
 |------|------|---------|------|
+| 2026-08-08 | V1.2 | Phase 2 Batch 1 审计修复（QA-8023-01）：tx_engine_10g 新增 DD §11 定义端口（tx_underrun_o/ifg_delay_i/ifg_deficit_i/jumbo_enable_i），记为 ISS-027~ISS-029（Open，待后续批次实现） | File Agent |
 | 2026-08-07 | V1.1 | Phase 1 终审新发现：增加 ISS-020~ISS-026（N-01~N-07），其中 ISS-024/ISS-025/ISS-026（N-05/N-06/N-07）已完成修复标记为 Resolved | File Agent |
 | 2026-08-06 | V1.0 | 初始版本，预填15条Issue（基于MAC_1G V7整改经验推导），覆盖CDC/时序/FIFO/MDIO/PCS-PMA/位宽/统计/热保护/复位/WDT/协议栈/CRC/中断等模块 | 架构师 |
 
