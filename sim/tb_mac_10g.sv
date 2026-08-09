@@ -732,9 +732,12 @@ module tb_mac_10g;
         $display("=== %s ===", test_name);
 
         // Reset stats to observe PAUSE counter
+        // Hold clear for 2 cycles to ensure SVA passes
         stats_clear    = 1'b1;
         @(posedge clk);
+        @(posedge clk);
         stats_clear    = 1'b0;
+        @(posedge clk);
         @(posedge clk);
 
         // Build and send a PAUSE frame.

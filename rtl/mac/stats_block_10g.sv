@@ -214,6 +214,8 @@ module stats_block_10g (
                 if (rx_pause_event_i) begin
                     rx_pause_cnt <= (rx_pause_cnt == 32'hFFFFFFFF) ?
                                     32'hFFFFFFFF : rx_pause_cnt + 32'd1;
+                    $display("[STATS-DBG] %0t: rx_pause_event_i=1 rx_pause_cnt=%0d→%0d clear=%0b snap=%0b",
+                             $time, rx_pause_cnt, rx_pause_cnt + 32'd1, clear_i, snapshot_i);
                 end
 
                 if (rx_good_event_i) begin
@@ -250,7 +252,8 @@ module stats_block_10g (
     clear_zeros_tx: assert property (
         @(posedge clk) disable iff (!rst_n)
         clear_i |=> (tx_frame_cnt == 32'h0 && tx_byte_cnt == 48'h0 && tx_pause_cnt == 32'h0)
-    ) else $error("[SVA] TX counters not all zero after clear");
+    ) else $error("[SVA] TX counters not all zero after clear: tx_frame=%0d tx_byte=%0d tx_pause=%0d",
+                   tx_frame_cnt, tx_byte_cnt, tx_pause_cnt);
 
     // 鈹€鈹€ Assert: After clear, RX counters are zero 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
     clear_zeros_rx: assert property (

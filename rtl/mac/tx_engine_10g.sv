@@ -180,6 +180,7 @@ module tx_engine_10g #(
                 case (next_state)
                     ST_IDLE: begin
                         tx_busy_o <= 0; byte_cnt <= 0;
+                        tx_frame_done_o <= 1'b0;
                     end
                     ST_PREAMBLE: begin
                         byte_cnt <= 0; crc_reg <= CRC_INIT;
