@@ -63,9 +63,9 @@ module pcs_scrambler_sva (
     input wire [65:0] block_i, block_o,
     input wire [57:0] lfsr
 );
-    // SC-01: bypass 模式输出等于输入
+    // SC-01: bypass 模式输出等于输入 (延迟 1 拍，排除断言周期误报)
     property p_bypass_passthrough;
-        @(posedge clk) bypass_i |-> block_o == block_i;
+        @(posedge clk) bypass_i && valid_i |=> block_o == $past(block_i);
     endproperty
     a_bypass_passthrough: assert property(p_bypass_passthrough)
         else $error("[SVA-SC-01 FAIL] bypass mode: block_o != block_i");
