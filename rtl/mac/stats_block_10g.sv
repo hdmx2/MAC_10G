@@ -223,4 +223,92 @@ module stats_block_10g (
         end
     end
 
+    // ══════════════════════════════════════════════════════════════════════
+    // SVA — Formal assertions and coverage
+    // ══════════════════════════════════════════════════════════════════════
+`ifdef XSIM
+
+    // ── Assert: snapshot and clear are mutually exclusive ────────────────
+    snapshot_clear_mutex: assert property (
+        @(posedge clk) !(snapshot_i && clear_i)
+    ) else $error("[SVA] snapshot_i and clear_i asserted simultaneously");
+
+    // ── Assert: TX frame_event single-cycle pulse ────────────────────────
+    tx_frame_pulse: assert property (
+        @(posedge clk) disable iff (!rst_n)
+        tx_frame_event_i |=> !tx_frame_event_i
+    ) else $error("[SVA] tx_frame_event_i not a single-cycle pulse");
+
+    // ── Assert: TX pause_event single-cycle pulse ────────────────────────
+    tx_pause_pulse: assert property (
+        @(posedge clk) disable iff (!rst_n)
+        tx_pause_event_i |=> !tx_pause_event_i
+    ) else $error("[SVA] tx_pause_event_i not a single-cycle pulse");
+
+    // ── Assert: After clear, TX counters are zero ────────────────────────
+    clear_zeros_tx: assert property (
+        @(posedge clk) disable iff (!rst_n)
+        clear_i |=> (tx_frame_cnt == 32'h0 && tx_byte_cnt == 48'h0 && tx_pause_cnt == 32'h0)
+    ) else $error("[SVA] TX counters not all zero after clear");
+
+    // ── Assert: After clear, RX counters are zero ────────────────────────
+    clear_zeros_rx: assert property (
+        @(posedge clk) disable iff (!rst_n)
+        clear_i |=> (rx_frame_cnt == 32'h0 && rx_runt_cnt == 16'h0 && rx_fcs_err_cnt == 16'h0)
+    ) else $error("[SVA] RX counters not all zero after clear");
+
+    // ── Cover: TX frame event ────────────────────────────────────────────
+    cover_tx_frame: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        tx_frame_event_i && !clear_i
+    );
+
+    // ── Cover: TX pause event ────────────────────────────────────────────
+    cover_tx_pause: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        tx_pause_event_i && !clear_i
+    );
+
+    // ── Cover: RX frame + good ──────────────────────────────────────────
+    cover_rx_frame_good: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        rx_frame_event_i && rx_good_event_i && !clear_i
+    );
+
+    // ── Cover: RX error types ────────────────────────────────────────────
+    cover_rx_runt: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        rx_runt_event_i && !clear_i
+    );
+
+    cover_rx_jabber: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        rx_jabber_event_i && !clear_i
+    );
+
+    cover_rx_fcs_err: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        rx_fcs_err_event_i && !clear_i
+    );
+
+    // ── Cover: Snapshot operation ────────────────────────────────────────
+    cover_snapshot: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        snapshot_i && !clear_i
+    );
+
+    // ── Cover: Clear operation ───────────────────────────────────────────
+    cover_clear: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        clear_i && !snapshot_i
+    );
+
+    // ── Cover: Concurrent TX + RX ────────────────────────────────────────
+    cover_concurrent: cover property (
+        @(posedge clk) disable iff (!rst_n)
+        tx_frame_event_i && rx_frame_event_i && !clear_i
+    );
+
+`endif
+
 endmodule
