@@ -589,7 +589,7 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **日期** | 2026-08-09 |
 | **关联模块** | WBS-3.5 pcs_block_sync (块同步 FSM) |
 | **关联 Issue** | 新建独立模块 |
-| **关联 commit** | RED: `2cee01d` / GREEN+REFACTOR: `990a7b1` |
+| **关联 commit** | RED: `2cee01d` / GREEN: `990a7b1` (含 SVA, REFACTOR 合并; MAJ-3.5-01 记录为过程偏差) |
 | **Step 1: 改进点选择** | 关键路径：PCS 层核心同步模块，IEEE 802.3 Clause 49.2.6 |
 | **Step 2: 增量测试** | RED: 5/12 → GREEN: 12/12 (3 次修复) → REFACTOR: 12/12 + 5 SVA OK |
 | **Step 3: 实施改进** | 六态 FSM (LOCK_0~5 + UNLOCK)，131-bit 移位寄存器，候选偏移搜索，THRESHOLD=64/65 |
