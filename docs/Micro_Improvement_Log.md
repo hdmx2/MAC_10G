@@ -615,3 +615,33 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
 *（内容由AI生成，仅供参考）*
+
+
+## MI-016: Phase 3 PCS 加扰器 TDD 三段式开发 | 批次: 3 提交 | 2026-08-10
+
+| 字段 | 内容 |
+|------|------|
+| **模块** | WBS-3.4 pcs_scrambler (自同步加扰器, G(x)=x^58+x^39+1) |
+| **关联 Issue** | CRT-3.4-01 (scrambler 无 git 提交), MIN-SVA-01 (SC-01 bypass 误报) |
+| **关联 commit** | RED: `a8a45ce` / GREEN: `425acae` / REFACTOR: `54b5af2` |
+| **Step 1: 改进点选择** | 关键模块：PCS 层加扰器，IEEE 802.3 Clause 49.2.6，64-bit 并行预测加扰 |
+| **Step 2: 增量测试** | RED: 3/15 (stub 全零输出) → GREEN: 7/7 (15 个场景) → REFACTOR: 7/7 + 5 SVA OK |
+| **Step 3: 实施改进** | 58-bit LFSR 并行预测，scramble_bits[i]=s[57]^s[38]，bypass 透传，SVA 5 条 assert + 7 cover point |
+| **Step 4: 记录与审查** | commit `a8a45ce` (RED) / `425acae` (GREEN) / `54b5af2` (REFACTOR); LL-016; 本条目 MI-016 |
+
+### 技术笔记
+- **修复 SC-01**: `bypass_i |-> block_o == block_i` 改为 `bypass_i && valid_i |=> block_o == $past(block_i)`，考虑寄存器输出 1 拍延迟
+- **架构**: 64-bit 并行预测加扰，58-bit LFSR (next state = {s[56:0], block_i[2+i] ^ scramble_bits[i]})
+- **TB 策略**: 参考模型并行驱动 + `#1` 延迟检查 registered 输出，15 个测试场景覆盖 reset/bypass/连续/确定性/背靠背
+
+### 改进效果
+| 指标 | RED | GREEN | REFACTOR |
+|------|-----|-------|----------|
+| TB PASS | 3/15 | 7/7 | 7/7 |
+| SVA assertions | 0 | 5 (含 SC-01 误报 3 次) | 5 |
+| SVA errors | 3 (SC-01 false positive) | 3 (SC-01 false positive) | 0 |
+
+---
+
+*（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
+*（内容由AI生成，仅供参考）*

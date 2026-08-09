@@ -613,3 +613,26 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 
 **Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) = 共 16 条**
 *（内容由AI生成，仅供参考）*
+
+## LL-016: SVA 旁路透传断言需考虑寄存器输出延迟
+
+**严重性**: Medium  
+**关联模块**: WBS-3.4 pcs_scrambler  
+**关联 commit**: REFACTOR `54b5af2`
+
+**现象**: SVA-SC-01 `bypass_i |-> block_o == block_i` 在 bypass 模式首次置位时误报。TB TC2/TC8/TC9 中 bypass_i 拉高后 block_o（寄存器输出）需要 1 拍才能反映 bypass 计算结果，但断言在同一时钟沿就检查 block_o == block_i。
+
+**根因**: `|->` 为同一周期检查，但 block_o 是 `always_ff` 寄存器输出，当前周期的 block_o 值仍是上一拍的旧值。即使组合逻辑 `scrambled_payload = bypass_i ? block_i[65:2] : ...` 已产生正确值，也需要下一拍才被寄存器捕获。
+
+**解决方案**: 将 `bypass_i |-> block_o == block_i` 改为 `bypass_i && valid_i |=> block_o == $past(block_i)`，用 `|=>` 延迟一拍检查、`$past` 回溯输入值，与 SC-02~05 的延迟语义一致。
+
+**教训**: 当被测信号是寄存器输出时，SVA 检查必须匹配时序路径延迟。旁路/直通模式的断言尤其需要注意：即使数据路径是"直通"，寄存器边界仍然引入 1 拍延迟。原则：**RTL 的 always_ff 输出 → SVA 用 `|=>` + `$past()`**；**组合逻辑输出 → SVA 用 `|->`**。
+
+---
+
+> **版本**: V1.3 | 2026-08-10（Phase 3 scrambler CRT-3.4-01 关闭后新增）
+
+---
+
+**Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) = 共 17 条**
+*（内容由AI生成，仅供参考）*
