@@ -1,6 +1,6 @@
 //=============================================================================
 // stats_block_10g.sv — MAC Statistics Counters (TX + RX bidirectional)
-// WBS-2.7 | Phase 2 | TDD RED — stub (all outputs zero)
+// WBS-2.7 | Phase 2 | TDD GREEN — full implementation
 //
 // Specification:
 //   TX stats: frame_cnt[31:0], byte_cnt[47:0], pause_cnt[31:0]
@@ -8,7 +8,8 @@
 //             fcs_err_cnt[15:0], pause_cnt[31:0], good_cnt[31:0]
 //   Control:  snapshot_i latches current values to shadow registers
 //             clear_i zeros all counters
-//   Protection: counter saturation (no wrap-around)
+//   Protection: counter saturation (no wrap-around) — when counter is at max,
+//             further increments are suppressed.
 //=============================================================================
 
 `timescale 1ns / 1ps
@@ -50,17 +51,176 @@ module stats_block_10g (
     output logic [31:0] rx_good_cnt_o
 );
 
-    // ── Stub: all outputs zero ──────────────────────────────────────────
-    assign tx_frame_cnt_o = 32'h0;
-    assign tx_byte_cnt_o  = 48'h0;
-    assign tx_pause_cnt_o = 32'h0;
+    // ── Internal counters ────────────────────────────────────────────────
+    logic [31:0] tx_frame_cnt;
+    logic [47:0] tx_byte_cnt;
+    logic [31:0] tx_pause_cnt;
 
-    assign rx_frame_cnt_o  = 32'h0;
-    assign rx_byte_cnt_o   = 48'h0;
-    assign rx_runt_cnt_o   = 16'h0;
-    assign rx_jabber_cnt_o = 16'h0;
-    assign rx_fcs_err_cnt_o = 16'h0;
-    assign rx_pause_cnt_o  = 32'h0;
-    assign rx_good_cnt_o   = 32'h0;
+    logic [31:0] rx_frame_cnt;
+    logic [47:0] rx_byte_cnt;
+    logic [15:0] rx_runt_cnt;
+    logic [15:0] rx_jabber_cnt;
+    logic [15:0] rx_fcs_err_cnt;
+    logic [31:0] rx_pause_cnt;
+    logic [31:0] rx_good_cnt;
+
+    // ── Shadow registers (snapshot) ──────────────────────────────────────
+    logic [31:0] tx_frame_cnt_shadow;
+    logic [47:0] tx_byte_cnt_shadow;
+    logic [31:0] tx_pause_cnt_shadow;
+
+    logic [31:0] rx_frame_cnt_shadow;
+    logic [47:0] rx_byte_cnt_shadow;
+    logic [15:0] rx_runt_cnt_shadow;
+    logic [15:0] rx_jabber_cnt_shadow;
+    logic [15:0] rx_fcs_err_cnt_shadow;
+    logic [31:0] rx_pause_cnt_shadow;
+    logic [31:0] rx_good_cnt_shadow;
+
+    // ── Output assignment ────────────────────────────────────────────────
+    assign tx_frame_cnt_o = tx_frame_cnt_shadow;
+    assign tx_byte_cnt_o  = tx_byte_cnt_shadow;
+    assign tx_pause_cnt_o = tx_pause_cnt_shadow;
+
+    assign rx_frame_cnt_o  = rx_frame_cnt_shadow;
+    assign rx_byte_cnt_o   = rx_byte_cnt_shadow;
+    assign rx_runt_cnt_o   = rx_runt_cnt_shadow;
+    assign rx_jabber_cnt_o = rx_jabber_cnt_shadow;
+    assign rx_fcs_err_cnt_o = rx_fcs_err_cnt_shadow;
+    assign rx_pause_cnt_o  = rx_pause_cnt_shadow;
+    assign rx_good_cnt_o   = rx_good_cnt_shadow;
+
+    // ── Saturation helper: 48-bit adder with clamp ───────────────────────
+    // Only increment if result ≤ max (no overflow)
+    function automatic logic [47:0] sat_add48(
+        input logic [47:0] current,
+        input logic [15:0] delta
+    );
+        sat_add48 = current;
+        if (current <= (48'hFFFFFFFFFFFF - {32'd0, delta}))
+            sat_add48 = current + {32'd0, delta};
+        else
+            sat_add48 = 48'hFFFFFFFFFFFF;
+    endfunction
+
+    // ── Main sequential block ────────────────────────────────────────────
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            // ── Reset all counters ───────────────────────────────────────
+            tx_frame_cnt <= 32'h0;
+            tx_byte_cnt  <= 48'h0;
+            tx_pause_cnt <= 32'h0;
+
+            rx_frame_cnt  <= 32'h0;
+            rx_byte_cnt   <= 48'h0;
+            rx_runt_cnt   <= 16'h0;
+            rx_jabber_cnt <= 16'h0;
+            rx_fcs_err_cnt <= 16'h0;
+            rx_pause_cnt  <= 32'h0;
+            rx_good_cnt   <= 32'h0;
+
+            // ── Reset shadow registers ───────────────────────────────────
+            tx_frame_cnt_shadow <= 32'h0;
+            tx_byte_cnt_shadow  <= 48'h0;
+            tx_pause_cnt_shadow <= 32'h0;
+
+            rx_frame_cnt_shadow   <= 32'h0;
+            rx_byte_cnt_shadow    <= 48'h0;
+            rx_runt_cnt_shadow    <= 16'h0;
+            rx_jabber_cnt_shadow  <= 16'h0;
+            rx_fcs_err_cnt_shadow <= 16'h0;
+            rx_pause_cnt_shadow   <= 32'h0;
+            rx_good_cnt_shadow    <= 32'h0;
+
+        end else begin
+
+            // ── Snapshot: latch current counters to shadow ───────────────
+            if (snapshot_i) begin
+                tx_frame_cnt_shadow <= tx_frame_cnt;
+                tx_byte_cnt_shadow  <= tx_byte_cnt;
+                tx_pause_cnt_shadow <= tx_pause_cnt;
+
+                rx_frame_cnt_shadow   <= rx_frame_cnt;
+                rx_byte_cnt_shadow    <= rx_byte_cnt;
+                rx_runt_cnt_shadow    <= rx_runt_cnt;
+                rx_jabber_cnt_shadow  <= rx_jabber_cnt;
+                rx_fcs_err_cnt_shadow <= rx_fcs_err_cnt;
+                rx_pause_cnt_shadow   <= rx_pause_cnt;
+                rx_good_cnt_shadow    <= rx_good_cnt;
+            end
+
+            // ── Clear: zero all counters and shadows ─────────────────────
+            if (clear_i) begin
+                tx_frame_cnt <= 32'h0;
+                tx_byte_cnt  <= 48'h0;
+                tx_pause_cnt <= 32'h0;
+
+                rx_frame_cnt  <= 32'h0;
+                rx_byte_cnt   <= 48'h0;
+                rx_runt_cnt   <= 16'h0;
+                rx_jabber_cnt <= 16'h0;
+                rx_fcs_err_cnt <= 16'h0;
+                rx_pause_cnt  <= 32'h0;
+                rx_good_cnt   <= 32'h0;
+
+                tx_frame_cnt_shadow <= 32'h0;
+                tx_byte_cnt_shadow  <= 48'h0;
+                tx_pause_cnt_shadow <= 32'h0;
+
+                rx_frame_cnt_shadow   <= 32'h0;
+                rx_byte_cnt_shadow    <= 48'h0;
+                rx_runt_cnt_shadow    <= 16'h0;
+                rx_jabber_cnt_shadow  <= 16'h0;
+                rx_fcs_err_cnt_shadow <= 16'h0;
+                rx_pause_cnt_shadow   <= 32'h0;
+                rx_good_cnt_shadow    <= 32'h0;
+
+            end else begin
+                // ── TX statistics ────────────────────────────────────────
+                if (tx_frame_event_i) begin
+                    tx_frame_cnt <= (tx_frame_cnt == 32'hFFFFFFFF) ?
+                                    32'hFFFFFFFF : tx_frame_cnt + 32'd1;
+                    tx_byte_cnt  <= sat_add48(tx_byte_cnt, tx_byte_count_i);
+                end
+
+                if (tx_pause_event_i) begin
+                    tx_pause_cnt <= (tx_pause_cnt == 32'hFFFFFFFF) ?
+                                    32'hFFFFFFFF : tx_pause_cnt + 32'd1;
+                end
+
+                // ── RX statistics ────────────────────────────────────────
+                if (rx_frame_event_i) begin
+                    rx_frame_cnt <= (rx_frame_cnt == 32'hFFFFFFFF) ?
+                                    32'hFFFFFFFF : rx_frame_cnt + 32'd1;
+                    rx_byte_cnt  <= sat_add48(rx_byte_cnt, rx_byte_count_i);
+                end
+
+                if (rx_runt_event_i) begin
+                    rx_runt_cnt <= (rx_runt_cnt == 16'hFFFF) ?
+                                   16'hFFFF : rx_runt_cnt + 16'd1;
+                end
+
+                if (rx_jabber_event_i) begin
+                    rx_jabber_cnt <= (rx_jabber_cnt == 16'hFFFF) ?
+                                     16'hFFFF : rx_jabber_cnt + 16'd1;
+                end
+
+                if (rx_fcs_err_event_i) begin
+                    rx_fcs_err_cnt <= (rx_fcs_err_cnt == 16'hFFFF) ?
+                                      16'hFFFF : rx_fcs_err_cnt + 16'd1;
+                end
+
+                if (rx_pause_event_i) begin
+                    rx_pause_cnt <= (rx_pause_cnt == 32'hFFFFFFFF) ?
+                                    32'hFFFFFFFF : rx_pause_cnt + 32'd1;
+                end
+
+                if (rx_good_event_i) begin
+                    rx_good_cnt <= (rx_good_cnt == 32'hFFFFFFFF) ?
+                                   32'hFFFFFFFF : rx_good_cnt + 32'd1;
+                end
+            end
+        end
+    end
 
 endmodule
