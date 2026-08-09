@@ -27,6 +27,7 @@ GEN_SRCS := $(RTL_SRCS) tb_crc32_gen_10g.sv
 CHK_SRCS := $(RTL_SRCS) tb_crc32_chk_10g.sv
 AF_SRCS  := $(RTL_SRCS) tb_addr_filter_10g.sv
 FC_SRCS  := $(RTL_SRCS) tb_flow_ctrl_10g.sv
+SB_SRCS  := $(RTL_SRCS) tb_stats_block_10g.sv
 
 # ========== 编译选项 ==========
 XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM
@@ -117,6 +118,20 @@ test_flow_ctrl:
 		echo "[test_flow_ctrl] RESULT: PASS"; \
 	else \
 		echo "[test_flow_ctrl] RESULT: FAIL"; \
+	fi
+
+test_stats_block:
+	@echo "=== XSim test_stats_block: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(SB_SRCS)
+	@echo "=== XSim test_stats_block: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_stats_block_10g $(WORK_LIB).tb_stats_block_10g
+	@echo "=== XSim test_stats_block: xsim ==="
+	xsim tb_stats_block_10g --runall 2>&1 | tee xsim_sb.log
+	@echo "=== XSim test_stats_block: 结果 ==="
+	@if grep -q "RESULT: PASS" xsim_sb.log; then \
+		echo "[test_stats_block] RESULT: PASS"; \
+	else \
+		echo "[test_stats_block] RESULT: FAIL"; \
 	fi
 
 clean:
