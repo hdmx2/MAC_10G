@@ -148,6 +148,8 @@ module stats_block_10g (
                 rx_fcs_err_cnt_shadow <= rx_fcs_err_cnt;
                 rx_pause_cnt_shadow   <= rx_pause_cnt;
                 rx_good_cnt_shadow    <= rx_good_cnt;
+                $display("[STATS-SNAP] %0t: snapshot rx_pause=%0d rx_pause_shadow=%0d",
+                         $time, rx_pause_cnt, rx_pause_cnt_shadow);
             end
 
             // 鈹€鈹€ Clear: zero all counters and shadows 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
