@@ -760,16 +760,21 @@ module tb_mac_10g;
             tx_buf[i] = 8'h00;
 
         send_frame(tx_buf, tx_len);
+        $display("[TC5-DBG] send_frame returned at %0t", $time);
         wait_idle(500);
+        $display("[TC5-DBG] wait_idle returned at %0t", $time);
 
         // After PAUSE frame, check:
         // 1. Flow control should have triggered
         // 2. pause_active should assert (check at some delay)
         #(100 * CLK_PERIOD);
+        $display("[TC5-DBG] after #delay at %0t, snap=%b clear=%b",
+                 $time, stats_snapshot, stats_clear);
 
         // Take a snapshot of stats
         stats_snapshot = 1'b1;
         @(posedge clk);
+        $display("[TC5-DBG] snapshot posedge at %0t", $time);
         stats_snapshot = 1'b0;
         @(posedge clk);
 
