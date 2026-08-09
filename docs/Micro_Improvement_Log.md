@@ -2,6 +2,17 @@
 AIGC:
     Label: "1"
     ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_6dc5cb97934511f1bcfc525400e6dd8f
+    ReservedCode1: 3Qh+zCaBfH9BxdNfcQn5cVipDRjdhBuNkzX1S5ABCn9G+xXrdsWR2q2/0PtyFoBuMNDt2JcKjm6QU7FMvTUTrQ7Qvckd5dVKxfAhJW93luH8lRFl5DzI7FysX04LDhgVIpdllHQEK3jpcxtuhpu3AKB2LfByDRUKqaamjc93uxO6Jl7LEtfA4bQYaMg=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_6dc5cb97934511f1bcfc525400e6dd8f
+    ReservedCode2: 3Qh+zCaBfH9BxdNfcQn5cVipDRjdhBuNkzX1S5ABCn9G+xXrdsWR2q2/0PtyFoBuMNDt2JcKjm6QU7FMvTUTrQ7Qvckd5dVKxfAhJW93luH8lRFl5DzI7FysX04LDhgVIpdllHQEK3jpcxtuhpu3AKB2LfByDRUKqaamjc93uxO6Jl7LEtfA4bQYaMg=
+---
+
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
     ProduceID: 6a1e3309750f109eb8339dada8fda70b_f8f5f1ff932211f1a102525400826444
     ReservedCode1: FNyaP8GaemPFxzfyHQ3OMDoTN4qzUmj3H3YJEqmpdpoITalJlyozfyrc2owE4rVKS6kjhn7oO/iDZ4pJHNhuXFAAkC85utj3rnR5O19Wa0tkmV8SWAeyfJ1HeNVoVbqiiuMmgZNQYtS1MPzbBY4lvmWcfxjDb0ho3n23KmSwKL3XXlxV9sAnF+eCBRk=
     ContentPropagator: 001191440300708461136T1XGW3
@@ -441,5 +452,39 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 ---
 
+---
+
+## MI-010: WBS-2.7 stats_block_10g — MAC 统计计数器 TDD | 2026-08-09
+
+**关联 Issue**: WBS-2.7 | 负责人: DEV-02
+**环境**: Vivado 2020.2 xvlog/xelab/xsim (XSim 原生)
+**commit**: `009a460` (RED) → `4a03864` (GREEN) → `625034a` (REFACTOR)
+
+### 关键发现
+
+**Shadow 寄存器架构**: 输出端口直接连接 shadow 寄存器，`snapshot_i` 脉冲将内部实时计数器锁存到 shadow。此设计避免高频切换的输出总线干扰下游时序收敛。TB 验证必须在每次检查前触发 snapshot。
+
+**饱和保护**: 所有计数器实现饱和（不翻转）。`tx_byte_cnt` 使用 48-bit 饱和加法器，其他计数器用 `== MAX ? MAX : cnt+1` 三目运算符。XSim 2020.2 不支持参数化 property。
+
+**SVA (REFACTOR)**: 5 条 assert（snapshot/clear 互斥、TX frame/pause 单拍脉冲、clear 后 TX/RX 计数器归零）+ 9 条 cover（TX frame/pause、RX frame+good、runt/jabber/fcs_err、snapshot、clear、concurrent TX+RX）。XSim 2020.2 不支持 `cover` 语句，仅保语法完整性。
+
+| 步骤 | 内容 |
+|------|------|
+| **Step 1: 改进点选择** | MAC TX/RX 双向统计计数器，含 shadow 锁存、clear 清零、饱和保护 |
+| **Step 2: 增量测试** | RED: 13/16 FAIL (stub) → GREEN: 20/20 PASS → REFACTOR: 20/20 PASS + 5 assert |
+| **Step 3: 实施改进** | commit: `009a460` (RED) → `4a03864` (GREEN) → `625034a` (REFACTOR) |
+| **Step 4: 记录与审查** | 已完成 |
+
+### 改进效果
+
+| 指标 | 改进前 (RED stub) | 改进后 (REFACTOR) |
+|------|------------------|-------------------|
+| 统计准确率 | 全 0（无统计） | 20/20 PASS |
+| SVA 断言 | 0 | 5 assert + 9 cover |
+| 影子锁存 | 未实现 | snapshot 冻结输出 |
+
+---
+
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
+*（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*
