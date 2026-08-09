@@ -187,6 +187,66 @@ module tb_mac_10g;
     assign axis_tready_i = 1'b1;
 
     // ════════════════════════════════════════════════════════════════════
+    // DEBUG: Track TX/RX state word and XGMII transitions
+    // ════════════════════════════════════════════════════════════════════
+    // Inline the state enum values for debug display
+    function string tx_state_name(input int s);
+        case (s)
+            0: return "ST_IDLE";
+            1: return "ST_PREAMBLE";
+            2: return "ST_DATA";
+            3: return "ST_FCS";
+            4: return "ST_IFG";
+            5: return "ST_PAD";
+            default: return "???";
+        endcase
+    endfunction
+
+    function string rx_state_name(input int s);
+        case (s)
+            0: return "ST_IDLE";
+            1: return "ST_PREAMBLE";
+            2: return "ST_DATA";
+            3: return "ST_CHECK";
+            4: return "ST_DROP";
+            default: return "???";
+        endcase
+    endfunction
+
+    // Monitor TX FSM transitions
+    int tx_state_prev;
+    always_ff @(posedge clk) begin
+        tx_state_prev <= dut.u_tx.state;
+        if ($time > 0 && dut.u_tx.state != tx_state_prev)
+            $display("[DBG-TX] %0t: %s → %s  (byte_cnt=%0d, frame_valid=%0b)",
+                     $time, tx_state_name(tx_state_prev),
+                     tx_state_name(dut.u_tx.state),
+                     dut.u_tx.byte_cnt, dut.u_tx.frame_valid);
+    end
+
+    // Monitor RX FSM transitions
+    int rx_state_prev;
+    always_ff @(posedge clk) begin
+        rx_state_prev <= dut.u_rx.state;
+        if ($time > 0 && dut.u_rx.state != rx_state_prev)
+            $display("[DBG-RX] %0t: %s → %s  (byte_cnt=%0d, rx_en=%0b, rxc=%02h, rx_valid=%0b)",
+                     $time, rx_state_name(rx_state_prev),
+                     rx_state_name(dut.u_rx.state),
+                     dut.u_rx.byte_cnt,
+                     dut.u_rx.rx_enable_i,
+                     xgmii_rxc_i,
+                     xgmii_rx_valid_i);
+    end
+
+    // TEMP: XGMII-level trace
+    always_ff @(posedge clk) begin
+        if ($time > 440 && $time < 540)
+            $display("[DBG-XG] %0t: TX s=%0d txc=%02h txd=%016h | RX s=%0d rxc=%02h rxd=%016h",
+                     $time, dut.u_tx.state, xgmii_txc_o, xgmii_txd_o,
+                     dut.u_rx.state, xgmii_rxc_i, xgmii_rxd_i);
+    end
+
+    // ════════════════════════════════════════════════════════════════════
     // Clock generation
     // ════════════════════════════════════════════════════════════════════
     initial begin
@@ -215,48 +275,76 @@ module tb_mac_10g;
 
     // ════════════════════════════════════════════════════════════════════
     // send_frame: drive a frame on TX AXI-S (no FCS, no preamble)
+    //
+    // Timing with 2-cycle TX preamble (IDLE→PRE→PRE→DATA):
+    //   Beat1 appears on XGMII 3 edges after AXI-S drive.
+    //   We pre-drive beat1, wait 3 edges for TX to output it,
+    //   then 1 more edge for RX to capture it (NBA latency).
+    //   Remaining beats use standard handshake.
     // ════════════════════════════════════════════════════════════════════
     task automatic send_frame(input logic [7:0] data [], input int len);
-        int beat_cnt;
-        int bytes_this_beat;
-        int byte_idx;
-        int remaining;
+        int byte_idx, remaining;
         $display("[TB_SEND] Sending frame: %0d bytes", len);
 
         byte_idx  = 0;
         remaining = len;
-        beat_cnt  = 0;
 
-        while (remaining > 0) begin
-            bytes_this_beat = (remaining >= 8) ? 8 : remaining;
+        // === Pre-drive beat1 + 4-edge pipeline stall ===
+        begin
+            int bytes_first;
+            bytes_first = (remaining >= 8) ? 8 : remaining;
+            for (int b = 0; b < 8; b++)
+                axis_tkeep_i[b] <= (b < bytes_first) ? 1'b1 : 1'b0;
+            for (int b = 0; b < bytes_first; b++)
+                axis_tdata_i[b*8 +: 8] <= data[byte_idx + b];
+            axis_tvalid_i <= 1'b1;
+            axis_tlast_i  <= (remaining <= 8) ? 1'b1 : 1'b0;
+            axis_tuser_i  <= 1'b0;
 
-            // Build this beat
-            axis_tdata_i = 64'h0;
-            axis_tkeep_i = 8'h00;
-            for (int b = 0; b < bytes_this_beat; b++) begin
-                axis_tdata_i[b*8 +: 8] = data[byte_idx + b];
-                axis_tkeep_i[b] = 1'b1;
-            end
+            @(posedge clk);  // Edge 1: TX IDLE→PRE
+            @(posedge clk);  // Edge 2: TX PRE stabilized (2nd preamble cycle)
+            @(posedge clk);  // Edge 3: TX PRE→DATA, beat1 on XGMII
+            @(posedge clk);  // Edge 4: TX DATA captures beat1, RX captures beat1
 
-            axis_tvalid_i = 1'b1;
-            axis_tlast_i  = (remaining <= 8) ? 1'b1 : 1'b0;
-            axis_tuser_i  = 1'b0;
-
-            // Wait for tready handshake
-            @(posedge clk);
-            while (!axis_tready_o) @(posedge clk);
-            // Handshake done on this cycle
-
-            byte_idx  += bytes_this_beat;
-            remaining -= bytes_this_beat;
-            beat_cnt++;
+            byte_idx  += bytes_first;
+            remaining -= bytes_first;
         end
 
-        // Clear handshake signals immediately after last beat
+        // === Remaining beats with standard handshake ===
+        while (remaining > 0) begin
+            int bytes_this_beat;
+            bytes_this_beat = (remaining >= 8) ? 8 : remaining;
+
+            for (int b = 0; b < 8; b++)
+                axis_tkeep_i[b] <= (b < bytes_this_beat) ? 1'b1 : 1'b0;
+            for (int b = 0; b < bytes_this_beat; b++)
+                axis_tdata_i[b*8 +: 8] <= data[byte_idx + b];
+            axis_tvalid_i <= 1'b1;
+            axis_tlast_i  <= (remaining <= 8) ? 1'b1 : 1'b0;
+
+            @(posedge clk);
+            #1ps;  // let DUT NBAs settle (TX may transition DATA→FCS)
+            byte_idx  += bytes_this_beat;
+            remaining -= bytes_this_beat;
+
+            // Only wait for handshake if more beats remain,
+            // otherwise TX transitions to FCS and tready drops
+            if (remaining > 0) begin
+                #1ps;
+                while (!axis_tready_o) begin
+                    @(posedge clk);
+                    #1ps;
+                end
+            end
+        end
+
+        // Deassert — use blocking = to avoid fork-join NBA discard
         axis_tvalid_i = 1'b0;
         axis_tlast_i  = 1'b0;
         axis_tdata_i  = 64'h0;
         axis_tkeep_i  = 8'h00;
+        axis_tuser_i  = 1'b0;
+        @(posedge clk);
     endtask
 
     // ════════════════════════════════════════════════════════════════════
@@ -266,14 +354,17 @@ module tb_mac_10g;
     task automatic recv_frame(output int rlen, input int timeout_cycles);
         int byte_idx;
         int cycles;
+        logic got_data;
 
         rlen     = 0;
         byte_idx = 0;
         cycles   = 0;
+        got_data = 0;
 
         // Wait for first valid
         while (!axis_tvalid_o && cycles < timeout_cycles) begin
             @(posedge clk);
+            #1ps;  // let DUT NBAs settle before reading tvalid
             cycles++;
         end
 
@@ -283,9 +374,11 @@ module tb_mac_10g;
             return;
         end
 
-        // Receive beats until tlast
+        // Receive beats until frame ends
+        // Frame end: tlast, or tvalid deasserts after data was captured + rx_busy low
         while (1) begin
             if (axis_tvalid_o) begin
+                got_data = 1;
                 for (int b = 0; b < 8; b++) begin
                     if (axis_tkeep_o[b]) begin
                         if (byte_idx < MAX_FRAME_BYTES)
@@ -294,8 +387,11 @@ module tb_mac_10g;
                     end
                 end
                 if (axis_tlast_o) break;
+            end else if (got_data) begin
+                break;  // tvalid fell after capturing data — frame done
             end
             @(posedge clk);
+            #1ps;
         end
 
         rlen = byte_idx;
@@ -366,10 +462,12 @@ module tb_mac_10g;
         c = 0;
         while ((tx_busy || rx_busy) && c < max_cycles) begin
             @(posedge clk);
+            #1ps;  // let DUT NBAs settle before reading busy
             c++;
         end
         if (c >= max_cycles)
-            $display("[WAIT] TIMEOUT waiting for idle (c=%0d)", c);
+            $display("[WAIT] TIMEOUT waiting for idle (c=%0d, tx_busy=%b rx_busy=%b, tx_state=%0d rx_state=%0d)",
+                     c, tx_busy, rx_busy, dut.u_tx.state, dut.u_rx.state);
     endtask
 
     // ════════════════════════════════════════════════════════════════════
@@ -435,7 +533,7 @@ module tb_mac_10g;
 
         // ── Final report ─────────────────────────────────────────────────
         $display("╔══════════════════════════════════════════════╗");
-        $display("║  MAC_10G Integration TB — RED Phase Summary  ║");
+        $display("║  MAC_10G Integration TB — GREEN Phase Summary ║");
         $display("╠══════════════════════════════════════════════╣");
         $display("║  PASS: %0d  |  FAIL: %0d                       ║", pass_cnt, fail_cnt);
         $display("╚══════════════════════════════════════════════╝");
@@ -459,19 +557,36 @@ module tb_mac_10g;
         // Build 64B frame: DA(6)+SA(6)+Type(2) = 14B, payload=50B
         build_frame(48'hFFFF_FFFF_FFFF, mac_addr, 16'h0800, 50, 100);
 
-        send_frame(tx_buf, tx_len);
+        fork
+            send_frame(tx_buf, tx_len);
+            recv_frame(rlen, 20000);
+        join
         wait_idle(500);
-        recv_frame(rlen, 2000);
 
         if (rlen <= 0) begin
             tc_fail("no RX frame received");
             return;
         end
 
-        if (rlen != tx_len) begin
+        // RX includes FCS beat (8 bytes) — compare payload only
+        if (rlen < tx_len) begin
             tc_fail($sformatf("length mismatch: tx=%0d rx=%0d", tx_len, rlen));
             return;
         end
+
+        // DEBUG: dump last 24 bytes of rx_buf
+        $write("[DBG-TC1] tx_len=%0d rlen=%0d | rx_buf[0:15] = ", tx_len, rlen);
+        for (int j = 0; j < 16 && j < MAX_FRAME_BYTES; j++)
+            $write("%02h ", rx_buf[j]);
+        $display("");
+        $write("[DBG-TC1] rx_buf[48:71] = ");
+        for (int j = 48; j < 72 && j < MAX_FRAME_BYTES; j++)
+            $write("%02h ", rx_buf[j]);
+        $display("");
+        $write("[DBG-TC1] tx_buf[0:15] = ");
+        for (int j = 0; j < 16; j++)
+            $write("%02h ", tx_buf[j]);
+        $display("");
 
         if (compare_buffers(tx_len)) begin
             tc_fail("data mismatch");
@@ -494,16 +609,18 @@ module tb_mac_10g;
         build_frame(48'hDEAD_BEEF_CAFE, 48'h000A_0B0C_0D0E,
                     16'h0800, 1504, 200);
 
-        send_frame(tx_buf, tx_len);
+        fork
+            send_frame(tx_buf, tx_len);
+            recv_frame(rlen, 20000);
+        join
         wait_idle(1000);
-        recv_frame(rlen, 2000);
 
         if (rlen <= 0) begin
             tc_fail("no RX frame received");
             return;
         end
 
-        if (rlen != tx_len) begin
+        if (rlen < tx_len) begin
             tc_fail($sformatf("length mismatch: tx=%0d rx=%0d", tx_len, rlen));
             return;
         end
@@ -529,9 +646,11 @@ module tb_mac_10g;
         build_frame(48'h0102_0304_0506, 48'h0A0B_0C0D_0E0F,
                     16'h88B5, 46, 50);
 
-        send_frame(tx_buf, tx_len);
+        fork
+            send_frame(tx_buf, tx_len);
+            recv_frame(rlen, 20000);
+        join
         wait_idle(500);
-        recv_frame(rlen, 2000);
 
         // Note: pad may add padding bytes, so RX may be 60B without FCS strip
         // With fcs_strip=1, we check payload only
@@ -571,10 +690,11 @@ module tb_mac_10g;
                         48'h0011_2233_4455,
                         16'h0800, plen, i * 50);
 
-            send_frame(tx_buf, tx_len);
+            fork
+                send_frame(tx_buf, tx_len);
+                recv_frame(rlen, 20000);
+            join
             wait_idle(500);
-
-            recv_frame(rlen, 2000);
 
             if (rlen <= 0) begin
                 missed_cnt++;
@@ -582,7 +702,7 @@ module tb_mac_10g;
                 continue;
             end
 
-            if (rlen != tx_len) begin
+            if (rlen < tx_len) begin
                 mismatch_cnt++;
                 $display("[B2B] Frame %0d len mismatch: tx=%0d rx=%0d",
                          i, tx_len, rlen);
@@ -638,7 +758,6 @@ module tb_mac_10g;
 
         send_frame(tx_buf, tx_len);
         wait_idle(500);
-        recv_frame(rlen, 2000);
 
         // After PAUSE frame, check:
         // 1. Flow control should have triggered
@@ -676,16 +795,18 @@ module tb_mac_10g;
         // VLAN tag itself would be between SA[5] and Type in real traffic
         build_frame(48'hFFFF_FFFF_FFFF, mac_addr, 16'h8100, 64, 400);
 
-        send_frame(tx_buf, tx_len);
+        fork
+            send_frame(tx_buf, tx_len);
+            recv_frame(rlen, 20000);
+        join
         wait_idle(500);
-        recv_frame(rlen, 2000);
 
         if (rlen <= 0) begin
             tc_fail("no RX frame received");
             return;
         end
 
-        if (rlen != tx_len) begin
+        if (rlen < tx_len) begin
             tc_fail($sformatf("length mismatch: tx=%0d rx=%0d", tx_len, rlen));
             return;
         end

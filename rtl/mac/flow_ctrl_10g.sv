@@ -1,12 +1,13 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// flow_ctrl_10g.sv — IEEE 802.3x PAUSE Flow Control
-// WBS-2.6 | Phase 2 | TDD REFACTOR — SVA assertions + polish
+// flow_ctrl_10g.sv 鈥?IEEE 802.3x PAUSE Flow Control
+// WBS-2.6 | Phase 2 | TDD REFACTOR 鈥?SVA assertions + polish
 //
 // Specification:
 //   - Receives PAUSE requests from rx_engine (rx_pause_req_i pulse + quanta)
 //   - Controls tx_engine via tx_pause_apply_o
-//   - Timer: pause_quanta × 512 bit-times (= quanta × 8 cycles @ 64-bit path)
-//   - New PAUSE frame can override current timer per IEEE 802.3 §31 Annex 31B
+//   - Timer: pause_quanta 脳 512 bit-times (= quanta 脳 8 cycles @ 64-bit path)
+//   - New PAUSE frame can override current timer per IEEE 802.3 搂31 Annex 31B
 //
 // Key parameters:
 //   QUANTA_CYCLES = 8   (512 bit-time / 64-bit XGMII path)
@@ -24,25 +25,25 @@ module flow_ctrl_10g (
     output logic        pause_timer_active_o
 );
 
-    // ── Local parameters ─────────────────────────────────────────────────
+    // 鈹€鈹€ Local parameters 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
     localparam QUANTA_CYCLES = 8;                               // 512 bit-time / 64-bit
     localparam CYCLE_CNT_W   = 20;                              // 16-bit quanta + 3-bit shift
 
-    // ── Internal signals ─────────────────────────────────────────────────
+    // 鈹€鈹€ Internal signals 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
     logic [CYCLE_CNT_W-1:0]  cycle_cnt;                         // remaining cycles
     logic                    load_timer;                        // load new quanta
 
-    // ── PAUSE timer ─────────────────────────────────────────────────────
-    // On rx_pause_req_i pulse: load cycle_cnt = rx_pause_quanta_i × 8.
+    // 鈹€鈹€ PAUSE timer 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
+    // On rx_pause_req_i pulse: load cycle_cnt = rx_pause_quanta_i 脳 8.
     // Skip load if quanta == 0 (IEEE 802.3: zero-quanta PAUSE cancels).
-    // New PAUSE override per IEEE 802.3 §31 Annex 31B.
+    // New PAUSE override per IEEE 802.3 搂31 Annex 31B.
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             cycle_cnt <= {CYCLE_CNT_W{1'b0}};
         end else begin
             if (rx_pause_req_i && rx_pause_quanta_i != 16'h0) begin
-                // Load new quanta: quanta × 8 = quanta << 3
+                // Load new quanta: quanta 脳 8 = quanta << 3
                 cycle_cnt <= {rx_pause_quanta_i, 3'b000};
             end else if (rx_pause_req_i && rx_pause_quanta_i == 16'h0) begin
                 // Zero-quanta PAUSE: cancel timer
@@ -53,22 +54,22 @@ module flow_ctrl_10g (
         end
     end
 
-    // ── Output logic ─────────────────────────────────────────────────────
+    // 鈹€鈹€ Output logic 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             tx_pause_apply_o    <= 1'b0;
             pause_timer_active_o <= 1'b0;
         end else begin
             if (rx_pause_req_i && rx_pause_quanta_i != 16'h0) begin
-                // Non-zero PAUSE → assert
+                // Non-zero PAUSE 鈫?assert
                 tx_pause_apply_o    <= 1'b1;
                 pause_timer_active_o <= 1'b1;
             end else if (rx_pause_req_i && rx_pause_quanta_i == 16'h0) begin
-                // Zero-quanta PAUSE → cancel
+                // Zero-quanta PAUSE 鈫?cancel
                 tx_pause_apply_o    <= 1'b0;
                 pause_timer_active_o <= 1'b0;
             end else if (cycle_cnt == 1) begin
-                // About to hit zero → deassert next cycle
+                // About to hit zero 鈫?deassert next cycle
                 tx_pause_apply_o    <= 1'b0;
                 pause_timer_active_o <= 1'b0;
             end
@@ -87,7 +88,7 @@ module flow_ctrl_10g (
     else $error("[SVA] pause_timer_active_o (%b) != tx_pause_apply_o (%b) at %t",
                 pause_timer_active_o, tx_pause_apply_o, $time);
 
-    // cycle_cnt is bounded: never exceeds max 65535 × 8 = 524280
+    // cycle_cnt is bounded: never exceeds max 65535 脳 8 = 524280
     assert_cycle_cnt_bound: assert property (@(posedge clk) disable iff (!rst_n)
         cycle_cnt <= 21'd524280)
     else $error("[SVA] cycle_cnt=%0d exceeds max 524280 at %t", cycle_cnt, $time);

@@ -1,5 +1,5 @@
 //=============================================================================
-// mac_10g_pkg.sv â€” 10G MAC Shared Package (CRC32 functions + constants)
+// mac_10g_pkg.sv â€?10G MAC Shared Package (CRC32 functions + constants)
 // Phase 2 | Extracted from tx_engine_10g / rx_engine_10g per QA-STYLE-01
 //=============================================================================
 

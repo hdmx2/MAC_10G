@@ -1,5 +1,6 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// rx_engine_10g.sv — 10G MAC RX Engine (IEEE 802.3 Clause 4/46) — REFACTOR
+// rx_engine_10g.sv 鈥?10G MAC RX Engine (IEEE 802.3 Clause 4/46) 鈥?REFACTOR
 // WBS-2.2 | Phase 2 Batch 1
 //
 // Changes from GREEN:
@@ -9,7 +10,7 @@
 // - Add ST_DATA valid-loss watchdog
 // - Code style: explicit case states, improved readability
 // Audit Fix (2026-08-08):
-// - SEC-XGMII-01: Add jabber/giant frame detection (byte_cnt > max_frame_len && !jumbo_enable → ST_DROP)
+// - SEC-XGMII-01: Add jabber/giant frame detection (byte_cnt > max_frame_len && !jumbo_enable 鈫?ST_DROP)
 // - QA-STYLE-01: Replace embedded crc8b/crc64b with import mac_10g_pkg::*
 // - SEC-XGMII-02: ST_DROP rx_busy_o=0; send empty beat with tuser=1 on DROP exit
 // - QA-SVA-02: Fix as_05 disable iff (!$past(rst_n)) to avoid post-reset false fail
@@ -62,6 +63,9 @@ module rx_engine_10g #(
     state_t state, next_state;
     logic [15:0] byte_cnt;
     logic [31:0] crc_reg;
+    logic [63:0] pre_data;
+    logic [7:0]  pre_keep;
+    logic        pre_valid;
 
     //=========================================================================
     // SVA Assertions (Phase 1 audit AS-01~07)
@@ -74,7 +78,7 @@ module rx_engine_10g #(
         axis_tuser_o |-> axis_tvalid_o);
     as_04: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> !axis_tvalid_o);
-    as_05: assert property(@(posedge clk) disable iff (!$past(rst_n))
+    as_05: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_CHECK) |=> $past(rx_frame_cnt_o)+1 == rx_frame_cnt_o);
     as_06: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> (crc_reg == 32'hFFFFFFFF));
@@ -104,6 +108,7 @@ module rx_engine_10g #(
             axis_tlast_o   <= 0;
             axis_tuser_o   <= 0;
             crc_reg        <= 32'hFFFFFFFF;
+            pre_valid      <= 1'b0;
         end else begin
             state <= next_state;
 
@@ -112,7 +117,7 @@ module rx_engine_10g #(
                 case (next_state)
                     ST_IDLE: begin
                         axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
-                        rx_busy_o <= 0; byte_cnt <= 0;
+                        rx_busy_o <= 0; byte_cnt <= 0; crc_reg <= 32'hFFFFFFFF;
                     end
 
                     ST_PREAMBLE: begin
@@ -122,9 +127,22 @@ module rx_engine_10g #(
 
                     ST_DATA: begin
                         rx_busy_o <= 1;
-                        if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00) begin
+                        pre_valid <= 1'b0;
+                        if (pre_valid) begin
+                            $display("[DBG-RX-TRANS] %0t: using pre_data=%016h, state=%0d", $time, pre_data, state);
+                            axis_tdata_o  <= pre_data;
+                            axis_tkeep_o  <= pre_keep;
+                            axis_tvalid_o <= 1;
+                            axis_tlast_o  <= 0;
+                            axis_tuser_o  <= 0;
+                            byte_cnt      <= 8;
+                            crc_reg       <= crc64b(32'hFFFFFFFF, pre_data);
+                        end else if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
+                            $display("[DBG-RX-TRANS] %0t: direct rxd=%016h rxc=%02h state=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, state);
+                            // Full or partial data beat: process all 64 bits through CRC
+                            // matching TX engine's crc64b behaviour (partial beats padded with zeros)
                             axis_tdata_o  <= xgmii_rxd_i;
-                            axis_tkeep_o  <= 8'hFF;
+                            axis_tkeep_o  <= ~xgmii_rxc_i;
                             axis_tvalid_o <= 1;
                             axis_tlast_o  <= 0;
                             axis_tuser_o  <= 0;
@@ -143,11 +161,12 @@ module rx_engine_10g #(
                         rx_fcs_err_o   <= (crc_reg != CRC_MAGIC);
                         rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
                         rx_frame_cnt_o <= rx_frame_cnt_o + 1;
+                        crc_reg        <= 32'hFFFFFFFF;
                     end
 
                     ST_DROP: begin
                         axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
-                        rx_busy_o <= 0;
+                        rx_busy_o <= 0; crc_reg <= 32'hFFFFFFFF;
                     end
 
                     default: ;
@@ -163,13 +182,22 @@ module rx_engine_10g #(
                     ST_PREAMBLE: begin
                         axis_tvalid_o <= 0;
                         rx_busy_o <= 1;
+                        // Pre-capture first data beat arriving one cycle
+                        // ahead of the ST_DATA transition
+                        if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00) begin
+                            pre_data  <= xgmii_rxd_i;
+                            pre_keep  <= ~xgmii_rxc_i;
+                            pre_valid <= 1'b1;
+                        end
                     end
 
                     ST_DATA: begin
                         rx_busy_o <= 1;
-                        if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00) begin
+                        if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
+                            // Full or partial data beat: process all 64 bits through CRC
+                            $display("[DBG-RX-STAB] %0t: rxd=%016h rxc=%02h byte_cnt=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, byte_cnt);
                             axis_tdata_o  <= xgmii_rxd_i;
-                            axis_tkeep_o  <= 8'hFF;
+                            axis_tkeep_o  <= ~xgmii_rxc_i;
                             axis_tvalid_o <= 1;
                             axis_tlast_o  <= 0;
                             axis_tuser_o  <= 0;
@@ -216,9 +244,7 @@ module rx_engine_10g #(
         case (state)
             ST_IDLE: begin
                 if (rx_enable_i && xgmii_rx_valid_i) begin
-                    if (xgmii_rxc_i == 8'h01 && xgmii_rxd_i[63:56] == 8'hD5)
-                        next_state = ST_DATA;
-                    else if (xgmii_rxc_i == 8'h01)
+                    if (xgmii_rxc_i == 8'h01)
                         next_state = ST_PREAMBLE;
                 end
             end
@@ -242,7 +268,7 @@ module rx_engine_10g #(
             end
 
             ST_CHECK:  next_state = ST_IDLE;
-            ST_DROP:   if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFF) next_state = ST_IDLE;
+            ST_DROP:   if ((xgmii_rx_valid_i && xgmii_rxc_i == 8'hFF) || !xgmii_rx_valid_i) next_state = ST_IDLE;
             default:   next_state = ST_IDLE;
         endcase
     end

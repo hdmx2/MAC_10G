@@ -1,6 +1,7 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// addr_filter_10g.sv — MAC Address Filter (64-bit XGMII)
-// WBS-2.4 | Phase 2 | TDD REFACTOR — SVA assertions + code polish
+// addr_filter_10g.sv 鈥?MAC Address Filter (64-bit XGMII)
+// WBS-2.4 | Phase 2 | TDD REFACTOR 鈥?SVA assertions + code polish
 //
 // Specification:
 //   - Unicast/Multicast/Broadcast frame classification
@@ -44,7 +45,7 @@ module addr_filter_10g (
     output logic [1:0]  addr_type_o    // 00=unicast, 01=multicast, 10=broadcast
 );
 
-    // ── Frame boundary detection ────────────────────────────────────────
+    // 鈹€鈹€ Frame boundary detection 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
     // in_frame: asserted when we've seen data_valid_i and haven't seen it
     // deassert yet. first_beat: pulsed on the first data_valid_i cycle
     // after not being in a frame.
@@ -66,7 +67,7 @@ module addr_filter_10g (
 
     assign first_beat = rx_enable_i && data_valid_i && !in_frame;
 
-    // ── Address classification (combinational from data_i[47:0]) ────────
+    // 鈹€鈹€ Address classification (combinational from data_i[47:0]) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 
     logic        group_bit;
     logic        is_broadcast;
@@ -100,7 +101,7 @@ module addr_filter_10g (
     // Hash table lookup: hash_idx selects the bit
     assign hash_hit = hash_table_i[hash_idx];
 
-    // ── Filter decision (registered on first_beat) ──────────────────────
+    // 鈹€鈹€ Filter decision (registered on first_beat) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -113,7 +114,7 @@ module addr_filter_10g (
             addr_hit_o  <= 1'b0;
             addr_type_o <= 2'b00;
         end else if (first_beat) begin
-            // ── Priority-based filter decision ──────────────────────────
+            // 鈹€鈹€ Priority-based filter decision 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
             // promiscuous bypass has highest priority:
             //   any frame passes, addr_type reflects actual type, no hit flag
             if (promiscuous_i) begin
@@ -157,7 +158,7 @@ module addr_filter_10g (
             addr_hit_o  <= 1'b0;
             addr_type_o <= 2'b00;
         end
-        // else: data_valid_i && !first_beat — hold previous decision
+        // else: data_valid_i && !first_beat 鈥?hold previous decision
     end
 
     // =====================================================================

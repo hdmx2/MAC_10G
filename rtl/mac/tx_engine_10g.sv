@@ -1,5 +1,6 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// tx_engine_10g.sv — 10G MAC TX Engine (IEEE 802.3 Clause 4/46) — REFACTOR
+// tx_engine_10g.sv 鈥?10G MAC TX Engine (IEEE 802.3 Clause 4/46) 鈥?REFACTOR
 // WBS-2.1 | Phase 2 Batch 1 | TDD REFACTOR phase
 //
 // Changes from GREEN:
@@ -62,16 +63,18 @@ module tx_engine_10g #(
     logic [31:0] fcs_val;
     logic        pad_active;
     logic        frame_valid;  // valid frame data on AXI-S
+    logic [1:0]  pre_cnt;      // preamble beat counter
 
     //=========================================================================
     // SVA (Phase 1 audit AS-01~04 for TX)
     //=========================================================================
     as_tx_01: assert property(@(posedge clk) disable iff(!rst_n)
-        $past(axis_tvalid_i && axis_tready_o) |-> (state == ST_DATA));
+        $past(axis_tvalid_i && axis_tready_o) |-> (state inside {ST_DATA, ST_FCS}));
     as_tx_02: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> !tx_busy_o);
     as_tx_03: assert property(@(posedge clk) disable iff(!rst_n)
         tx_frame_done_o |=> !tx_frame_done_o);
+
     as_tx_04: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_FCS) |=> (state inside {ST_IFG, ST_IDLE}));
 
@@ -106,12 +109,9 @@ module tx_engine_10g #(
                 xgmii_tx_valid_o = 1'b1;
             end
             ST_FCS: begin
-                case (fcs_cnt)
-                    0: xgmii_txd_o = {32'h0, fcs_val};
-                    1: xgmii_txd_o = {fcs_val, 32'h0};
-                    default: xgmii_txd_o = {fcs_val, 32'h0};
-                endcase
-                xgmii_txc_o = (fcs_cnt==0) ? 8'hF0 : 8'h00;
+                // Single-cycle FCS, MSB-first byte order (matches RX engine)
+                xgmii_txd_o = {32'h0, fcs_val[7:0], fcs_val[15:8], fcs_val[23:16], fcs_val[31:24]};
+                xgmii_txc_o = 8'h00;
                 xgmii_tx_valid_o = 1'b1;
             end
             ST_IFG: begin
@@ -137,7 +137,10 @@ module tx_engine_10g #(
                 if (tx_enable_i && axis_tvalid_i)
                     next_state = ST_PREAMBLE;
             end
-            ST_PREAMBLE: next_state = ST_DATA;
+            ST_PREAMBLE: begin
+                if (pre_cnt >= 1)
+                    next_state = ST_DATA;
+            end
             ST_DATA: begin
                 if (pad_active && byte_cnt >= PAD_MIN) next_state = ST_FCS;
                 else if (axis_tlast_i && axis_tvalid_i) begin
@@ -145,7 +148,7 @@ module tx_engine_10g #(
                     else next_state = ST_FCS;
                 end
             end
-            ST_FCS:  if (fcs_cnt == 1) next_state = ST_IFG;
+            ST_FCS:  next_state = ST_IFG;
             ST_IFG:  if (ifg_cnt >= (IFG_MIN-1)) next_state = ST_IDLE;
             default: next_state = ST_IDLE;
         endcase
@@ -163,6 +166,7 @@ module tx_engine_10g #(
             fcs_cnt         <= 0;
             fcs_val         <= 0;
             pad_active      <= 0;
+            pre_cnt         <= 0;
             tx_busy_o       <= 0;
             tx_frame_done_o <= 0;
             tx_underrun_o   <= 0;
@@ -180,10 +184,14 @@ module tx_engine_10g #(
                     ST_PREAMBLE: begin
                         byte_cnt <= 0; crc_reg <= CRC_INIT;
                         tx_busy_o <= 1;
+                        pre_cnt <= 0;
                     end
                     ST_DATA: begin
                         pad_active <= 0;
                         tx_busy_o <= 1;
+                        // No data capture in transition —
+                        // stabilized block handles it (avoids double count
+                        // with PRE→DATA transition + 1st stabilized cycle)
                     end
                     ST_FCS: begin
                         fcs_cnt <= 0;
@@ -202,7 +210,7 @@ module tx_engine_10g #(
                 // === Stabilized state actions ===
                 case (state)
                     ST_IDLE: tx_busy_o <= 0;
-                    ST_PREAMBLE: ; // single-cycle, transitions immediately
+                    ST_PREAMBLE: pre_cnt <= pre_cnt + 1;
                     ST_DATA: begin
                         if (pad_active) begin
                             byte_cnt <= byte_cnt + 8;
@@ -213,7 +221,7 @@ module tx_engine_10g #(
                                 pad_active <= 1;
                         end
                     end
-                    ST_FCS: fcs_cnt <= fcs_cnt + 1;
+                    ST_FCS: ; // single-cycle, transitions immediately
                     ST_IFG: ifg_cnt <= ifg_cnt + 1;
                     default: ;
                 endcase

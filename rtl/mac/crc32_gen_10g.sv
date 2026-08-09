@@ -1,8 +1,9 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// crc32_gen_10g.sv — 10G MAC TX CRC32 Generator (TDD REFACTOR: SVA+r)
+// crc32_gen_10g.sv 鈥?10G MAC TX CRC32 Generator (TDD REFACTOR: SVA+r)
 // WBS-2.3 | Phase 2 | IEEE 802.3 CRC32 with 64-bit parallel input
 //
-// Architecture: 2-state FSM (IDLE → ACTIVE), frame-end detected by
+// Architecture: 2-state FSM (IDLE 鈫?ACTIVE), frame-end detected by
 //   data_valid_i falling edge. Single always_ff block to avoid XSim
 //   cross-block NBA issues (per LL-008 experience).
 //
@@ -67,7 +68,7 @@ module crc32_gen_10g (
     end
 
     //=========================================================================
-    // SVA — REFACTOR phase assertions
+    // SVA 鈥?REFACTOR phase assertions
     //=========================================================================
 
     // fcs_valid_o must be a single-cycle pulse

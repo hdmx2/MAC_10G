@@ -267,66 +267,88 @@ module mac_10g_top #(
     //   = 48'h0180_C200_0001 鈫?XGMII beat bytes: 01 00 C2 80 01 00 ...
     // 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲
 
-    localparam logic [47:0] PAUSE_DMAC = 48'h0180C2000001;
+    // PAUSE_DMAC: XGMII byte order = {DA[5],DA[4],DA[3],DA[2],DA[1],DA[0]}
+    // where DA = 48'h0180C2000001. SV hex: bits[47:0] = {01,00,00,C2,80,01}
+    localparam logic [47:0] PAUSE_DMAC = 48'h010000C28001;
 
     // State machine for pause frame detection
+    // Beat timing: Preamble(beat0,xc=0x01) → Data0(beat1,DMAC+SA) → Data1(beat2,EtherType+Opcode) → Data2(beat3,Quanta)
     typedef enum logic [2:0] {
         PD_IDLE,
-        PD_BEAT1,    // First beat: check dst_mac + SRC start
-        PD_BEAT2,    // Second beat: SRC[15:0] + EtherType (should be 0x8808)
-        PD_BEAT3,    // Third beat: Opcode(0x0001) + Pause Quanta
+        PD_DMAC,      // First data beat: check DMAC (6 bytes) in xd[47:0]
+        PD_ETYPE,     // Second data beat: check EtherType(0x8808) and Opcode(0x0001)
+        PD_QUANTA,    // Third data beat: extract Pause Quanta
         PD_DONE
     } pd_state_t;
 
     pd_state_t pd_state, pd_next;
 
+    // Registers: pipeline xgmii inputs one beat to align with pd_state
+    logic        xgmii_rxv_r;
+    logic [7:0]  xgmii_rxc_r;
+    logic [63:0] xgmii_rxd_r;
+
     always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n)
-            pd_state <= PD_IDLE;
-        else
-            pd_state <= pd_next;
+        if (!rst_n) begin
+            pd_state    <= PD_IDLE;
+            xgmii_rxv_r <= 1'b0;
+            xgmii_rxc_r <= 8'h00;
+            xgmii_rxd_r <= 64'h0;
+        end else begin
+            pd_state    <= pd_next;
+            xgmii_rxv_r <= xgmii_rx_valid_i;
+            xgmii_rxc_r <= xgmii_rxc_i;
+            xgmii_rxd_r <= xgmii_rxd_i;
+        end
     end
 
     always_comb begin
-        pd_next    = pd_state;
+        pd_next         = pd_state;
         fc_pause_req    = 1'b0;
         fc_pause_quanta = 16'h0;
 
         case (pd_state)
             PD_IDLE: begin
-                // Look for start of frame with PAUSE destination MAC
-                if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h01) begin
-                    if (xgmii_rxd_i[47:0] == PAUSE_DMAC)
-                        pd_next = PD_BEAT1;
-                end
+                // Detect preamble beat (any frame start)
+                if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h01)
+                    pd_next = PD_DMAC;
             end
 
-            PD_BEAT1: begin
-                // Second beat: SRC[15:0] in data_i[15:0], EtherType in data_i[47:16]
-                if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00) begin
-                    if (xgmii_rxd_i[47:32] == 16'h8808)
-                        pd_next = PD_BEAT2;
+            PD_DMAC: begin
+                // First data beat (pipelined): DMAC at bits[47:0]
+                if (xgmii_rxv_r && xgmii_rxc_r == 8'h00) begin
+                    if (xgmii_rxd_r[47:0] == PAUSE_DMAC)
+                        pd_next = PD_ETYPE;
                     else
                         pd_next = PD_IDLE;
-                end else if (!xgmii_rx_valid_i)
+                end else if (!xgmii_rxv_r)
                     pd_next = PD_IDLE;
             end
 
-            PD_BEAT2: begin
-                // Third beat: Opcode in data_i[31:16], Quanta in data_i[15:0]
-                if (xgmii_rx_valid_i && xgmii_rxc_i == 8'h00) begin
-                    if (xgmii_rxd_i[31:16] == 16'h0001) begin
-                        fc_pause_req    = 1'b1;
-                        fc_pause_quanta = xgmii_rxd_i[15:0];
-                    end
+            PD_ETYPE: begin
+                // Second data beat (pipelined): EtherType=0x8808 at bits[47:32], Opcode=0x0001 at bits[63:48]
+                if (xgmii_rxv_r && xgmii_rxc_r == 8'h00) begin
+                    if (xgmii_rxd_r[47:32] == 16'h0888 &&
+                        xgmii_rxd_r[63:48] == 16'h0100)
+                        pd_next = PD_QUANTA;
+                    else
+                        pd_next = PD_IDLE;
+                end else if (!xgmii_rxv_r)
+                    pd_next = PD_IDLE;
+            end
+
+            PD_QUANTA: begin
+                // Third data beat (pipelined): Quanta at bits[15:0]
+                if (xgmii_rxv_r && xgmii_rxc_r == 8'h00) begin
+                    fc_pause_req    = 1'b1;
+                    fc_pause_quanta = {xgmii_rxd_r[7:0], xgmii_rxd_r[15:8]};
                     pd_next = PD_DONE;
-                end else if (!xgmii_rx_valid_i)
+                end else if (!xgmii_rxv_r)
                     pd_next = PD_IDLE;
             end
 
             PD_DONE: begin
-                // Wait for frame to end before looking for next
-                if (!xgmii_rx_valid_i)
+                if (!xgmii_rxv_r)
                     pd_next = PD_IDLE;
             end
 
@@ -380,8 +402,27 @@ module mac_10g_top #(
     assign rx_jabber_event  = rx_engine_jabber;  // stub
     assign rx_fcs_err_event = rx_fcs_err_o;       // use top-level fcs_err flag
     assign rx_good_event    = !rx_fcs_err_o && rx_frame_done_rx;
-    assign tx_pause_event   = fc_pause_req;
-    assign rx_pause_event   = fc_pause_req;
+
+    // Register: stretch fc_pause_req pulse to one full clock cycle
+    // (combinational pulse → registered level for stats_block capture)
+    logic fc_pause_req_1cyc;
+    assign tx_pause_event   = fc_pause_req_1cyc;
+    assign rx_pause_event   = fc_pause_req_1cyc;
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            fc_pause_req_1cyc <= 1'b0;
+        else
+            fc_pause_req_1cyc <= fc_pause_req;
+    end
+
+    // DEBUG: trace fc_pause_req
+    `ifdef XSIM
+    always_ff @(posedge clk) begin
+        if (fc_pause_req)
+            $display("[DBG-PD] %0t: fc_pause_req=1  quanta=0x%04h  pd_state=%0d  rxv_r=%0b  rxc_r=0x%02h",
+                     $time, fc_pause_quanta, pd_state, xgmii_rxv_r, xgmii_rxc_r);
+    end
+    `endif
 
     // RX frame done detection (for stats)
     always_ff @(posedge clk or negedge rst_n) begin

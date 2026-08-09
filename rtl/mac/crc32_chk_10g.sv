@@ -1,5 +1,6 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// crc32_chk_10g.sv — 10G MAC RX CRC32 Checker (TDD REFACTOR: SVA+r)
+// crc32_chk_10g.sv 鈥?10G MAC RX CRC32 Checker (TDD REFACTOR: SVA+r)
 // WBS-2.3 | Phase 2 | IEEE 802.3 CRC32 residual checker
 //
 // Features:
@@ -69,7 +70,7 @@ module crc32_chk_10g (
     end
 
     //=========================================================================
-    // SVA — REFACTOR phase assertions
+    // SVA 鈥?REFACTOR phase assertions
     //=========================================================================
 
     // fcs_pass_o and fcs_fail_o must be mutually exclusive
