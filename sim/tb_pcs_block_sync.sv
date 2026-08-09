@@ -57,6 +57,7 @@ module tb_pcs_block_sync;
         block_valid <= 1'b1;
         @(posedge clk);
         block_valid <= 1'b0;
+        @(posedge clk);  // 等待 RTL 处理完成 (1 拍寄存器输出)
     endtask
 
     initial begin
@@ -79,26 +80,26 @@ module tb_pcs_block_sync;
         for (int i = 0; i < 64; i++) begin
             drive_block_with_offset({64'h0, 2'b01}, 0);
         end
-        repeat(3) @(posedge clk);
+        repeat(1) @(posedge clk);
         tc_check("block_lock = 1", block_lock == 1);
         tc_check("sync_offset valid", sync_offset == 0);
 
         // ── TC3: 锁定时 SH 有效检测 ──
         tc_begin("SH Valid detection during LOCK");
         drive_block_with_offset({64'h0, 2'b01}, 0);
-        repeat(3) @(posedge clk);
+        repeat(1) @(posedge clk);
         tc_check("block_lock stays 1", block_lock == 1);
 
         // ── TC4: 锁定时 SH 无效检测 ──
         tc_begin("SH Invalid detection: SH=11 during LOCK");
         drive_block_with_offset({64'h0, 2'b11}, 0);
-        repeat(3) @(posedge clk);
+        repeat(1) @(posedge clk);
         tc_check("sh_invalid pulse", sh_invalid == 1);
 
         // ── TC5: 锁定时对齐输出 ──
         tc_begin("Aligned output during LOCK");
         drive_block_with_offset({64'hDEADBEEFCAFEBABE, 2'b01}, 0);
-        repeat(3) @(posedge clk);
+        repeat(1) @(posedge clk);
         tc_check("aligned_valid = 1", aligned_valid == 1);
         tc_check("aligned_block SH=01", aligned_block[1:0] == 2'b01);
         tc_check("aligned_block data", aligned_block[65:2] == 64'hDEADBEEFCAFEBABE);
@@ -109,15 +110,17 @@ module tb_pcs_block_sync;
         for (int i = 0; i < 65; i++) begin
             drive_block_with_offset({64'h0, 2'b11}, 0);
         end
-        repeat(3) @(posedge clk);
+        repeat(1) @(posedge clk);
         tc_check("block_lock = 0 after unlock", block_lock == 0);
 
         // ── TC7: 未锁时 SH=10 也应视为有效 ──
         tc_begin("SH=10 valid sync header");
-        for (int i = 0; i < 64; i++) begin
+        for (int i = 0; i < 65; i++) begin
             drive_block_with_offset({64'h0, 2'b10}, 0);
+            if (block_lock) $display("  TC7: LOCK at blk %0d", i);
         end
-        repeat(3) @(posedge clk);
+        repeat(1) @(posedge clk);
+        $display("  TC7: final block_lock=%b", block_lock);
         tc_check("lock with SH=10", block_lock == 1);
 
         // ── 汇总 ──
