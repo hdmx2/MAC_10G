@@ -102,9 +102,11 @@ module pcs_64b66b_dec (
                     end
                     // Error
                     8'hFF: begin
+                        dec_txc = 8'hFF;
                         dec_ctrl_err = 1'b1;
                     end
                     default: begin
+                        dec_txc = 8'hFF;
                         dec_ctrl_err = 1'b1;
                     end
                 endcase
@@ -132,5 +134,62 @@ module pcs_64b66b_dec (
             dec_busy_o  <= 1'b0;
         end
     end
+
+`ifdef XSIM
+    // ── SVA 断言 (仅 XSim 仿真) ──
+    wire [1:0]  dec_sh  = blk_q[1:0];
+    wire [7:0]  dec_btf = blk_q[9:2];
+
+    // SVA-DEC-01: 数据块 SH=01 时 txc 全 0
+    property p_sh01_txc0;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b01) |=> (xgmii_rxc_o == 8'h00);
+    endproperty
+    a_sh01_txc0: assert property(p_sh01_txc0) else $error("SVA-DEC-01 FAIL: SH=01 but txc!=0");
+
+    // SVA-DEC-02: 控制块 SH=10 时 txc 非全 0
+    property p_sh10_txc_nz;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b10) |=> (xgmii_rxc_o != 8'h00);
+    endproperty
+    a_sh10_txc_nz: assert property(p_sh10_txc_nz) else $error("SVA-DEC-02 FAIL: SH=10 but txc==0");
+
+    // SVA-DEC-03: SH 错误时 sh_err 置位
+    property p_sh_err;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh != 2'b01 && dec_sh != 2'b10) |=> (sh_err_o);
+    endproperty
+    a_sh_err: assert property(p_sh_err) else $error("SVA-DEC-03 FAIL: invalid SH but sh_err=0");
+
+    // SVA-DEC-04: BTF 错误时 ctrl_err 置位
+    property p_btf_err;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b10 && dec_btf == 8'hFF) |=> (ctrl_err_o);
+    endproperty
+    a_btf_err: assert property(p_btf_err) else $error("SVA-DEC-04 FAIL: BTF=0xFF but ctrl_err=0");
+
+    // SVA-DEC-05: /S/ 正确 txc=0x80
+    property p_s_txc;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b10 && dec_btf == 8'h78) |=> (xgmii_rxc_o == 8'h80);
+    endproperty
+    a_s_txc: assert property(p_s_txc) else $error("SVA-DEC-05 FAIL: /S/ txc!=0x80");
+
+    // SVA-DEC-06: IDLE 正确 txc=0xFF
+    property p_idle_txc;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b10 && dec_btf == 8'h1E) |=> (xgmii_rxc_o == 8'hFF);
+    endproperty
+    a_idle_txc: assert property(p_idle_txc) else $error("SVA-DEC-06 FAIL: IDLE txc!=0xFF");
+
+    //  Cover 功能点
+    cover_sh01_data:     cover property (@(posedge clk) valid_q && dec_sh == 2'b01);
+    cover_sh10_ctrl:     cover property (@(posedge clk) valid_q && dec_sh == 2'b10);
+    cover_start:         cover property (@(posedge clk) valid_q && dec_btf == 8'h78);
+    cover_terminate_l0:  cover property (@(posedge clk) valid_q && dec_btf == 8'h87);
+    cover_terminate_l3:  cover property (@(posedge clk) valid_q && dec_btf == 8'hB4);
+    cover_idle:          cover property (@(posedge clk) valid_q && dec_btf == 8'h1E);
+    cover_ordered_set:   cover property (@(posedge clk) valid_q && dec_btf == 8'h4B);
+`endif
 
 endmodule
