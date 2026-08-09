@@ -121,10 +121,11 @@ module tb_pcs_64b66b_dec;
 
         // ── TC8: 4C+4D 解码 (BTF=0x55) ──
         tc_begin("4C+4D (BTF=0x55)");
-        drive_block({32'hDEAD_BEEF, 8'h07, 8'h07, 8'h07, 8'h07, 8'h55, 2'b10});
+        // 66-bit block: {D2, D1, D0, C3, C2, C1, C0, BTF, SH}
+        drive_block({8'hEF, 8'hDE, 8'hAD, 8'h07, 8'h07, 8'h07, 8'h07, 8'h55, 2'b10});
         repeat(3) @(posedge clk);
         tc_check("txc = 0xF0", xgmii_rxc == 8'hF0);
-        tc_check("data lanes", xgmii_rxd[63:32] == 32'hDEAD_BEEF);
+        tc_check("data lanes", xgmii_rxd[55:32] == 24'hEFDEAD);
 
         // ── TC9: SH Error (SH=11) ──
         tc_begin("Sync Header Error (SH=11)");

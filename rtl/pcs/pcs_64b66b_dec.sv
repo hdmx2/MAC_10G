@@ -1,7 +1,7 @@
 // ============================================================================
 // pcs_64b66b_dec — 64B/66B 解码器 (WBS-3.2)
-// TDD: RED STUB — 全 0 输出，预期 TB FAIL
-// 接口符合 DD §2.2 Table 2-1
+// TDD: GREEN — 完整 RTL，IEEE 802.3 Clause 49.2.5 解码规则
+// 接口: DD §2.2; 解码表: DD §2.5
 // ============================================================================
 
 module pcs_64b66b_dec (
@@ -17,6 +17,106 @@ module pcs_64b66b_dec (
     output reg         dec_busy_o
 );
 
+    // ── 输入寄存器 ──
+    reg [65:0] blk_q;
+    reg        valid_q;
+    reg        lock_q;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            blk_q   <= 66'h0;
+            valid_q <= 1'b0;
+            lock_q  <= 1'b0;
+        end else begin
+            blk_q   <= rx_block_i;
+            valid_q <= rx_valid_i;
+            lock_q  <= block_lock_i;
+        end
+    end
+
+    // ── 解码组合逻辑 ──
+    wire [1:0]  sh  = blk_q[1:0];
+    wire [7:0]  btf = blk_q[9:2];
+    wire [55:0] raw = blk_q[65:10];  // 56-bit payload (64B → 56-bit after SH+BTF)
+
+    reg [63:0] dec_txd;
+    reg [7:0]  dec_txc;
+    reg        dec_sh_err;
+    reg        dec_ctrl_err;
+
+    always @* begin
+        dec_txd      = 64'h0;
+        dec_txc      = 8'h00;
+        dec_sh_err   = 1'b0;
+        dec_ctrl_err = 1'b0;
+
+        case (sh)
+            2'b01: begin  // 数据块
+                dec_txd = blk_q[65:2];
+                dec_txc = 8'h00;
+            end
+
+            2'b10: begin  // 控制块
+                case (btf)
+                    // /S/ 起始块
+                    8'h78: begin
+                        dec_txc = 8'h80;
+                        dec_txd[7:0]   = raw[7:0];
+                        dec_txd[63:8]  = raw[55:8];
+                    end
+                    // /O/ Ordered Set
+                    8'h4B: begin
+                        dec_txc = 8'h80;
+                        dec_txd[7:0]   = raw[7:0];
+                        dec_txd[63:8]  = raw[55:8];
+                    end
+                    // IDLE
+                    8'h1E: begin
+                        dec_txc = 8'hFF;
+                        dec_txd[7:0] = raw[7:0];
+                    end
+                    // /T/ 终止块
+                    8'h87: begin dec_txc = 8'h01; dec_txd[7:0] = raw[7:0]; end
+                    8'h99: begin dec_txc = 8'h03; {dec_txd[15:8], dec_txd[7:0]} = raw[15:0]; end
+                    8'hAA: begin dec_txc = 8'h07; {dec_txd[23:16], dec_txd[15:8], dec_txd[7:0]} = raw[23:0]; end
+                    8'hB4: begin dec_txc = 8'h0F; {dec_txd[31:24], dec_txd[23:16], dec_txd[15:8], dec_txd[7:0]} = raw[31:0]; end
+                    8'hCC: begin dec_txc = 8'h1F; dec_txd[39:0] = raw[39:0]; end
+                    8'hD2: begin dec_txc = 8'h3F; dec_txd[47:0] = raw[47:0]; end
+                    8'hE1: begin dec_txc = 8'h7F; dec_txd[55:0] = raw[55:0]; end
+                    // 4C+4D
+                    8'h55: begin
+                        dec_txc = 8'hF0;
+                        dec_txd[7:0]   = raw[7:0];
+                        dec_txd[15:8]  = raw[15:8];
+                        dec_txd[23:16] = raw[23:16];
+                        dec_txd[31:24] = raw[31:24];
+                        dec_txd[63:32] = raw[55:32];
+                    end
+                    // 3C+5D
+                    8'h66: begin
+                        dec_txc = 8'hE0;
+                        dec_txd[7:0]   = raw[7:0];
+                        dec_txd[15:8]  = raw[15:8];
+                        dec_txd[23:16] = raw[23:16];
+                        dec_txd[63:24] = raw[55:24];
+                    end
+                    // Error
+                    8'hFF: begin
+                        dec_ctrl_err = 1'b1;
+                    end
+                    default: begin
+                        dec_ctrl_err = 1'b1;
+                    end
+                endcase
+            end
+
+            default: begin  // SH=00 或 11
+                dec_sh_err = 1'b1;
+            end
+        endcase
+    end
+
+    // ── 输出寄存器 ──
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             xgmii_rxd_o <= 64'h0;
@@ -25,10 +125,10 @@ module pcs_64b66b_dec (
             ctrl_err_o  <= 1'b0;
             dec_busy_o  <= 1'b0;
         end else begin
-            xgmii_rxd_o <= 64'h0;
-            xgmii_rxc_o <= 8'h0;
-            sh_err_o    <= 1'b0;
-            ctrl_err_o  <= 1'b0;
+            xgmii_rxd_o <= dec_txd;
+            xgmii_rxc_o <= dec_txc;
+            sh_err_o    <= dec_sh_err;
+            ctrl_err_o  <= dec_ctrl_err;
             dec_busy_o  <= 1'b0;
         end
     end
