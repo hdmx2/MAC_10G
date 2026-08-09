@@ -32,7 +32,7 @@
 
 本项目基于 Mac_1G（1Gbps MAC + TCP/UDP/IP 协议栈 FPGA IP 核，基线 V7）的完整开发经验，以国军标 GJB 5000A/GJB 2786A 为过程管理要求，采用 TDD（Test-Driven Development）开发模式和微改进（Micro-Incremental Improvement）开发方法，设计开发一款 **10Gbps 以太网 MAC IP 核**。
 
-Mac_1G 项目已在 Xilinx Zynq UltraScale+ xczu3eg 平台成功实现，积累了以下可复用的设计资产：
+Mac_1G 项目已在 Xilinx Zynq UltraScale+ 平台成功实现，积累了以下可复用的设计资产：
 - 完整的 CDC（跨时钟域）设计策略（异步 FIFO / Gray 码 / 握手同步 / 脉冲展宽）
 - 成熟的 MAC TX/RX 引擎状态机设计（支持 STALL / CRC32 / Padding / 地址过滤）
 - 完善的管理子系统（CSR 寄存器映射 / MDIO / 中断聚合 / WDT / 过温保护 / 时钟监控）
@@ -48,7 +48,7 @@ Mac_1G 项目已在 Xilinx Zynq UltraScale+ xczu3eg 平台成功实现，积累�
 | **性能目标** | 线速 10Gbps 无丢包，MAC 层延迟 < 200ns（TX + RX），FIFO 溢出恢复时间 < 1μs |
 | **质量目标** | 通过 GJB 2786A 规定的全部评审节点；代码覆盖率（行/分支/FSM）≥ 95%；时序收敛（WNS ≥ 0.05ns, WHS ≥ 0.02ns） |
 | **可靠性目标** | MTBF ≥ 10^5 小时；WDT 双重保护；过温三级保护；时钟丢失检测；CDC 全路径约束与验证 |
-| **平台目标** | Xilinx UltraScale+ 系列（目标器件 xcvu9p / xcvu13p）；Vivado 2023.2+ 工具链 |
+| **平台目标** | Xilinx Zynq UltraScale+ xczu15eg-ffvb1156-2-i（CRT-001 统一器件选型）；Vivado 2023.2+ 工具链 |
 
 ### 1.3 遵循标准与规范
 
@@ -99,13 +99,41 @@ Mac_1G 项目已在 Xilinx Zynq UltraScale+ xczu3eg 平台成功实现，积累�
 | 安全专家 | SecE | 1 | 安全需求分析、安全架构评审、漏洞检测、failsafe 设计支持 | RD、TS |
 | 文档工程师 | DE | 1 | 用户手册、接口文档、测试报告、交付文档编写与版本管理 | CM（配置管理）、TS |
 
+### 2.3 细化团队编制与角色代号（MAJ-002 修复）
+
+为满足 GJB 5000A 对人员职责的可追溯性要求，以下将 11 人团队细化为具体角色代号，明确各角色在 MAC_10G 各阶段的投入比例，以及 PCS/PMA 自研 RTL 和 TDD 测试用例的专项人力配置。
+
+| 代号 | 角色 | 人员编号 | Phase 0 投入 | Phase 1-2 投入 | Phase 3 投入 | Phase 4-7 投入 | 关键职责 |
+|------|------|---------|-------------|---------------|-------------|---------------|---------|
+| **SA-01** | 高级架构师 | SA | 100% | 50% | 50% | 30% | 架构设计、技术选型、关键路径分析、技术评审 |
+| **DEV-01** | 开发工程师（Senior，SerDes 经验） | Dev-1 | 50% | 80% | 100% | 80% | PCS/PMA 自研 RTL 主力开发、MAC 核心模块开发、TDD 用例 Review |
+| **DEV-02** | 开发工程师 | Dev-2 | 50% | 100% | 100% | 80% | PCS/PMA 自研 RTL 协同开发、接口/CDC 模块开发、TDD 用例 Review |
+| **VER-01** | 验证工程师 | TE-1 | 30% | 80% | 90% | 100% | TDD 测试用例主导编写、模块级/系统级仿真、覆盖率收集、PCS 验证计划 |
+| **TST-01** | 测试工程师 | TE-2 | 20% | 60% | 70% | 100% | 上板测试、性能测试、回归测试 CI 流水线、硬件验证 |
+| **PERF-01** | 性能专家 | PE | 20% | 50% | 50% | 70% | 时序分析、吞吐量优化、CRC32 综合收敛性验证、资源利用率优化 |
+| **PWR-01** | 功耗专家 | PE* | 30% | 30% | 30% | 40% | 功耗建模与分析、XPE 功耗估算、热设计支持、过温阈值标定 |
+| **SEC-01** | 安全专家 | SecE | 20% | 30% | 20% | 30% | 安全需求分析、failsafe 默认值审查、CDC 策略评审、RST 风暴 FMEA |
+| **PM-01** | 项目经理 | PM | 80% | 80% | 80% | 80% | 项目整体管理、进度控制、资源协调、风险跟踪 |
+| **QA-01** | 质量经理 | QM | 60% | 70% | 70% | 70% | 质量计划、评审组织、质量门禁、不符合项跟踪、GJB 438C 合规 |
+| **DOC-01** | 文档工程师 | DE | 50% | 30% | 30% | 60% | 用户手册、接口文档、测试报告、交付文档、GJB 438C 格式整改 |
+
+**PCS/PMA 专项人力配置**：
+- DEV-01（有 SerDes 经验）作为 PCS/PMA 自研 RTL 主力开发，负责 64B/66B 编解码、Gearbox、块同步 FSM 等核心模块
+- DEV-02 协同开发加扰/解扰、BER 监测、弹性缓冲、pcs_pma_wrapper 集成
+- 两人在 Phase 3 期间均为 100% 投入
+
+**TDD 测试用例编写分工**：
+- VER-01（验证工程师）主导编写全部 TDD 测试用例（PCS 18个 + MAC 15个 + 集成测试 N个）
+- DEV-01/DEV-02 配合 Review 测试用例，确保测试覆盖与设计意图一致
+- TST-01 负责 CI 流水线搭建和回归测试自动化
+
 ---
 
 ## 3. 开发方法论
 
 ### 3.1 TDD（测试驱动开发）流程
 
-本项目严格遵循 TDD 红-绿-重构循环，确保每个设计决策都有对应的测试用例驱动。
+本项目严格遵循 TDD 红-绿-重构循环，确保每个设计决策都有对应的测试用例驱动。针对 FPGA TDD 的具体实施方案，引用并落实 LL-10G-13~16 提出的缓解措施：采用 **Verilator + cocotb + pytest** 技术栈作为 TDD Red-Green 主力仿真平台（详见 §3.1.3）。
 
 #### 3.1.1 TDD 三层结构
 
@@ -161,6 +189,67 @@ Mac_1G 项目已在 Xilinx Zynq UltraScale+ xczu3eg 平台成功实现，积累�
 | RED | 编写测试用例（SVA/SystemVerilog TB），运行确认失败 | 30-60 min | 测试用例 .sv 文件 |
 | GREEN | 编写最小化 RTL 实现，使测试通过 | 1-2 hours | 功能正确的 RTL 模块（未优化） |
 | REFACTOR | 重构 RTL（优化时序/面积/功耗），回归测试全部绿 | 30-60 min | 优化后的 RTL 模块 + 回归报告 |
+
+#### 3.1.3 仿真工具链与覆盖率目标（MAJ-007 修复）
+
+**仿真工具链选型**：
+
+| 工具 | 用途 | 阶段 | 说明 |
+|------|------|------|------|
+| **Verilator** | TDD Red-Green 主力仿真器 | 每日开发 | C++/SystemC 编译型仿真，速度比事件驱动仿真器快 5-10 倍，适合快速 Red-Green 循环。不做 ModelSim/QuestaSim 选型 |
+| **Vivado XSim** | 时序仿真、覆盖率收集 | 阶段里程碑 | 门级时序仿真、代码覆盖率 + 功能覆盖率数据收集 |
+| **cocotb** | Python 测试框架 | 全流程 | 基于 Python 的协同仿真测试框架，与 Verilator 和 XSim 均可对接，pytest 集成 |
+| **pytest** | 测试编排与执行 | 全流程 | 测试用例自动发现、参数化测试、并行执行、JUnit XML 报告生成 |
+
+**覆盖率目标**：
+
+| 覆盖率类型 | 目标 | 测量工具 | 验证阶段 |
+|-----------|------|---------|---------|
+| 代码覆盖率（Code Coverage） | **≥ 95%** | Vivado XSim / Verilator coverage | L1 单元测试 |
+| 功能覆盖率（Functional Coverage） | **100%** | SystemVerilog covergroup + coverpoint | L1 + L2 |
+| 分支覆盖率（Branch Coverage） | **≥ 90%** | Vivado XSim | L1 单元测试 |
+| FSM 状态覆盖率（FSM State Coverage） | **100%** | SVA cover property + covergroup | L1 单元测试 |
+| 翻转覆盖率（Toggle Coverage） | **≥ 95%** | Vivado XSim | L2 集成测试 |
+
+**SVA 编写节点**：
+
+> **强制规则**：SVA 断言与 RTL 代码**同步编写**，不得后补。代码评审时同步检查 SVA 覆盖情况。
+
+- RTL 编码阶段：每完成一个模块的功能实现，立即为该模块的接口协议、内部状态转移、关键时序约束编写 SVA
+- 代码评审检查项：① 接口协议握手合规（valid/ready、请求/响应）；② FSM 非法状态不可达；③ 计数器不溢出；④ FIFO 不溢出/不空读；⑤ CDC 同步链输出稳定
+- 评审门禁：无 SVA 的模块不得进入集成阶段
+
+**CI 流水线**：
+
+```
+Git Push → Verilator Lint (5 min) → Red-Green 单元测试 (15 min) → 覆盖率报告生成 (5 min)
+                                                                          │
+                                                                          ▼
+                                                            ┌─────────────────────┐
+                                                            │ 覆盖率门禁检查        │
+                                                            │ Code ≥ 95%?          │
+                                                            │ Branch ≥ 90%?        │
+                                                            │ FSM = 100%?          │
+                                                            └──────┬──────────────┘
+                                                                   │
+                                                            ┌──────▼──────┐
+                                                            │ 门禁通过?    │
+                                                            └──┬──────┬───┘
+                                                          通过 │      │ 失败
+                                                               │      ▼
+                                                               │  ┌──────────────┐
+                                                               │  │ 邮件通知失败  │
+                                                               │  │ + 覆盖率报告  │
+                                                               │  └──────────────┘
+                                                               ▼
+                                                       ┌──────────────┐
+                                                       │ 邮件通知通过  │
+                                                       └──────────────┘
+```
+
+- 触发条件：每次 `git push` 到开发分支
+- 通知方式：邮件通知（通过/失败 + 覆盖率报告链接）
+- 预计总耗时：约 25 分钟（Lint 5 min + 测试 15 min + 报告 5 min）
 
 ### 3.2 微改进（Micro-Incremental Improvement）方法
 
@@ -272,13 +361,26 @@ Step 4: 记录与审查
 | 1.1 | `cdc_async_fifo` — 异步 FIFO（64-bit 位宽，分布式 RAM/BLKRAM） | Dev-1 | 3d | 3 |
 | 1.2 | `cdc_sync_2ff` — 2-FF 同步器（参数化位宽） | Dev-2 | 1d | 1 |
 | 1.3 | `cdc_handshake_sync` — 握手同步器（多比特 CDC） | Dev-2 | 2d | 2 |
-| 1.4 | `xgmii_if` — XGMII 接口（32-bit DDR，156.25MHz） | Dev-1 | 3d | 3 |
+| 1.4 | `xgmii_if` — XGMII 接口（64-bit SDR @ 156.25MHz） | Dev-1 | 3d | 3 |
 | 1.5 | `axis_if_tx` / `axis_if_rx` — AXI4-Stream 64-bit 接口 | Dev-1 | 2d | 2 |
 | 1.6 | `axi_lite_if` — AXI4-Lite 接口适配 | Dev-2 | 2d | 2 |
 | 1.7 | `reset_sync` — 多时钟域复位同步释放 | Dev-2 | 1d | 1 |
 | 1.8 | 时钟管理（`clk_gen` / `mmcm_cfg`） | Dev-1 | 2d | 2 |
 | 1.9 | 顶层框架集成（`mac_10g_top` 骨架） | SA + Dev-1 | 3d | - |
 | 1.10 | 框架级集成 TB 与回归测试 | TE-1 | 3d | - |
+
+**阶段 1 模块级 WBS 关键路径（MAJ-003 细化）**：
+
+Phase 1 核心开发工作量按模块分类如下，串行关键路径 6 个工作日，其余任务可并行。
+
+| WBS 编号 | 模块类别 | 包含模块 | 串行工期 | 负责人 | 依赖 |
+|---------|---------|---------|---------|--------|------|
+| **WBS-1.1** | CDC 模块 | cdc_async_fifo / cdc_sync_2ff / cdc_handshake_sync | **3d** | DEV-02 | 无 |
+| **WBS-1.2** | 接口模块 | xgmii_if / axis_if_tx / axis_if_rx / axi_lite_if | **2d** | DEV-01 | WBS-1.1 |
+| **WBS-1.3** | 复位时钟 | reset_sync / clk_gen / mmcm_cfg | **1d** | DEV-02 | 无（与 WBS-1.1 并行） |
+| **WBS-1.4** | 顶层集成 | mac_10g_top 骨架 / 框架级 TB | **3d** | SA-01 + DEV-01 | WBS-1.2 + WBS-1.3 |
+
+> Phase 1 关键路径：CDC 模块（3d, DEV-02）→ 接口模块（2d, DEV-01）→ 顶层集成（3d）+ 复位时钟（1d, 并行）。串行路径总计 6d，加上顶层集成和 TB 共约 8d（并行开发可压缩至 1 周实耗）。
 
 ### 5.3 阶段 2：MAC 核心开发（Week 7-12）
 
@@ -294,8 +396,8 @@ Step 4: 记录与审查
 
 | 改造项 | 1G 基线的限制 | 10G 改动 |
 |--------|-------------|---------|
-| 数据位宽 | 8-bit GMII | 32-bit XGMII（DDR）→ 64-bit 内部数据路径 |
-| 时钟频率 | 125MHz (gtx_clk) | 156.25MHz (xgmii_clk)，312.5MHz 可选 |
+| 数据位宽 | 8-bit GMII | 64-bit XGMII（SDR @ 156.25MHz，MAJ-001 统一）→ 内部数据路径 |
+| 时钟频率 | 125MHz (gtx_clk) | 156.25MHz (xgmii_clk，64-bit SDR 方案统一) |
 | FIFO 深度 | TX: 2048, RX: 20480 | TX: 4096 (64-bit), RX: 32768 (64-bit) |
 | CRC32 | 8-bit 逐字节 | 64-bit 并行（8 字节/cycle），流水线化 |
 | IFG | 12 字节 | 最小 5 字节（10G），可配置 |
@@ -303,28 +405,126 @@ Step 4: 记录与审查
 | Jumbo Frame | 16384 字节（共用） | 同上，64-bit 路径吞吐优化 |
 | 帧间隙 | IFG 可配置 | 最小 5 字节（IEEE 802.3-2022），含 deficit idle count |
 
-### 5.4 阶段 3：PHY 适配开发（Week 11-14）
+**阶段 2 模块级 WBS（MAJ-003 细化）**：
+
+Phase 2 MAC 核心共 7 个模块，串行关键路径 14 个工作日，加上 TDD 循环和集成测试总计 6 周。
+
+| WBS 编号 | 模块 | 功能 | 串行工期 | 负责人 | 前置依赖 |
+|---------|------|------|---------|--------|---------|
+| **WBS-2.1** | tx_engine_10g | 10G TX 引擎（含 XGMII 帧组装、FCS 插入、Padding、STALL） | **3d** | DEV-01 | WBS-1.2（接口） |
+| **WBS-2.2** | rx_engine_10g | 10G RX 引擎（含 XGMII 帧解析、SFD 检测、过滤决策、FCS 校验） | **3d** | DEV-02 | WBS-1.2 |
+| **WBS-2.3** | crc32_gen_10g / crc32_chk_10g | 64-bit 并行 CRC32 生成器+校验器（含 3 级流水线） | **2d** | DEV-01 | WBS-2.1（与 tx 联调） |
+| **WBS-2.4** | addr_filter_10g | CAM 地址过滤器（16 条目，VLAN-aware） | **2d** | DEV-02 | WBS-2.2（与 rx 联调） |
+| **WBS-2.5** | vlan_tag_10g | VLAN Tag 解析与插入（802.1Q，单/双 Tag） | **1d** | DEV-02 | WBS-2.2 |
+| **WBS-2.6** | flow_ctrl_10g | PAUSE 帧生成与响应（含 PFC 可选） | **2d** | DEV-01 | WBS-2.1 |
+| **WBS-2.7** | stats_block_10g | 64-bit 统计计数器（RMON + 自定义 MAC 统计） | **1d** | DEV-02 | WBS-2.1 + WBS-2.2 |
+| **WBS-2.8** | MAC 子系统集成 TB | MAC 闭环自回环测试（tx→rx 全链路） | **3d** | VER-01 | WBS-2.1~2.7 |
+
+> Phase 2 关键路径：tx_engine（3d, DEV-01）→ crc32（2d, DEV-01）→ flow_ctrl（2d, DEV-01）= 7d（DEV-01 路径）；rx_engine（3d, DEV-02）→ addr_filter（2d, DEV-02）→ vlan（1d）= 6d（DEV-02 并行路径）。串行关键路径 = max(7d, 6d) + stats(1d) + 集成 TB(3d) = 11d 实耗。含 TDD 迭代 = 14 人天。
+
+### 5.4 阶段 3：PCS/PMA 自研 RTL 开发（独立 Phase，MAJ-003 细化）
 
 | 项目 | 内容 |
 |------|------|
-| **输入物** | 阶段 2 MAC 核心（XGMII 接口）、Xilinx 10G Ethernet Subsystem IP 文档 |
-| **主要活动** | 10GBASE-R PCS/PMA 适配层开发（方案 A: 集成 Xilinx 10G/25G Ethernet Subsystem IP；方案 B: 自研 USXGMII 适配层）、速率协商、链路状态管理、自回环测试 |
-| **评审节点** | R3-1: PHY 适配方案评审（方案 A vs B 技术评审）— Week 11 中；R3-2: 阶段 3 代码评审 — Week 14 末 |
-| **输出物** | PHY 适配层 RTL 源码（`phy_adapt_10g` / `pcs_pma_wrapper`）、PHY 自回环测试报告 |
-| **预计工期** | 4 周（20 工作日） |
+| **输入物** | 阶段 2 MAC 核心（XGMII 接口）、IEEE 802.3 Clause 49（10GBASE-R PCS 规范）、DD §7.4 PCS/PMA 详细设计 |
+| **主要活动** | PCS/PMA 全自研 RTL 开发（64B/66B 编解码、加扰/解扰、Gearbox 66→32 位宽转换、块同步 FSM、BER 监测、弹性缓冲、pcs_pma_wrapper 集成）、PCS 级仿真验证 |
+| **评审节点** | R3-1: PCS 编解码与加扰器设计评审 — Week 11 中；R3-2: 块同步 FSM 与 Gearbox 设计评审 — Week 12 末；R3-3: PCS 子系统集成评审 — Week 14 末 |
+| **输出物** | PCS/PMA 自研 RTL 源码（`pcs_encoder` / `pcs_decoder` / `scrambler` / `descrambler` / `gearbox_66_32` / `block_sync_fsm` / `ber_monitor` / `elastic_buffer` / `pcs_pma_wrapper`）、PCS 子系统验证计划、PCS 级仿真报告 |
+| **预计工期** | 5 周（25 工作日） |
 
-**PHY 适配方案对比**:
+**阶段 3 模块级 WBS（MAJ-003 细化，PCS/PMA 独立 Phase）**：
 
-| 维度 | 方案 A: 集成 Xilinx 10G/25G Subsystem IP | 方案 B: 自研 USXGMII 适配层 |
-|------|------------------------------------------|---------------------------|
-| 开发周期 | 1-2 周（IP 配置 + 封装） | 4-6 周（完整实现） |
-| 风险 | 低（Xilinx 验证过的 IP） | 中（需自行验证） |
-| 灵活性 | 受 IP 参数限制 | 完全可控 |
-| 资源占用 | 约 3000 LUT + 8 GTY | 约 5000 LUT + 8 GTY（预估） |
-| 军标合规 | 需要 IP 安全审计 | 天然合规 |
-| 推荐策略 | **首选**，Phase 1 快速交付 | Phase 2 国产化替代方案 |
+PCS/PMA 自研 RTL 共 9 个子任务，串行关键路径 21 个工作日（含 PCS 级仿真 5d）。
 
-### 5.5 阶段 4：管理子系统（Week 13-15）
+| WBS 编号 | 模块 | 功能 | 串行工期 | 负责人 | 前置依赖 |
+|---------|------|------|---------|--------|---------|
+| **WBS-3.1** | pcs_encoder | 64B/66B 编码器（XGMII→66-bit Block，对照 IEEE 802.3 Table 49-1） | **2d** | DEV-01 | WBS-1.2（接口） |
+| **WBS-3.2** | pcs_decoder | 64B/66B 解码器（66-bit Block→XGMII，编码逆运算） | **2d** | DEV-02 | WBS-3.1（编解码互逆验证） |
+| **WBS-3.3** | scrambler / descrambler | 加扰器与解扰器（多项式 G(x)=x^58+x^39+1，自同步） | **2d** | DEV-02 | WBS-3.2 |
+| **WBS-3.4** | gearbox_66_32 | Gearbox 66→32 位宽转换（含 slip cycle 处理） | **3d** | DEV-01 | WBS-3.3 |
+| **WBS-3.5** | block_sync_fsm | 块同步 FSM（LOCK_0~3→64_GOOD→64_BAD，对照 Fig 49-12） | **3d** | DEV-01 | WBS-3.1（编码输出输入） |
+| **WBS-3.6** | ber_monitor | BER 监测器（滑动窗口误码率统计，阈值可配） | **1d** | DEV-02 | WBS-3.5 |
+| **WBS-3.7** | elastic_buffer | 弹性缓冲（跨时钟域：pcs_clk ↔ mac_clk，深度 16） | **1d** | DEV-02 | WBS-3.4 |
+| **WBS-3.8** | pcs_pma_wrapper | PCS 子系统顶层封装与接口标准化 | **2d** | DEV-01 + DEV-02 | WBS-3.1~3.7 |
+| **WBS-3.9** | PCS 子系统级仿真 | IEEE 802.3 Annex 49A 测试向量映射 + Gearbox slip cycle 压力测试 + 覆盖率收集 | **5d** | VER-01 | WBS-3.8 |
+
+> Phase 3 关键路径：encoder（2d）→ decoder（2d）→ scrambler（2d）→ gearbox（3d）→ elastic_buffer（1d）→ wrapper（2d）→ PCS 仿真（5d）= 17d；block_sync（3d, 与 encoder 并行）+ ber_monitor（1d）= 4d 并在 wrapper 节点汇合。**总串行关键路径 21d（约 4.3 周）+ 安全余量 = 5 周**。
+
+**集成 Buffer 预留（MAJ-003）**：
+
+基于 MAC_1G 四轮整改经验，Phase 1-3 的模块级 WBS 关键路径总和为 6d（Phase 1）+ 14d（Phase 2）+ 21d（Phase 3）= 41d，加上 Phase 4-7（管理/可靠性/集成测试/交付）约 35d，总计约 76d（15.2 周）。考虑到以下不确定性因素：
+- PCS/PMA 自研 RTL 首次实现的学习曲线（+3d）
+- CRC32 64-bit 并行综合迭代（+3d）
+- 评审返工（CRT-005 GJB 438C 格式整改 +2d）
+- CDC 验证与修复（+3d）
+
+**建议预留 2 周（10 工作日）集成缓冲**，将 Phase 4 起始调整为 Week 16（原 Week 13），整体项目周期仍可控制在 24 周以内。
+
+### 5.4A 模块依赖关系图（MAJ-003 关键路径 ASCII Art）
+
+```
+Phase 1（基础框架）            Phase 2（MAC 核心）              Phase 3（PCS/PMA）
+═══════════════════            ═══════════════════              ═══════════════════
+
+CDC 模块 (3d) ─────────┐
+  cdc_async_fifo       │
+  cdc_sync_2ff         ├──► 接口模块 (2d) ──────┐
+  cdc_handshake_sync   │     xgmii_if           │
+                        │     axis_if_tx/rx       │
+复位时钟 (1d) ─────────┘     axi_lite_if          │
+  reset_sync                                       │
+  clk_gen                                         │
+  mmcm_cfg                                        │
+                                                   │
+                    ┌──────────────────────────────┤
+                    │                              │
+                    ▼                              ▼
+           tx_engine_10g (3d)              rx_engine_10g (3d)
+                    │                              │
+                    ├──► crc32 (2d)                ├──► addr_filter (2d)
+                    │                              │
+                    ├──► flow_ctrl (2d)            ├──► vlan_tag (1d)
+                    │                              │
+                    └──► stats_block (1d) ◄────────┘
+                              │
+                    ┌─────────┴─────────┐
+                    ▼                   ▼
+           pcs_encoder (2d)      block_sync_fsm (3d)
+                    │                   │
+                    ▼                   │
+           pcs_decoder (2d)             │
+                    │                   │
+                    ▼                   │
+           scrambler (2d)               │
+                    │                   │
+                    ▼                   │
+           gearbox_66_32 (3d)           │
+                    │                   │
+                    ▼                   │
+           elastic_buffer (1d)          │
+                    │                   │
+                    ▼                   ▼
+           ber_monitor (1d) ◄──────────┘
+                    │
+                    ▼
+           pcs_pma_wrapper (2d)
+                    │
+                    ▼
+           PCS 子系统仿真 (5d) ◄── 关键路径终点
+                    │
+                    ▼
+           [集成 Buffer 2 周]
+                    │
+                    ▼
+           Phase 4: 管理子系统 (3 周)
+                    │
+                    ▼
+           Phase 5-7: 可靠性 / 集成测试 / 交付
+```
+
+> **关键路径总长**：Phase 1 CDC(3d) → 接口(2d) → Phase 2 tx_engine(3d) → crc32(2d) → flow_ctrl(2d) → stats(1d) → Phase 3 encoder(2d) → decoder(2d) → scrambler(2d) → gearbox(3d) → elastic_buffer(1d) → wrapper(2d) → PCS仿真(5d) = **30d**（6 周）。含并行路径的 block_sync(3d) + ber_monitor(1d) 在 wrapper 节点汇合，不增加关键路径长度。**2 周集成 buffer 后总关键路径 8 周**。
+
+### 5.5 阶段 4：管理子系统（Week 16-18）
 
 | 项目 | 内容 |
 |------|------|
@@ -860,6 +1060,7 @@ main
 | 版本 | 日期 | 修订人 | 修订内容 |
 |------|------|--------|---------|
 | V1.0 | 2026-08-06 | SA | 初版发布，包含全部 12 个章节 |
+| V1.1 | 2026-08-07 | DOC-01 | 新增 M-DOC-GJB 里程碑，标注 CRT-005 豁免结论（格式转换为最终封版任务，不影响 Phase 1 启动） |
 
 ---
 

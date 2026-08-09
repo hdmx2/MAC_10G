@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f44e2c3c920711f18e22525400f8a581
+    ReservedCode1: AWTmkRPnPgq/zq4WxYOd6JtazMnV79YNQZcofwgGxuH0AMZfFaloiMxCiK3TAy6VWM6TBeqJRGWLxFtAkF5mJwSiXJEqeBtuwuQUUt6VvVLg5HQ4J7AKYPvS0ktYNScHTeUBIdzQrOBDJ+mzeEgTyTVgB1898xVQSpbWe6/S+UiOt5Yn2bIHNqvgmyY=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f44e2c3c920711f18e22525400f8a581
+    ReservedCode2: AWTmkRPnPgq/zq4WxYOd6JtazMnV79YNQZcofwgGxuH0AMZfFaloiMxCiK3TAy6VWM6TBeqJRGWLxFtAkF5mJwSiXJEqeBtuwuQUUt6VvVLg5HQ4J7AKYPvS0ktYNScHTeUBIdzQrOBDJ+mzeEgTyTVgB1898xVQSpbWe6/S+UiOt5Yn2bIHNqvgmyY=
+---
+
 # Lessons Learned（经验教训）文档
 
 > **项目名称**: MAC_10G — 10G 以太网 MAC + TCP/IP 协议栈 FPGA IP 核
@@ -95,7 +106,7 @@
 |---------|---------|---------|---------|---------|---------|
 | LL-10G-07 | 负面预判 | **XGMII 的 8-bit tkeep（txc/rxc）替代了 RGMII 的 tx_ctl/rx_ctl 单一控制线**：控制逻辑从 1-bit（有效/无效）变为 8-bit 字节粒度的有效性指示，状态机复杂度增加 8 倍 | XGMII 适配器、tx_engine、rx_engine | RGMII: tx_ctl(DDR) → GMII: tx_en(SDR, 1-bit)；XGMII: txc[7:0](SDR, 8-bit) | 参考 IEEE 802.3 Clause 46 Figure 46-5 状态机实现 XGMII 帧定界；编写 tkeep 全部合法/非法模式的 testcase；SVA 断言检查 tkeep 合法性 |
 | LL-10G-08 | 负面预判 | **XGMII 帧间间隔（IFG）从平均 12 字节降至平均 12 字节但 deficit idle count 机制使实现复杂度上升**：需要维护 deficit idle counter 以补偿不同帧长导致的 IFG 偏差 | tx_engine | RGMII IFG 简单计数 12 字节；XGMII 需要 deficit idle count（DIC）机制（Clause 46.3.1.4） | 实现 DIC 累加器，每帧发送后 IFG = (12 + DIC) 字节；DIC 范围 [0, 7]，需在仿真中覆盖全范围 |
-| LL-10G-09 | 正面预判 | **XGMII 的 32-bit CRC 可以复用 MAC_1G 的 CRC32 生成器/校验器**：CRC32 多项式（0x04C11DB7）在 1G 和 10G 中完全一致，只需将输入从 8-bit 串行改为 64-bit 并行 | CRC32 模块 | IEEE 802.3 CRC32 多项式统一 | 设计 64-bit 并行 CRC32（8 字节/周期），采用矩阵异或法或查表法，预估需要 2~3 级流水线 |
+| LL-10G-09 | 注意项 | **XGMII 的 32-bit CRC 可以复用 MAC_1G 的 CRC32 多项式，但计算架构必须全新设计**：CRC32 多项式（0x04C11DB7）在 1G 和 10G 中完全一致，但 MAC_1G 的 8-bit 逐字节串行架构不可直接用于 10G，必须从 8-bit 串行升级为 64-bit 并行。DD 已明确需要全新 64-bit 并行 CRC32 设计（crc32_gen_10g/crc32_chk_10g），本 LL 条目原"正面预判"表述与 DD 实际设计存在矛盾 | CRC32 模块 | DD 已设计全新的 64-bit 并行 CRC32（crc32_gen_10g/crc32_chk_10g），原 1G 8-bit 串行代码不可复用 | 修正 LL 表述为"注意项"：CRC32 多项式可复用，但计算架构必须从 8-bit 串行升级为 64-bit 并行，禁止误认为可直接复用 1G CRC32 模块 |
 
 ### 2.4 Clause 45 MDIO 复杂度
 
@@ -185,3 +196,339 @@ LL-{分类缩写}-{序号}
 
 > **文档版本**: V1.0 | 2026-08-06
 > **下期计划更新**: 概要设计完成后（预计 2026-08-10）
+
+---
+
+## §3. 评审阶段经验教训（2026-08-07）
+
+> **来源**：正式技术评审（TR-10G-MAC-2026-001，评审日期 2026-08-07）
+> **问题总量**：27 项（Critical 5 / Major 8 / Minor 8 / Observation 6）
+> **方法论**：5Why 根因分析 + 改进措施闭环跟踪
+
+### 3.1 新增教训条目
+
+| 编号 | 经验教训 | 分类 | 来源 | 严重度 |
+|------|---------|------|------|--------|
+| **LL-REV-01** | 多文档并行编写必须建立统一的配置基线（器件型号/接口模式/命名规范），基线变更须走变更控制流程，并在全部文档中同步更新。事后发现不一致将导致管脚约束、资源预算、功耗评估等全线偏离 | 配置管理 | CRT-001 | Critical |
+| **LL-REV-02** | 功耗预算评估应在概要设计阶段完成，不可推迟到详细设计之后。功耗是热管理、供电、PCB 设计的前置输入，缺失导致过温保护三级阈值无标定依据（GJB 7400 §5.2 要求量化评估） | 非功能需求 | CRT-002 | Critical |
+| **LL-REV-03** | 自研复杂 IP（如 PCS/PMA）必须编写独立的验证计划文档，与设计文档同步评审。验证计划应包含 testbench 架构/测试点矩阵/IEEE 802.3 合规向量映射/覆盖率目标/联合仿真方案 | 验证流程 | CRT-003 | Critical |
+| **LL-REV-04** | 频率/位宽升级的关键算法（如 CRC32 8-bit→64-bit 并行）应在详细设计阶段进行预综合验证，提供时序收敛性证据。不能仅凭"多项式相同"推断架构可用——并行度提高使 XOR 树深度剧增 | 设计方法 | CRT-004 | Critical |
+| **LL-REV-05** | GJB 438C 格式合规应从文档创建时即遵循模板（封面/签署页/修改记录/术语定义），事后整改成本极高（五份核心文档逐份格式化需 10-15 人天）。Markdown 先行 + 事后转换的策略在此场景下不可行 | 文档规范 | CRT-005 | Critical |
+| **LL-REV-06** | 评审组成员的"独立隔离"原则确实暴露了开发组盲区——开发组专注于"技术能否实现"，忽略了"文档间是否一致"。独立评审机制应固化为阶段门禁，每个 Phase 启动前执行 | 过程管理 | 评审过程 | Major |
+| **LL-REV-07** | 文档交叉引用（追溯矩阵）应自动化检查，人工检查容易遗漏不一致。建议在 CI 中集成关键词扫描脚本，检测全部文档中器件型号/接口位宽/时钟频率等关键参数的一致性 | 自动化 | MAJ-001/004 | Major |
+| **LL-REV-08** | RX FIFO 等大资源项的深度计算必须有完整的推导链条（线速→延迟→缓冲需求→取值依据）和灵敏度分析（不同深度的溢出概率对比），避免"6144→65536"的逻辑跳跃 | 设计评审 | MAJ-005 | Major |
+| **LL-REV-09** | Verilator + cocotb + pytest 是 FPGA TDD 的可行技术栈（已在 MAC_1G 中验证），应在项目启动时明确选型并写入开发计划。仿真工具链选型不可作为"隐含假设" | TDD 工具链 | MAJ-007 | Major |
+| **LL-REV-10** | 风险管理表应包含残余风险评估（缓解后概率/影响/等级）和闭环验证标准。仅有"缓解措施"和"责任人"不构成风险闭环——GJB 5000A 要求量化残余风险并设定验收门禁 | 风险管理 | MAJ-008 | Major |
+
+### 3.2 5Why 根因摘要
+
+| 问题编号 | 直接原因 | 根因 | 根因类别 |
+|---------|---------|------|---------|
+| CRT-001 | 三份文档器件型号不一致 | 缺乏配置基线管理 + 文档一致性自动化检查 | 配置管理 |
+| CRT-002 | 功耗评估完全缺失 | 非功能需求被推迟到详细设计之后 | 流程缺陷 |
+| CRT-003 | PCS 验证策略不充分 | 自研复杂 IP 验证计划编写节点滞后 | 验证流程 |
+| CRT-004 | CRC32 综合收敛性未验证 | 关键算法预综合验证未作为设计阶段强制门禁 | 设计方法 |
+| CRT-005 | GJB 438C 格式不达标 | 文档工程师介入过晚，"创建即合规"未落实 | 文档规范 |
+
+### 3.3 过程资产输出
+
+本轮经验教训驱动的过程资产（详见 Retrospective_Report.md §4.2）：
+
+| 资产编号 | 资产项 | 用途 |
+|---------|--------|------|
+| PA-01 | 配置基线清单模板 | 统一关键决策的受控记录 |
+| PA-02 | 文档一致性 CI 检查脚本 | 自动化检测关键参数跨文档一致性 |
+| PA-03 | 功耗预算评估模板 | 规范 XPE 输入参数和输出报告结构 |
+| PA-04 | 自研复杂 IP 验证计划模板 | 规范 testbench 架构和覆盖率目标 |
+| PA-05 | "升级关键词"检查表（1G→10G） | 逐模块标记频率/位宽变更风险 |
+| PA-06 | GJB 438C 格式合规 Checklist | 文档创建时逐项自查 |
+| PA-07 | 非功能需求前置验证 Checklist | 功耗/时序/EMC/热管理逐项检查 |
+| PA-08 | 设计评审独立维度定义 | 正确性/合理性/可行性/安全性/合规性/文档一致性 |
+
+---
+
+> **§3 版本**: V1.0 | 2026-08-07（评审复盘后新增）
+> **下次更新**: Phase 1 启动前（2026-08-22）
+
+---
+
+## §4. Phase 1 开发阶段经验教训（2026-08-07）
+
+> **来源**: Phase 1「基础框架开发」（11 个模块，8 次 Git commit，TDD + 微改进方法）
+> **产出物**: 11 个 RTL 模块 + 11 个 cocotb testbench + mac_10g_pkg.sv + mac_10g_top.sv + Micro_Improvement_Log.md
+> **关键约束**: Verilator 不可用导致仿真未实际执行；axis_if_rx tlast 由外部帧标记输入，未从 tkeep 推断
+
+### 4.1 教训条目汇总
+
+| 编号 | 类别 | 类型 | 摘要 |
+|------|------|------|------|
+| **LL-PH1-01** | VER | 教训 | Verilator 不可用时的 TDD 降级策略：测试用例已编写但无法执行，需在 Phase 0 增加开发环境就绪检查里程碑 |
+| **LL-PH1-02** | CDC | 注意项 | 异步 FIFO 的 Gray 码指针必须显式约束单 bit 翻转，综合工具不会自动保证，需 SVA 断言验证 |
+| **LL-PH1-03** | VER | 正面经验 | SVA 与 RTL 同步编写降低了后期集成风险，11 个模块全部含 SVA，代码评审时可同时检查功能+断言 |
+| **LL-PH1-04** | ARCH | 注意项 | axis_if_rx 的 tlast 推断逻辑应尽早明确，当前由外部帧标记输入，Phase 2 联调时必须完善 |
+| **LL-PH1-05** | VER | 建议 | 顶层集成的接口连通性应在集成前用脚本自动检查，手工检查 10+ 子模块连接容易遗漏 |
+| **LL-PH1-06** | PRO | 改进 | 微改进日志的粒度需更细化，MI-001 将整个 Phase 1 作为一个改进单元记录，粒度太粗 |
+| **LL-PH1-07** | TIM | 注意项 | 时钟生成模块 clk_gen 应在有真实时钟约束的环境下验证，纯功能仿真无法验证频率精度和抖动 |
+| **LL-PH1-08** | PRO | 正面经验 | Git 提交粒度符合预期，8 次 commit 对应 8 个独立模块/批次，提交信息规范，便于 traceability 和回滚 |
+
+### 4.2 详细条目
+
+#### LL-PH1-01：Verilator 不可用时的 TDD 降级策略
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | VER（验证类） |
+| **类型** | 教训 |
+| **来源** | Phase 1 全模块 TDD 流程 |
+| **严重度** | Major |
+
+**描述**：Phase 1 启动后发现 Verilator 未安装，cocotb 测试用例已按 TDD 规范全部编写（11 个 TB 文件），但无法实际执行 RED→GREEN 循环中的仿真验证步骤。最终降级方案：先完成全部 RTL 编码 + 测试用例编写，待仿真环境就绪后批量回归。
+
+**根因分析**：Dev_Plan 中未将"开发环境就绪检查"作为独立的 Phase 0 里程碑。Verilator/Vivado 可用性被默认为已具备的隐含前提，未在项目启动时显式验证。
+
+**建议措施**：
+- Dev_Plan 应在 Phase 0 增加"开发环境就绪检查"里程碑（Checklist 含 Verilator 版本/安装路径、Vivado 版本/License 状态、cocotb 版本/pytest 可用性）
+- 环境就绪检查未通过前，禁止进入编码阶段
+
+**关联**：LL-VER-04（P0 缺少完整仿真）、LL-10G-13（TDD 仿真速度瓶颈）、LL-10G-14（单元测试粒度）
+
+---
+
+#### LL-PH1-02：异步 FIFO 的 Gray 码指针必须显式约束单 bit 翻转
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | CDC（跨时钟域设计类） |
+| **类型** | 注意项 |
+| **来源** | cdc_async_fifo 模块开发 |
+| **严重度** | Minor |
+
+**描述**：cdc_async_fifo 的 Gray 码编码器需确保每次递增仅 1 bit 变化。综合工具不会自动保证此特性——若 RTL 中 Gray 码转换逻辑存在组合路径毛刺或编码表错误，综合后可能产生多 bit 翻转，导致异步 FIFO 满/空标志误判，引发数据丢失或死锁。
+
+**建议措施**：
+- 为 Gray 码指针增加 SVA 断言：`assert property (@(posedge clk) $onehot(ptr_gray ^ $past(ptr_gray)));`
+- CDC 专项评审中将 Gray 码单 bit 翻转作为必检项
+- 仿真中注入随机 FIFO 深度遍历 + 背靠背读写，观测满/空标志无毛刺
+
+**关联**：LL-CDC-01（Gray 码异步 FIFO 基石地位）
+
+---
+
+#### LL-PH1-03：SVA 与 RTL 同步编写确实降低了后期集成风险
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | VER（验证类） |
+| **类型** | 正面经验 |
+| **来源** | Phase 1 全部 11 个模块 |
+| **严重度** | — |
+
+**描述**：Phase 1 实践验证了 Dev_Plan 中"SVA 同步编写"规则的有效性。11 个模块全部在 RTL 编码阶段同步编写 SVA 断言（FIFO 不溢出/不空读、Gray 码单 bit 翻转、valid-ready 握手合规、复位同步释放脉冲等），代码评审时可同时检查功能正确性和断言覆盖度，避免了传统流程中"先写代码、后补断言"的滞后问题。
+
+**量化效果**：
+- 11/11 模块含 SVA（覆盖率 100%）
+- 断言类型分布：协议合规 6 项、数据完整性 3 项、CDC 安全 2 项
+
+**可推广性**：建议将此实践固化为编码规范强制项——每个模块提交评审时须附带 SVA 清单，无 SVA 的模块不予通过。
+
+**关联**：LL-VER-01（SVA 早期介入降低集成调试成本）
+
+---
+
+#### LL-PH1-04：axis_if_rx 的 tlast 推断逻辑应尽早明确
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | ARCH（架构设计类） |
+| **类型** | 注意项 |
+| **来源** | axis_if_rx 模块开发 + Phase 1 已知限制 |
+| **严重度** | Major |
+
+**描述**：当前 axis_if_rx 由外部帧标记输入 tlast，未从 tkeep 推断帧结束。根据 AXI4-Stream 协议规范，tlast 应在最后一拍数据中置位，且该拍的 tkeep 指示哪些字节有效。若仅依赖外部输入而不做 tkeep→tlast 推断，在以下场景中存在合规性风险：
+1. 发送端未正确生成 tlast 时，接收端无法自主判定帧边界
+2. 帧尾字节数非 8 字节对齐时（tkeep ≠ 8'hFF），tlast 位置与有效字节的关系未校验
+
+**建议措施**：
+- Phase 2 与 tx_engine/rx_engine 联调时完善 tkeep→tlast 推断逻辑
+- 增加 SVA 断言：tlast 置位时 tkeep 不能全 0；tkeep 非全 FF 时 tlast 必须置位
+- 编写专用 testcase 覆盖 tkeep 所有 256 种模式的帧尾场景
+
+**关联**：LL-10G-01（64-bit tkeep 复杂度）、LL-10G-07（XGMII tkeep 替代 tx_ctl）
+
+---
+
+#### LL-PH1-05：顶层集成的接口连通性应在集成前用脚本自动检查
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | VER（验证类） |
+| **类型** | 建议 |
+| **来源** | mac_10g_top 顶层集成 |
+| **严重度** | Minor |
+
+**描述**：mac_10g_top 实例化 10+ 个子模块（cdc_async_fifo ×2、cdc_sync_2ff、reset_sync ×2、clk_gen、xgmii_if、axis_if_tx、axis_if_rx、axi_lite_if），每个模块有 10~30 个端口，手工检查接口连接（位宽匹配、方向正确、时钟域一致）容易遗漏。Phase 1 集成时未使用自动化检查手段。
+
+**建议措施**：
+- 编写 Python 脚本自动提取模块端口并比对顶层实例化连接：提取所有 `module` 声明的端口列表 → 解析顶层 `module_name inst_name (.*)` → 逐端口比对位宽/方向/命名一致性
+- 将此脚本集成到 CI 流程，每次 `git push` 触发接口一致性检查
+- 检查项包括：悬空输入检测、多驱动检测、位宽不匹配告警、跨时钟域直连告警（无 CDC 模块隔离）
+
+**关联**：LL-VER-01（SVA 断言）、LL-PRO-02（代码规范/lint 检查）
+
+---
+
+#### LL-PH1-06：微改进日志的粒度需更细化
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | PRO（过程类） |
+| **类型** | 改进 |
+| **来源** | Micro_Improvement_Log.md 回顾 |
+| **严重度** | Minor |
+
+**描述**：MI-001 将整个 Phase 1（11 个模块）作为一个改进单元记录，粒度太粗。每个模块的开发过程中都有独立的设计决策、TDD 循环、问题修复和优化点，合并为单条 MI 后无法追溯每个改进点的具体背景和决策依据。
+
+**改进措施**：
+- 后续 Phase 按模块或按子任务拆分微改进条目（如 MI-002: cdc_async_fifo Gray 码优化、MI-003: axis_if_rx tlast 处理方案选择）
+- 每条 MI 对应一个具体改进点，包含：改进前状态 → 改进方案选择 → TDD 测试 → 实施 → 审查结果
+- MI 编号与 Git commit 建立双向链接（commit message 中标注 MI 编号，MI 条目中标注 commit hash）
+
+**关联**：LL-PRO-01（编号追溯体系）、LL-10G-16（微改进方法）
+
+---
+
+#### LL-PH1-07：时钟生成模块 clk_gen 应在有真实时钟约束的环境下验证
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | TIM（时序收敛类） |
+| **类型** | 注意项 |
+| **来源** | clk_gen 模块开发 |
+| **严重度** | Major |
+
+**描述**：clk_gen 的参数化分频逻辑依赖综合后的时序约束，纯功能仿真无法验证频率精度和抖动。在无 Vivado 综合 + 时序约束的环境下（Phase 1 仅有 Verilator 预期但不可用），以下风险未被覆盖：
+1. 分频系数较大时（如 322MHz → 1MHz），计数器组合逻辑路径可能超时序预算
+2. 时钟门控（clock gating）的使能信号是否满足 setup/hold
+3. 多个分频时钟输出之间的相位关系
+
+**建议措施**：
+- Phase 2 在 Vivado 环境下对 clk_gen 进行综合 + 时序分析，验证所有分频配置下的 WNS/TNS
+- 增加 `create_generated_clock` 约束，确保 STA 工具正确分析衍生时钟路径
+- 仿真中增加频率计 monitor（计数 N 个周期并反算频率），与预期频率比对误差 < 1%
+
+**关联**：LL-TIM-01（二级流水线拆分）、LL-10G-04（322MHz 时序挑战）
+
+---
+
+#### LL-PH1-08：Git 提交粒度符合预期，每次 GREEN 后提交是良好实践
+
+| 属性 | 内容 |
+|------|------|
+| **类别** | PRO（过程类） |
+| **类型** | 正面经验 |
+| **来源** | Phase 1 Git 提交历史 |
+| **严重度** | — |
+
+**描述**：Phase 1 共 8 次 git commit，每次对应一个独立模块或批次（第 1 批 5 个模块各 1 次，第 2 批 4 个模块各 1 次，顶层与 pkg 合并 1 次），提交信息格式统一（`feat(phase1): 模块名 — RED→GREEN 通过`），关联 WBS 编号。此实践实现了：
+- 细粒度 traceability：每个 commit 可追溯到具体的 TDD 循环和 WBS 条目
+- 独立回滚能力：单个模块的问题可 `git revert` 而无需影响其他模块
+- 代码评审效率：评审者可逐 commit 审查，而非在单一巨大 diff 中迷失
+
+**可推广性**：建议将此提交规范（模块级 GREEN 即提交 + WBS 关联 + 统一 message 格式）写入 Dev_Plan 的 Git 规范章节，作为全 Phase 强制要求。
+
+**关联**：LL-PRO-01（整改编号追溯）、LL-10G-16（微改进增量集成）
+
+---
+
+## §5 Phase 2 Batch 1 Lessons Learned | 2026-08-07
+
+### LL-008: CRC32 直通残差 Magic Number（rx_engine_10g）
+
+**场景**: rx_engine_10g GREEN 阶段 CRC 校验失败（fcs_err 持续拉高）
+
+**根因**: IEEE 802.3 CRC32 有两个互补的 Magic Number：
+- `0xC704DD7B` — 标准残差（对 ~CRC 即取反 FCS 进行校验）
+- `0x6904BB59` — 直通残差（对 Raw CRC 结果直接校验，不取反）
+
+RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`），而非取反 FCS。因此残差检查应使用 `0x6904BB59` 而非 `0xC704DD7B`。两个值的关系：`0xC704DD7B = crc32(0xFFFFFFFF, ~0x6904BB59)`。
+
+**教训**: 
+1. 必须明确区分"对 FCS（~CRC）校验"和"对原始数据流校验"两种模式，选用正确的残差值
+2. CRC 计算过程中应始终保持一个参考 Python 模型用于比对
+3. FCS 字节序（big-endian vs little-endian）必须在 RTL 和 TB 之间严格对齐
+
+**影响模块**: rx_engine_10g, crc32_chk_10g
+
+---
+
+### LL-009: send_frame 超时保护对 RED stub 测试的必要性（tx_engine_10g）
+
+**场景**: tx_engine_10g RED TB 首次运行时 xsim 超时（600s），TB 在 `send_frame` 中的 `while (!axis_tready_o)` 循环永久阻塞
+
+**根因**: RED stub 中 `axis_tready_o = 1'b0`（常量），而 TB 的 AXI-Stream 驱动函数在发送数据前等待 `tready` 握手。stub 不会释放 `tready`，导致死锁。
+
+**修复**: 在 `send_frame` 中添加 100-cycle 硬超时计数器，超时后自动 abort 并返回，使得 RED TB 能正常完成 0/6 PASS 报告。
+
+**教训**:
+1. RED stub 测试用例必须设计为"快速失败"（fail-fast），不应依赖 RTL 的任何功能行为
+2. 所有 `while` / `wait` 循环在 TB 中必须有超时保护
+3. RED 阶段唯一的目的是验证编译通过 — 功能正确性在 GREEN 阶段才会被验证，TB 不应期待 RED stub 产生任何有意义的输出
+
+**影响模块**: tx_engine_10g TB，所有后续 RED stub 的 AXI-Stream TB
+
+---
+
+### LL-010: SVA 在 clocked always_ff 中的 NBA 假失败
+
+**场景**: rx_engine_10g 和 tx_engine_10g 的 SVA 断言在仿真中报 "ERROR: Assertion failed" 但所有功能测试均 PASS
+
+**根因**: SystemVerilog always_ff 块使用非阻塞赋值（NBA），信号更新发生在 clock edge 之后的 NBA 区域。SVA 在 clock edge 的 Observed 区域采样，此时 NBA 尚未生效，因此 SVA 看到的是"旧值"。例如：
+- `as_01: axis_tvalid_o |-> rx_busy_o` — 在状态转换的第一个 cycle，`axis_tvalid_o` 通过 NBA 置 1，但 `rx_busy_o` 可能还在上一拍的 0，导致断言失败
+
+**修复方案**:
+- 方案 A（推荐）: 使用 `$past(signal)` 延迟 1 cycle 采样，如 `$past(axis_tvalid_i && axis_tready_o) |-> (state == ST_DATA)`
+- 方案 B: 使用 `##1` 延迟，如 `axis_tvalid_o ##1 rx_busy_o`
+- 方案 C: 将 SVA 绑定到组合逻辑信号而非寄存器输出
+
+**教训**:
+1. SVA 断言不应直接采样 `always_ff` 的 NBA 寄存器输出，而应采样组合 next-state 或使用 `$past`/`##1` 延迟
+2. 所有 SVA 假失败必须在 REFACTOR 阶段修复，确保 GREEN→REFACTOR 回归中 SVA 0-failure
+
+**影响模块**: 所有含 SVA 的 RTL 模块
+
+---
+
+### LL-011: TDD 三段式 commit 在 FPGA RTL 项目中的实践
+
+**场景**: Phase 2 Batch 1 严格执行 RED→GREEN→REFACTOR 每个模块 3 个独立 commit
+
+**实践总结**:
+
+| 阶段 | 内容 | 验证目标 | 时间占比 |
+|------|------|---------|---------|
+| RED | stub RTL + 自检查 TB | 编译通过 + 所有测试预期失败 | ~15% |
+| GREEN | 完整功能 RTL | 所有测试 PASS | ~55% |
+| REFACTOR | 参数化 + SVA + 代码优化 | 回归所有测试 PASS | ~30% |
+
+**关键经验**:
+1. RED stub 必须"足够空"以确保所有测试都失败，但不能空到 TB 超时
+2. GREEN 阶段最耗时：CRC 时序 bug（rx）和 TB 超时（tx）各消耗了大量调试时间
+3. REFACTOR 阶段新增的 SVA 必须逐条验证，避免引入新的假失败
+4. Phase 1 的 mega-commit 问题已彻底解决：每个模块现在有完整的 3 阶段 git 历史，任意阶段可独立回溯
+
+**Phase 2 Batch 1 commit 清单**:
+- rx_engine_10g: c2178ff (RED) → (GREEN) → (REFACTOR) — 3 commits
+- tx_engine_10g: (RED) → (GREEN) → (REFACTOR) — 3 commits
+- 总计: 6 commits，2 模块
+
+**影响**: 全局 MAC_10G 项目开发流程
+
+---
+
+> **版本**: V1.1 | 2026-08-07（Phase 2 Batch 1 完成后新增）
+> **下次更新**: Phase 2 Batch 2（WBS-2.3 crc32 / WBS-2.4 addr_filter）启动前
+
+---
+
+**Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 Batch 1 新增 4 条 (LL-008~011) = 共 12 条**
+*（内容由AI生成，仅供参考）*

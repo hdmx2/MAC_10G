@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f5a937a5924011f1bafa525400287e28
+    ReservedCode1: bMR2NfOLT2LJ7pNp34QS3C6cRDYplqyn5aR7CSGZX66KBSRjsr5rG3tsSqZn/iCFtf15wN6eeohVqhnijMHgYRa7OyFmqj6G1TL5beiTyj318M0lzTnCaLhyrR5AUFmQz9FXFdmp6xghPiNsTtxMoXGeNiKQ/ZDOhk228D6TUfr7WuwX/v6PwcTbMXo=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f5a937a5924011f1bafa525400287e28
+    ReservedCode2: bMR2NfOLT2LJ7pNp34QS3C6cRDYplqyn5aR7CSGZX66KBSRjsr5rG3tsSqZn/iCFtf15wN6eeohVqhnijMHgYRa7OyFmqj6G1TL5beiTyj318M0lzTnCaLhyrR5AUFmQz9FXFdmp6xghPiNsTtxMoXGeNiKQ/ZDOhk228D6TUfr7WuwX/v6PwcTbMXo=
+---
+
 # MTBF 分析报告 — CDC 同步器亚稳态可靠性计算
 
 > **文档编号**: MAC10G-MTBF-001  
@@ -328,3 +339,4 @@ MAC_10G IP 核采用的 **3-FF + ASYNC_REG 同步器方案**在目标器件 xczu
 > **审阅状态**: Phase 1 Final Review — N-05 修复  
 > **关联**: [Development_Plan §1.2](C:\work\MAC_10G\docs\Development_Plan.md) / [Review_Report_Phase1_Final N-05](C:\work\MAC_10G\docs\Review_Report_Phase1_Final.md)  
 > *（内容由AI生成，仅供参考）*
+*（内容由AI生成，仅供参考）*

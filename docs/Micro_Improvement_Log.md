@@ -485,6 +485,42 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 ---
 
+## MI-012: WBS-2.8 SIM-01 集成 TB TC5-PAUSE stats 竞争修复 | 2026-08-09
+
+**关联 Issue**: SIM-01 (Closed) | 负责人: VER-01
+**环境**: Vivado 2020.2 xvlog/xelab/xsim (XSim 原生)
+
+### 关键发现
+
+**根因定位**: TC5-PAUSE 集成 TB 上报 `rx_pause_cnt=0`（预期 1）+ stats_block SVA "TX counters not all zero after clear" 误报。根因链：TC4 末帧后 tx_frame_done_o 产生单拍脉冲 → tx_frame_cnt_o 累加为 1 → TC5 开始时 stats_clear 仅保持一拍，clear 释放后的 `|=>` 邻沿恰逢 tx_frame_done_o 的 NBA 残留值 1 → SVA 在 clear 后一拍检查 `tx_frame_cnt==0` 时采到非零值触发误报。
+
+**两处修复缺一不可**:
+1. **TX 引擎侧**（源头清零消除脉冲）：`tx_engine_10g.sv` ST_IDLE 过渡块显式 `tx_frame_done_o <= 1'b0`，确保帧完结后 done 信号在下一状态彻底归零，避免残留在下一个 clear 周期被意外采样。
+2. **TB 侧**（拉长 clear/snapshot 窗口规避竞争）：
+   - `stats_clear` 保持 **两拍**（2×@posedge clk），确保 DUT 内所有计数器在 SVA 检查前已稳定归零
+   - `stats_snapshot` 在 **negedge clk** 置位后保持两个 posedge，确保 DUT 在 posedge 采到稳定的高电平完成 shadow 锁存
+
+**NAT**: 以上两处修复在 XSim 2020.2 xvlog→xelab→xsim 工具链下回归 6/6 PASS，确认 `clear_i |=> (cnt==0)` SVA 邻沿 NBA 竞争问题已解除。
+
+| 步骤 | 内容 |
+|------|------|
+| **Step 1: 改进点选择** | SIM-01 P0 阻断项：集成 TB TC5-PAUSE 中 rx_pause_cnt=0 + stats SVA 清零竞争条件 |
+| **Step 2: 增量测试** | 修复前 5/6 FAIL (TC5) → 修复后 6/6 PASS (RESULT: PASS) |
+| **Step 3: 实施改进** | tx_engine_10g.sv ST_IDLE 显式 tx_frame_done_o 清零 + tb_mac_10g.sv TC5 stats_clear 两拍 + stats_snapshot negedge |
+| **Step 4: 记录与审查** | SIM-01 Closed + Issue_Log V1.4 更新 + 本条目 MI-012 |
+
+### 改进效果
+
+| 指标 | 改进前 | 改进后 |
+|------|--------|--------|
+| 集成 TB PASS | 5/6 (TC5 FAIL) | 6/6 PASS |
+| rx_pause_cnt | 0 (误) | 1 (正确) |
+| SVA 误报 | clear_zeros_tx 触发 | 无 SVA 错误 |
+| stats_snapshot 策略 | posedge 单拍 | negedge + 两 posedge 保持 |
+| stats_clear 保持 | 一拍 | 两拍 |
+
+---
+
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
 *（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*

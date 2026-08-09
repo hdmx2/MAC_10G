@@ -1,3 +1,14 @@
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_856d402192cc11f1bcfc525400e6dd8f
+    ReservedCode1: fdNh+Po03zsTp8QPswlKUX3zXZM5r2gIkCLsx3xBv0ZTIN+8Wug9I7zvX9kPGIZLOOhHRRlFOeZ89x4KepXRfSyzeOL9GMyp8HD7nL4+lD1Qhx93ZDBan/brnG9HHNdCgKDn0Lf0DxW2p2FY1JR5wQkmARjvzi2YdPbMiZAZ1BbMsHdxPFrws16vR8U=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_856d402192cc11f1bcfc525400e6dd8f
+    ReservedCode2: fdNh+Po03zsTp8QPswlKUX3zXZM5r2gIkCLsx3xBv0ZTIN+8Wug9I7zvX9kPGIZLOOhHRRlFOeZ89x4KepXRfSyzeOL9GMyp8HD7nL4+lD1Qhx93ZDBan/brnG9HHNdCgKDn0Lf0DxW2p2FY1JR5wQkmARjvzi2YdPbMiZAZ1BbMsHdxPFrws16vR8U=
+---
+
 # 10G MAC IP 项目 — Issue Log（问题跟踪日志）
 
 > **项目**: 10G MAC IP  
@@ -67,6 +78,7 @@
 | **ISS-032** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: rx_fcs_err_cnt_o 端口就绪，计数器逻辑待实现。** DD §12 定义 rx_fcs_err_cnt_o 用于统计 FCS 校验失败的帧数。当前 RTL 已声明 32-bit 端口并在复位时赋 0，但 FSM 中无递增逻辑。 | 统计计数器推迟至 Batch 2。 | 在 ST_CHECK 中根据 `rx_fcs_err_o` 递增 rx_fcs_err_cnt_o；补充 TB 用例。 | **DEV-02** | **Open** | V2.0 | — | QA-02 |
 | **ISS-033** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: rx_good_cnt_o 端口就绪，计数器逻辑待实现。** DD §12 定义 rx_good_cnt_o 用于统计正确接收的帧数。当前 RTL 已声明 32-bit 端口并在复位时赋 0，但 FSM 中无递增逻辑。 | 统计计数器推迟至 Batch 2。 | 在 ST_CHECK 中当 `!rx_frame_err_o && !rx_fcs_err_o` 时递增 rx_good_cnt_o；补充 TB 用例。 | **DEV-02** | **Open** | V2.0 | — | QA-02 |
 | **ISS-034** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/rx_engine** | **Minor** | **PM-ISS-02: axis_tready_i 端口就绪，下游反压逻辑待实现。** DD §12 定义 axis_tready_i 用于下游对 rx_engine 的反压控制。当前 RTL 已声明端口但 FSM 未引用该信号，下游反压时 rx_engine 仍持续输出数据，可能导致 FIFO 溢出。 | 反压机制涉及 AXI-Stream 握手协议完整实现（valid/ready 握手），需与 tx_engine 的 STALL 逻辑对齐。推迟至 Batch 2 与 flow control 模块联调时实现。 | 1) 在 ST_DATA 中增加 axis_tready_i 门控：`if (!axis_tready_i) → 保持当前输出不变`；2) 补充反压 TB 用例（tready=0 持续多拍）；3) 与 tx_engine 的 underrun 检测对齐。 | **DEV-02** | **Open** | V2.0 | RISK-005 | QA-02 |
+| **SIM-01** | **Bug** | **Phase2评审** | **2026-08-09** | **评审组** | **MAC/integration** | **Critical** | **TC5-PAUSE 集成 TB FAIL：rx_pause_cnt 预期 1 实得 0，stats_block SVA "TX counters not all zero after clear" 触发。** 根因为 tx_engine ST_IFG→ST_IDLE 时 tx_frame_done_o 单拍脉冲经 NBA 延迟，与 clear_i 邻沿竞争导致 tx_frame_cnt 误增；MI-010 模块级 negedge 修复未在集成 TB 验证。 | 1) tx_engine_10g.sv ST_IDLE 过渡块未显式清零 tx_frame_done_o，仅依赖 always_ff 顶部默认赋值；2) 集成 TB 中 stats_snapshot 未用 negedge 策略、stats_clear 仅保持一拍，与 DUT 内部 NBA 信号竞争。 | 1) tx_engine_10g.sv ST_IDLE 显式 `tx_frame_done_o <= 1'b0`；2) 集成 TB TC5：stats_clear 保持两拍 + stats_snapshot 在 negedge 置位保持两 posedge；3) 回归验证 6/6 PASS。详见 MI-012。 | **VER-01** | **Closed** | V2.0 | — | QA-01 |
 
 ---
 
@@ -74,15 +86,16 @@
 
 | 维度 | 数量 |
 |------|------|
-| 总Issue数 | 34 |
-| Critical | 3 |
+| 总Issue数 | 35 |
+| Critical | 4 |
 | Major | 14 |
 | Minor | 16 |
 | Suggestion | 0 |
-| Open状态 | 26 |
+| Open状态 | 25 |
 | Resolved状态 | 4 |
+| Closed状态 | 1 |
 | Deferred状态 | 1 |
-| 类型: Bug | 7 |
+| 类型: Bug | 8 |
 | 类型: 改进 | 23 |
 | 类型: 合规 | 1 |
 | 发现阶段: 需求 | 5 |
@@ -91,6 +104,7 @@
 | 发现阶段: Phase2审计 | 8 |
 | 发现阶段: 评审 | 1 |
 | 发现阶段: Phase1终审 | 7 |
+| 发现阶段: Phase2评审 | 1 |
 
 ---
 
@@ -98,6 +112,7 @@
 
 | 日期 | 版本 | 变更说明 | 作者 |
 |------|------|---------|------|
+| 2026-08-09 | V1.4 | Phase 2 正式评审修复：SIM-01 Closed（TC5-PAUSE 集成 TB stats 竞争根因修复，回归 6/6 PASS），详见 MI-012 | File Agent |
 | 2026-08-08 | V1.3 | Phase 2 Batch 1 审计修复（rx_engine）：rx_engine_10g 审计 Major 修复（SEC-XGMII-01/QA-STYLE-01/SEC-XGMII-02/QA-SVA-02）+ PM-ISS-02 新增端口记为 ISS-030~ISS-034（Open，计数器与反压逻辑待后续批次实现） | File Agent |
 | 2026-08-08 | V1.2 | Phase 2 Batch 1 审计修复（QA-8023-01）：tx_engine_10g 新增 DD §11 定义端口（tx_underrun_o/ifg_delay_i/ifg_deficit_i/jumbo_enable_i），记为 ISS-027~ISS-029（Open，待后续批次实现） | File Agent |
 | 2026-08-07 | V1.1 | Phase 1 终审新发现：增加 ISS-020~ISS-026（N-01~N-07），其中 ISS-024/ISS-025/ISS-026（N-05/N-06/N-07）已完成修复标记为 Resolved | File Agent |
@@ -116,3 +131,4 @@
 ---
 
 *（Issue Log 是动态文档，随项目迭代持续更新。建议每周评审一次Open/In Progress条目。）*
+*（内容由AI生成，仅供参考）*

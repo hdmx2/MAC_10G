@@ -1,0 +1,21 @@
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv" into library xil_defaultlib
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/tx_engine_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module tx_engine_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module rx_engine_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/addr_filter_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module addr_filter_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/crc32_gen_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module crc32_gen_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/crc32_chk_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module crc32_chk_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/flow_ctrl_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module flow_ctrl_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/vlan_tag_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module vlan_tag_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/stats_block_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module stats_block_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/mac_10g_top.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module mac_10g_top
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/sim/tb_mac_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module tb_mac_10g

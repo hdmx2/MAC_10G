@@ -1,0 +1,14 @@
+
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_vlan_tag_10g/xsim_script.tcl
+# xsim {tb_vlan_tag_10g} -autoloadwcfg -tclbatch {run_tb.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run_tb.tcl
+## run all  
+=== TC1: Pass-through 64B ===
+[WARN] collect_output timed out after 0 beats collected

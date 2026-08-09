@@ -148,8 +148,6 @@ module stats_block_10g (
                 rx_fcs_err_cnt_shadow <= rx_fcs_err_cnt;
                 rx_pause_cnt_shadow   <= rx_pause_cnt;
                 rx_good_cnt_shadow    <= rx_good_cnt;
-                $display("[STATS-SNAP] %0t: snapshot rx_pause=%0d rx_pause_shadow=%0d",
-                         $time, rx_pause_cnt, rx_pause_cnt_shadow);
             end
 
             // 鈹€鈹€ Clear: zero all counters and shadows 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
@@ -216,8 +214,6 @@ module stats_block_10g (
                 if (rx_pause_event_i) begin
                     rx_pause_cnt <= (rx_pause_cnt == 32'hFFFFFFFF) ?
                                     32'hFFFFFFFF : rx_pause_cnt + 32'd1;
-                    $display("[STATS-DBG] %0t: rx_pause_event_i=1 rx_pause_cnt=%0d→%0d clear=%0b snap=%0b",
-                             $time, rx_pause_cnt, rx_pause_cnt + 32'd1, clear_i, snapshot_i);
                 end
 
                 if (rx_good_event_i) begin

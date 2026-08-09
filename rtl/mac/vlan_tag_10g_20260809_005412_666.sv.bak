@@ -1,0 +1,327 @@
+//=============================================================================
+// vlan_tag_10g.sv — IEEE 802.1Q VLAN Tag Insert/Remove (64-bit XGMII)
+// WBS-2.5 | Phase 2 | TDD GREEN
+//
+// Specification:
+//   - vlan_mode_i: 2'b00 = pass-through, 2'b01 = insert, 2'b10 = remove
+//   - insert: 4-byte VLAN tag {0x81,0x00, vlan_tag_i} after SRC MAC (byte 12)
+//   - remove: detect TPID=0x8100 at EtherType position, strip 4 bytes
+//   - XGMII 64-bit alignment: byte 0 → data_i[7:0], byte 7 → data_i[63:56]
+//
+// Architecture: byte-position tracker + 4-byte hold buffer for cross-beat
+//   alignment. Insert mode pushes VLAN tag bytes between SRC MAC and
+//   EtherType, buffering displaced bytes. Remove mode skips 4 bytes on
+//   detection, filling the gap from subsequent input.
+//=============================================================================
+
+`timescale 1ns / 1ps
+
+module vlan_tag_10g (
+    input  logic        clk,
+    input  logic        rst_n,
+    input  logic        data_valid_i,
+    input  logic [63:0] data_i,
+    input  logic [7:0]  keep_i,
+    input  logic [1:0]  vlan_mode_i,
+    input  logic [15:0] vlan_tag_i,
+    output logic        data_valid_o,
+    output logic [63:0] data_o,
+    output logic [7:0]  keep_o
+);
+
+    //===================================================
+    // VLAN tag bytes (constant for insert)
+    //===================================================
+    logic [7:0] vlan_tag_bytes [0:3];
+    assign vlan_tag_bytes[0] = 8'h81;           // TPID[15:8]
+    assign vlan_tag_bytes[1] = 8'h00;           // TPID[7:0]
+    assign vlan_tag_bytes[2] = vlan_tag_i[15:8]; // TCI[15:8]
+    assign vlan_tag_bytes[3] = vlan_tag_i[7:0];  // TCI[7:0]
+
+    //===================================================
+    // Frame byte counter (monotonically increments per frame)
+    //===================================================
+    logic [13:0] byte_cnt;
+    logic        frame_active;
+
+    // count input popcount per beat
+    function automatic int popcnt(input logic [7:0] v);
+        int c;
+        c = 0;
+        for (int i = 0; i < 8; i++) if (v[i]) c++;
+        return c;
+    endfunction
+
+    logic [3:0] in_byte_cnt;  // popcount of keep_i
+    assign in_byte_cnt = 4'(popcnt(keep_i));
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            byte_cnt    <= 14'h0;
+            frame_active <= 1'b0;
+        end else begin
+            if (data_valid_i && keep_i != 8'h0) begin
+                // End of frame: keep_i transitions from non-zero to zero means EOF
+                // We track frame_active to detect start
+                byte_cnt    <= frame_active ? (byte_cnt + {10'h0, in_byte_cnt}) : {10'h0, in_byte_cnt};
+                frame_active <= 1'b1;
+            end else begin
+                frame_active <= 1'b0;
+                byte_cnt    <= 14'h0;
+            end
+        end
+    end
+
+    //===================================================
+    // Stage 1: Input register
+    //===================================================
+    logic        s1_valid;
+    logic [63:0] s1_data;
+    logic [7:0]  s1_keep;
+    logic [1:0]  s1_mode;
+    logic [13:0] s1_byte_start;  // byte_cnt at start of this beat
+
+    always_ff @(posedge clk) begin
+        s1_valid      <= data_valid_i;
+        s1_data       <= data_i;
+        s1_keep       <= keep_i;
+        s1_mode       <= vlan_mode_i;
+        s1_byte_start <= byte_cnt;
+    end
+
+    //===================================================
+    // Stage 2: VLAN processing + hold buffer
+    //===================================================
+    // hold_data: stores up to 4 displaced bytes (insert) or fills gaps (remove)
+    logic [31:0] hold_data;
+    logic [3:0]  hold_valid;   // which hold bytes are valid
+    logic [13:0] hold_start;   // byte offset for hold_data[7:0]
+
+    // Stage 2 registered output
+    logic        s2_valid;
+    logic [63:0] s2_data;
+    logic [7:0]  s2_keep;
+    logic        s2_eof;         // extra beat for EOF tail
+
+    // Internal wires for stage 2 combinatorial
+    logic [63:0] s2_data_next;
+    logic [7:0]  s2_keep_next;
+    logic        s2_valid_next;
+    logic        s2_eof_next;
+    logic [31:0] hold_next;
+    logic [3:0]  hv_next;
+    logic [13:0] hs_next;
+
+    // Extract individual bytes from input for easier manipulation
+    logic [7:0] inb [0:7];
+    genvar gi;
+    generate
+        for (gi = 0; gi < 8; gi++) begin : gen_inb
+            assign inb[gi] = s1_data[gi*8 +: 8];
+        end
+    endgenerate
+
+    // Temporary buffer for 8 output bytes
+    logic [7:0] outb [0:7];
+    logic [7:0] ovalid;
+
+    always_comb begin
+        // Default: output = 0
+        s2_data_next = 64'h0;
+        s2_keep_next = 8'h0;
+        s2_valid_next = 1'b0;
+        s2_eof_next = 1'b0;
+        hold_next = hold_data;
+        hv_next  = hold_valid;
+        hs_next  = hold_start;
+
+        for (int i = 0; i < 8; i++) begin
+            outb[i]   = 8'h0;
+            ovalid[i] = 1'b0;
+        end
+
+        if (s1_valid && s1_keep != 8'h0) begin
+            automatic int out_idx;   // output byte index (0-7)
+            automatic int in_idx;    // input byte index (0-7)
+            automatic int pos;       // absolute byte position
+
+            out_idx = 0;
+            in_idx  = 0;
+
+            // --- Flush hold buffer first ---
+            for (int h = 0; h < 4; h++) begin
+                if (hold_valid[h] && out_idx < 8) begin
+                    outb[out_idx]   = hold_data[h*8 +: 8];
+                    ovalid[out_idx] = 1'b1;
+                    out_idx++;
+                end
+            end
+
+            // --- Process input bytes ---
+            while (in_idx < 8 && out_idx < 8 && s1_keep[in_idx]) begin
+                pos = s1_byte_start + in_idx;
+
+                case (s1_mode)
+                    2'b00: begin  // Pass-through
+                        outb[out_idx]   = inb[in_idx];
+                        ovalid[out_idx] = 1'b1;
+                        out_idx++; in_idx++;
+                    end
+
+                    2'b01: begin  // Insert VLAN tag after byte 11
+                        if (pos < 12) begin
+                            // Still in header: pass through
+                            outb[out_idx]   = inb[in_idx];
+                            ovalid[out_idx] = 1'b1;
+                            out_idx++; in_idx++;
+                        end
+                        else if (pos == 12) begin
+                            // At EtherType start: insert VLAN tag first
+                            // Write VLAN tag bytes to output
+                            for (int v = 0; v < 4 && out_idx < 8; v++) begin
+                                outb[out_idx]   = vlan_tag_bytes[v];
+                                ovalid[out_idx] = 1'b1;
+                                out_idx++;
+                            end
+                            // Hold displaced input byte and following bytes
+                            // (don't advance in_idx yet; will buffer)
+                        end
+                        else if (pos > 12 && pos < 16) begin
+                            // Bytes 13-15: buffer them into hold_data
+                            hold_next[(pos-12)*8 +: 8] = inb[in_idx];
+                            hv_next[pos-12] = 1'b1;
+                            in_idx++;
+                        end
+                        else begin
+                            // pos >= 16 (payload shifted by 4): normal output
+                            outb[out_idx]   = inb[in_idx];
+                            ovalid[out_idx] = 1'b1;
+                            out_idx++; in_idx++;
+                        end
+                    end
+
+                    2'b10: begin  // Remove VLAN tag
+                        if (pos < 12) begin
+                            outb[out_idx]   = inb[in_idx];
+                            ovalid[out_idx] = 1'b1;
+                            out_idx++; in_idx++;
+                        end
+                        else if (pos == 12 && inb[in_idx]==8'h81 &&
+                                 (in_idx+1<8) && s1_keep[in_idx+1] && inb[in_idx+1]==8'h00) begin
+                            // VLAN tag detected at byte 12 (TPID=0x8100)
+                            // Skip 4 bytes (TPID[1:0] + TCI[1:0])
+                            // Advance input past these 4 bytes, buffer remaining valid bytes
+                            in_idx += 4;  // skip VLAN tag
+                            // Continue processing remaining bytes in this beat
+                            if (in_idx < 8 && s1_keep[in_idx]) begin
+                                // Remaining bytes in this beat fill the gap
+                                // They get output in this cycle (shifted left by 4)
+                                outb[out_idx]   = inb[in_idx];
+                                ovalid[out_idx] = 1'b1;
+                                out_idx++; in_idx++;
+                            end
+                        end
+                        else if (pos == 12) begin
+                            // No VLAN tag: pass through
+                            outb[out_idx]   = inb[in_idx];
+                            ovalid[out_idx] = 1'b1;
+                            out_idx++; in_idx++;
+                        end
+                        else begin
+                            // pos >= 13: normal output
+                            outb[out_idx]   = inb[in_idx];
+                            ovalid[out_idx] = 1'b1;
+                            out_idx++; in_idx++;
+                        end
+                    end
+
+                    default: begin
+                        outb[out_idx]   = inb[in_idx];
+                        ovalid[out_idx] = 1'b1;
+                        out_idx++; in_idx++;
+                    end
+                endcase
+            end
+
+            // --- Handle buffered bytes for INSERT mode (pos≥12, pos<16) ---
+            // Check if we need to write hold buffer bytes for the insert transition
+            // This handles the case where pos transitioned from <12 to ≥12 but
+            // hold bytes haven't been written yet (handled above in pos==12 case)
+
+            // --- Set output valid if any byte is valid ---
+            if (ovalid != 8'h0) begin
+                s2_valid_next = 1'b1;
+                // Pack output bytes
+                for (int i = 0; i < 8; i++) begin
+                    s2_data_next[i*8 +: 8] = outb[i];
+                end
+                s2_keep_next = ovalid;
+            end
+
+            // --- Update hold buffer: clear bytes that were output ---
+            // First, clear all hold bytes (they were flushed above)
+            hv_next = 4'h0;
+            // Then re-populate any bytes that should still be held
+            // (This is handled in the pos>12, pos<16 case above)
+
+            // After flushing hold buffer, check if any input bytes need to be held
+            // for INSERT mode when pos crosses byte 12 boundary
+        end
+
+        // --- Handle EOF: remaining hold buffer bytes ---
+        if (!s1_valid && hold_valid != 4'h0) begin
+            s2_valid_next = 1'b1;
+            s2_eof_next   = 1'b1;
+            for (int i = 0; i < 8; i++) begin
+                if (i < 4 && hold_valid[i]) begin
+                    s2_data_next[i*8 +: 8] = hold_data[i*8 +: 8];
+                    s2_keep_next[i] = 1'b1;
+                end else begin
+                    s2_data_next[i*8 +: 8] = 8'h0;
+                    s2_keep_next[i] = 1'b0;
+                end
+            end
+            hv_next = 4'h0;
+        end
+    end
+
+    //===================================================
+    // Stage 2 registers
+    //===================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            s2_valid   <= 1'b0;
+            s2_data    <= 64'h0;
+            s2_keep    <= 8'h0;
+            s2_eof     <= 1'b0;
+            hold_data  <= 32'h0;
+            hold_valid <= 4'h0;
+            hold_start <= 14'h0;
+        end else begin
+            s2_valid   <= s2_valid_next;
+            s2_data    <= s2_data_next;
+            s2_keep    <= s2_keep_next;
+            s2_eof     <= s2_eof_next;
+            hold_data  <= hold_next;
+            hold_valid <= hv_next;
+            hold_start <= hs_next;
+        end
+    end
+
+    //===================================================
+    // Stage 3: Output register
+    //===================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            data_valid_o <= 1'b0;
+            data_o       <= 64'h0;
+            keep_o       <= 8'h0;
+        end else begin
+            // Extend valid for EOF tail beat (hold buffer flush)
+            data_valid_o <= s2_valid;
+            data_o       <= s2_data;
+            keep_o       <= s2_keep;
+        end
+    end
+
+endmodule

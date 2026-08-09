@@ -114,6 +114,7 @@ module cdc_async_fifo #(
     //=========================================================================
     // 写时钟域逻辑
     //=========================================================================
+    // 写指针 (带异步复位)
     always_ff @(posedge wr_clk or negedge wr_rst_n) begin
         if (!wr_rst_n) begin
             wptr_bin  <= '0;
@@ -121,9 +122,16 @@ module cdc_async_fifo #(
         end else begin
             wptr_gray <= wptr_gray_next;
             if (wr_en && !full) begin
-                mem[wptr_bin[ADDR_WIDTH-1:0]] <= wr_data;
                 wptr_bin <= wptr_bin + 1'b1;
             end
+        end
+    end
+
+    // 存储器写入 (仅同步复位以允许 BRAM 推理)
+    // Fix: C-02 综合 — 从异步复位块分离, 允许 Vivado 推理 Block RAM
+    always_ff @(posedge wr_clk) begin
+        if (wr_en && !full) begin
+            mem[wptr_bin[ADDR_WIDTH-1:0]] <= wr_data;
         end
     end
 
