@@ -34,7 +34,7 @@ XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM
 XELAB_OPTS := -L $(WORK_LIB) --debug typical
 
 # ========== Targets ==========
-.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl clean
+.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac clean
 
 test_tx:
 	@echo "=== XSim test_tx: xvlog ==="
@@ -132,6 +132,20 @@ test_stats_block:
 		echo "[test_stats_block] RESULT: PASS"; \
 	else \
 		echo "[test_stats_block] RESULT: FAIL"; \
+	fi
+
+test_mac:
+	@echo "=== XSim test_mac: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(RTL_SRCS) tb_mac_10g.sv
+	@echo "=== XSim test_mac: xelab ==="
+	xelab $(XELAB_OPTS) -timescale 1ns/1ps -snapshot tb_mac_10g $(WORK_LIB).tb_mac_10g
+	@echo "=== XSim test_mac: xsim ==="
+	xsim tb_mac_10g --runall 2>&1 | tee xsim_mac.log
+	@echo "=== XSim test_mac: 结果 ==="
+	@if grep -q "RESULT: PASS" xsim_mac.log && ! grep -q "FAIL" xsim_mac.log; then \
+		echo "[test_mac] RESULT: PASS"; \
+	else \
+		echo "[test_mac] RESULT: FAIL"; \
 	fi
 
 clean:
