@@ -530,5 +530,86 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 
 ---
 
-**Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 Batch 1 新增 4 条 (LL-008~011) = 共 12 条**
+### LL-012: 64b/66b 编码器 FSM 竞争条件 | WBS-3.1 GREEN
+
+**日期**: 2026-08-09  
+**严重性**: Medium  
+**关联模块**: WBS-3.1 pcs_encoder (64b/66b)  
+**关联 commit**: 8994b0f (GREEN)
+
+**现象**: TB 中编码器输出 txc 位与预期不符，定位到 FSM 中状态跳转与输出赋值在同一 always_ff 块中存在非阻塞赋值竞争。
+
+**根因**: 状态机 next_state 组合逻辑计算，但在时序块中 `state <= next_state` 和 `enc_txc <= txc_next` 同时发生，导致输出落后状态一拍。
+
+**解决方案**: 将输出信号计算与状态转移合并到同一 case 分支中，使用本地组合变量计算后统一 NBA 赋值。
+
+**教训**: FSM 中 combo next_state + NBA output 是典型的竞争模式；当输出依赖下一状态时，必须在同一 always_ff 块中做本地变量计算再统一赋值。TDD RED→GREEN 阶段应优先验证这种信号级行为。
+
+---
+
+### LL-013: 66b/64b 解码器 Error 块处理遗漏 | WBS-3.2 REFACTOR
+
+**日期**: 2026-08-09  
+**严重性**: Low  
+**关联模块**: WBS-3.2 pcs_decoder (66b/64b)  
+**关联 commit**: 1de647e (REFACTOR)
+
+**现象**: SVA-DEC-02 在解码 Error 块 (BTF=0xFF) 时误报，根因是 `dec_txc` 端口在 Error 块分支中未赋值。
+
+**根因**: case 语句中 BTF=0xFF 和 default 分支缺少 `dec_txc = 8'hFF` 赋值。
+
+**解决方案**: 在 BTF=0xFF 和 default 分支补充分配，确保 Error 块输出正确的 txc 标识。
+
+**教训**: 编码规范应要求 case/default 中有完整 output 赋值；SVA 能有效捕获遗漏的端口驱动——说明 SVA 作为 RTL 内建检查器的价值得到验证。
+
+---
+
+### LL-014: 块同步 FSM 单 always 块 vs 多 always 块 | WBS-3.5 GREEN
+
+**日期**: 2026-08-09  
+**严重性**: High  
+**关联模块**: WBS-3.5 block_sync  
+**关联 commit**: 2cee01d (RED), GREEN (待提交)
+
+**现象**: 块同步 FSM 最初采用单 always 块合并移位寄存器捕获与 FSM 处理，因 `shreg` 在同一 posedge 的 NBA 更新导致 FSM 读到旧值，TB 中 `sh_cnt` 在 0/1 间交替振荡，锁逻辑始终无法触发。
+
+**根因**: 
+1. 移位寄存器拼接 `{shreg[129:0], rx_block_i}` 位宽错误（130+66=196→截断），应为 `{shreg[64:0], rx_block_i}`(65+66=131)。
+2. 单 always 块中 `sh_at_offset = shreg[current_offset +: 2]` 使用了同一 posedge NBA 更新前的旧 shreg 值。
+3. 分离 always 块设计中，FSM 应在 `shreg_valid` 断言时处理（而非 `block_valid_i`），因为 shreg_valid 是 shreg 的 registered qualifier，保证数据已稳定。
+
+**解决方案**: 
+- 移位寄存器: `{shreg[64:0], rx_block_i}` 
+- 架构: always_ff #1 (shreg 捕获) + always_ff #2 (FSM，用 shreg_valid 使能) + always_ff #3 (对齐输出)
+- TB 需适配 1 拍 pipeline 延迟（UNLOCK→LOCK_0 消耗 1 拍，64 块锁定需 65 次驱动）
+
+**教训**: 
+- 移位寄存器和 FSM 必须分离 always 块以消除数据-使能竞争。
+- FSM 使用 `shreg_valid`（registered data valid）而非 `block_valid_i`（可能仍在组合路径中）。
+- TB 设计需考虑 pipeline latency，测试向量数应 = 功能需求 + pipeline stages。
+
+---
+
+### LL-015: SVA $past 修正 aligned_valid 门控断言 | WBS-3.5 REFACTOR
+
+**日期**: 2026-08-09  
+**严重性**: Low  
+**关联模块**: WBS-3.5 block_sync  
+**关联 commit**: REFACTOR (待提交)
+
+**现象**: SVA-BS-05 `aligned_valid_o |-> block_lock_o` 在解锁瞬间误报，因为 aligned_valid_o 与 block_lock_o 在同一周期翻转（解锁前最后一拍 aligned_valid_o=1，同时 block_lock_o 从 1→0）。
+
+**根因**: 非重叠蕴含 `|->` 在 aligned_valid_o=1 的下一拍检查 block_lock_o，此时 block_lock_o 已变为 0。
+
+**解决方案**: 改用 `aligned_valid_o |-> $past(block_lock_o)`，验证 aligned_valid_o 置位时 block_lock_o 在前一拍为 1。
+
+**教训**: 当输出 valid 信号和门控使能信号在同一周期翻转时，SVA 应用 $past 回溯验证门控关系，避免 NBA 竞争导致的假阳性。
+
+---
+
+> **版本**: V1.2 | 2026-08-09（Phase 3 Batch 1 WBS-3.1/3.2/3.5 完成后新增）
+
+---
+
+**Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) = 共 16 条**
 *（内容由AI生成，仅供参考）*

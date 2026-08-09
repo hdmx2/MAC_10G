@@ -521,6 +521,97 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 ---
 
+### MI-013: WBS-3.1 pcs_encoder TDD 三段式 | Phase 3 Batch 1 首个模块
+
+**日期**: 2026-08-09  
+**WBS**: 3.1  
+**模块**: pcs_64b66b_enc (64B/66B 编码器)  
+**Commit**: RED 849679e → GREEN 8994b0f → REFACTOR d6eab55  
+
+**NAT**: 按 TDD 三段式完成首个 PCS 模块开发。RED stub 全 0 输出预期 FAIL (0/17)；GREEN 实现完整 IEEE 802.3 Table 49-4 编码表 (17/17 PASS)；REFACTOR 追加 10 条 SVA 断言 + 7 个 cover 功能点，17/17 PASS 无 SVA 误报。
+
+| 步骤 | 内容 |
+|------|------|
+| **Step 1: 改进点选择** | 启动 Phase 3 PCS/PMA 自研 RTL 开发，关键路径首模块 pcs_encoder |
+| **Step 2: 增量测试** | RED: 0/17 FAIL → GREEN: 17/17 PASS → REFACTOR: 17/17 PASS + 10 SVA assertions silent |
+| **Step 3: 实施改进** | rtl/pcs/pcs_64b66b_enc.sv: 64B/66B casez 编码器 (SH+BTF+Payload), `ifdef XSIM SVA (SH合法性/数据块/控制块/BTF校验/valid脉冲) + cover 7种块类型 |
+| **Step 4: 记录与审查** | commit 849679e (RED) / 8994b0f (GREEN) / d6eab55 (REFACTOR); 本条目 MI-013 |
+
+### 技术笔记 (Lessons Learned)
+- **LL-012**: XSim 2020.2 不支持 `$past()` 隐式时钟推断 (XSIM 43-4463)，需用显式寄存器 (_d1) 做 pipeline 对齐或显式传入 `@(posedge clk)` 参数
+- **LL-013**: 64B/66B 编码 pipeline 为 3 级 (input reg → combinational encode → output reg)，SVA 需匹配 valid_q_d1 而非 valid_q
+
+### 改进效果
+
+| 指标 | RED | GREEN | REFACTOR |
+|------|-----|-------|----------|
+| TB PASS | 0/17 | 17/17 | 17/17 |
+| SVA assertions | 0 | 0 | 10 |
+| Cover points | 0 | 0 | 7 |
+| SVA errors | N/A | N/A | 0 |
+
+---
+
+### MI-014: WBS-3.2 pcs_decoder TDD 三段式 | Phase 3 Batch 1
+
+**日期**: 2026-08-09  
+**WBS**: 3.2  
+**模块**: pcs_64b66b_dec (64B/66B 解码器)  
+**Commit**: RED 84df54c → GREEN 07e5266 → REFACTOR 1de647e  
+
+**NAT**: 解码器 TDD 中发现 3 个关键问题：(1) raw 位宽 64→56 位导致 TC8 数据截断；(2) TB 74-bit 拼接截断导致 4C+4D Byte 错位；(3) Error 块 txc 未赋值触发 SVA 误报。REFACTOR 6 SVA |=> 延迟正确对齐 2 级 pipeline。
+
+| 步骤 | 内容 |
+|------|------|
+| **Step 1: 改进点选择** | Phase 3 关键路径第二模块，64B/66B 解码器 |
+| **Step 2: 增量测试** | RED: 2/15 → GREEN: 15/15 (2 次修复) → REFACTOR: 15/15 + 6 SVA OK |
+| **Step 3: 实施改进** | IEEE 802.3 Table 49-4 反向映射 casez 解码，raw[55:0] 56-bit payload，Error txc=0xFF |
+| **Step 4: 记录与审查** | commit 84df54c / 07e5266 / 1de647e; LL-014/015; 本条目 MI-014 |
+
+### 技术笔记
+- **LL-014**: 74→66 bit 截断导致 Byte 位移：TB 构造 66-bit 块须精确匹配，多余 Byte 高位截断导致 BTF/C0 错位
+- **LL-015**: decoder SVA 需 `|=>` 而非 `|->`：valid 到输出有 1 拍寄存器延迟
+
+### 改进效果
+| 指标 | RED | GREEN | REFACTOR |
+|------|-----|-------|----------|
+| TB PASS | 2/15 | 15/15 | 15/15 |
+| SVA assertions | 0 | 0 | 6 |
+| Cover points | 0 | 0 | 7 |
+| SVA errors | N/A | N/A | 0 |
+
+---
+
+### MI-015: WBS-3.5 block_sync TDD 三段式 | Phase 3 Batch 1
+
+| 项目 | 内容 |
+|------|------|
+| **日期** | 2026-08-09 |
+| **关联模块** | WBS-3.5 pcs_block_sync (块同步 FSM) |
+| **关联 Issue** | 新建独立模块 |
+| **关联 commit** | RED: `2cee01d` / GREEN+REFACTOR: `990a7b1` |
+| **Step 1: 改进点选择** | 关键路径：PCS 层核心同步模块，IEEE 802.3 Clause 49.2.6 |
+| **Step 2: 增量测试** | RED: 5/12 → GREEN: 12/12 (3 次修复) → REFACTOR: 12/12 + 5 SVA OK |
+| **Step 3: 实施改进** | 六态 FSM (LOCK_0~5 + UNLOCK)，131-bit 移位寄存器，候选偏移搜索，THRESHOLD=64/65 |
+| **Step 4: 记录与审查** | commit `2cee01d` (RED) / `990a7b1` (GREEN+REFACTOR); LL-014/015/016; 本条目 MI-015 |
+
+### 技术笔记
+- **修复 #1**: 移位寄存器宽度 `{shreg[129:0],rx_block_i}` → `{shreg[64:0],rx_block_i}` (130+66→65+66=131)
+- **修复 #2**: 双 always 块架构：always_ff #1(shreg capture) + #2(FSM,shreg_valid使能) + #3(aligned output)
+- **修复 #3**: TB pipeline 延迟适配：UNLOCK→LOCK_0 消耗 1 拍，锁定需 65 个 block (而非 64)
+- **修复 #4**: SVA-BS-05 改用 `$past(block_lock_o)` 避免解锁瞬间误报
+- **LL-014**: NBA 竞争需分离 always 块；FSM 用 registered qualifier
+- **LL-015**: 门控断言 `$past` 回溯修正
+
+### 改进效果
+| 指标 | RED | GREEN | REFACTOR |
+|------|-----|-------|----------|
+| TB PASS | 5/12 | 12/12 | 12/12 |
+| SVA assertions | 0 | 0 | 5 |
+| Cover points | 0 | 0 | 7 |
+| SVA errors | N/A | N/A | 0 |
+
+---
+
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
-*（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*
