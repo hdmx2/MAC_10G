@@ -370,15 +370,6 @@ module pcs_csr_if #(
     assign bypass_gearbox_o     = reg_file[12'h000/4][3];
     assign force_hi_ber_o       = reg_file[12'h000/4][4];
     assign loopback_mode_o      = reg_file[12'h000/4][7:6];
-
-    // sw_reset_pcs: self-clearing pulse
-    // This is handled differently - we make it a single-cycle pulse
-    // by clearing the register bit immediately
-    // Actually, for self-clearing: the reg_file_next already handles writes.
-    // We add explicit clearing logic in the write path.
-
-    // PMA_CTRL (0x100)
-    // NOTE: soft_reset_pma = self-clearing pulse, handled separately
     assign tx_invert_o          = reg_file[12'h100/4][1];
     assign rx_invert_o          = reg_file[12'h100/4][2];
     assign tx_disable_o         = reg_file[12'h100/4][3];
@@ -405,15 +396,63 @@ module pcs_csr_if #(
     assign intr_set_o           = reg_file[12'h308/4];
     assign intr_clear_o         = reg_file[12'h30C/4];
 
-    // Self-clearing pulse logic for sw_reset_pcs and soft_reset_pma
-    // sw_reset_pcs_o and soft_reset_pma_o are driven directly from reg_file bits.
-    // The unused registers are removed — self-clear via direct write to reg_file_next.
+    // Self-clearing pulse outputs
     assign sw_reset_pcs_o   = reg_file[12'h000/4][5];
     assign soft_reset_pma_o = reg_file[12'h100/4][0];
 
-    //==========================================================================
-    // STATS_SNAPSHOT pulse (0x5FC)
-    //==========================================================================
     assign stats_snapshot_o = reg_file[12'h5FC/4][0];
+
+    //==========================================================================
+    // SVA Assertions & Coverage (XSim 2020.2 via `ifdef XSIM)
+    //==========================================================================
+`ifdef XSIM
+    // AW+W must arrive while same write is in-flight
+    property p_wr_handshake;
+        @(posedge s_axi_aclk) disable iff(!s_axi_aresetn)
+        (s_axi_awvalid && s_axi_awready) |=> (s_axi_wvalid && s_axi_wready);
+    endproperty
+    a_wr_handshake: assert property(p_wr_handshake)
+        else $error("AW handshake not followed by W handshake");
+
+    // W followed by B in next cycle
+    property p_wr_resp;
+        @(posedge s_axi_aclk) disable iff(!s_axi_aresetn)
+        (s_axi_wvalid && s_axi_wready) |=> (s_axi_bvalid);
+    endproperty
+    a_wr_resp: assert property(p_wr_resp)
+        else $error("W handshake not followed by B valid");
+
+    // AR and R handshake chain
+    property p_rd_handshake;
+        @(posedge s_axi_aclk) disable iff(!s_axi_aresetn)
+        (s_axi_arvalid && s_axi_arready) |=> (s_axi_rvalid && s_axi_rready);
+    endproperty
+    a_rd_handshake: assert property(p_rd_handshake)
+        else $error("AR handshake not followed by R handshake");
+
+    // Write data propagates to output after 1 cycle
+    property p_wr_propagate(bit [4:0] bit_idx);
+        @(posedge s_axi_aclk) disable iff(!s_axi_aresetn)
+        (s_axi_wvalid && s_axi_wready && (write_addr[11:2] == 0))
+        |=> (tx_enable_o == $past(s_axi_wdata[0],,,@(posedge s_axi_aclk)));
+    endproperty
+    a_wr_propagate_txen: assert property(p_wr_propagate(0));
+
+    // Unmapped read returns SLVERR (resp=3)
+    property p_unmapped_rderr;
+        @(posedge s_axi_aclk) disable iff(!s_axi_aresetn)
+        (s_axi_rvalid && s_axi_rready && (araddr_reg[11:2] >= REG_COUNT))
+        |-> (s_axi_rresp == 2'b11);
+    endproperty
+    a_unmapped_rderr: assert property(p_unmapped_rderr);
+
+    // Coverage: all register partitions accessed
+    c_pcs_ctrl_wr:    cover property(@(posedge s_axi_aclk) (wstate == W_DATA && write_addr[11:4] == 8'h00));
+    c_pcs_status_rd:  cover property(@(posedge s_axi_aclk) (rstate == R_RESP && araddr_reg[11:4] == 8'h00));
+    c_pma_ctrl_wr:    cover property(@(posedge s_axi_aclk) (wstate == W_DATA && write_addr[11:4] == 8'h10));
+    c_mdio_ctrl_wr:   cover property(@(posedge s_axi_aclk) (wstate == W_DATA && write_addr[11:4] == 8'h20));
+    c_intr_wr:        cover property(@(posedge s_axi_aclk) (wstate == W_DATA && write_addr[11:4] == 8'h30));
+    c_stats_rd:       cover property(@(posedge s_axi_aclk) (rstate == R_RESP && araddr_reg[11:4] == 8'h40));
+`endif
 
 endmodule
