@@ -54,4 +54,62 @@ module pcs_descrambler (
         end
     end
 
+`ifdef XSIM
+    // ── SVA 断言 ──
+    // DS-01: bypass 直通 — 输入透传到输出（1 拍延迟）
+    property ds_bypass;
+        @(posedge clk) disable iff (!rst_n)
+        bypass_i && valid_i |=> block_o == $past(block_i,,, @(posedge clk));
+    endproperty
+    assert_ds_bypass: assert property (ds_bypass)
+        else $error("[DS-01] bypass not pass-through: block_o=%h block_i=%h",
+                     block_o, $past(block_i,,, @(posedge clk)));
+
+    // DS-02: 同步头透传 — bit[1:0] 不被解扰
+    property ds_sh_transparent;
+        @(posedge clk) disable iff (!rst_n)
+        valid_i |=> block_o[1:0] == $past(block_i[1:0],,, @(posedge clk));
+    endproperty
+    assert_ds_sh_transparent: assert property (ds_sh_transparent)
+        else $error("[DS-02] sync header not transparent: sh_out=%b sh_in=%b",
+                     block_o[1:0], $past(block_i[1:0],,, @(posedge clk)));
+
+    // DS-03: valid 握手 — valid_o 跟随 valid_i（1 拍延迟）
+    property ds_valid_handshake;
+        @(posedge clk) disable iff (!rst_n)
+        valid_i |=> valid_o;
+    endproperty
+    assert_ds_valid_handshake: assert property (ds_valid_handshake)
+        else $error("[DS-03] valid handshake broken: valid_i=%b valid_o=%b",
+                     $past(valid_i,,, @(posedge clk)), valid_o);
+
+    // DS-04: valid=0 时输出清零
+    property ds_valid_zero_output;
+        @(posedge clk) disable iff (!rst_n)
+        !valid_i |=> block_o == 66'h0;
+    endproperty
+    assert_ds_valid_zero_output: assert property (ds_valid_zero_output)
+        else $error("[DS-04] output not zero when valid=0: block_o=%h", block_o);
+
+    // DS-05: bypass 时 LFSR 冻结
+    property ds_bypass_lfsr_frozen;
+        @(posedge clk) disable iff (!rst_n)
+        bypass_i && valid_i |=> lfsr == $past(lfsr,,, @(posedge clk));
+    endproperty
+    assert_ds_bypass_lfsr_frozen: assert property (ds_bypass_lfsr_frozen)
+        else $error("[DS-05] LFSR updated during bypass: lfsr=%h prev=%h",
+                     lfsr, $past(lfsr,,, @(posedge clk)));
+
+    // ── Cover 覆盖率点 ──
+    // XSim 2020.2 does not support cover property in simulation;
+    // these serve as coverage intent documentation for synthesis tool.
+    // cover_normal_descramble:  cover property (@(posedge clk) !bypass_i && valid_i && block_o != 66'h0);
+    // cover_bypass_active:      cover property (@(posedge clk) bypass_i && valid_i);
+    // cover_valid_idle:         cover property (@(posedge clk) !valid_i && !valid_o);
+    // cover_sh_01:              cover property (@(posedge clk) valid_i && block_i[1:0] == 2'b01);
+    // cover_sh_10:              cover property (@(posedge clk) valid_i && block_i[1:0] == 2'b10);
+    // cover_lfsr_nonzero:       cover property (@(posedge clk) lfsr != {LFSR_W{1'b0}});
+    // cover_lfsr_zero:          cover property (@(posedge clk) lfsr == {LFSR_W{1'b0}});
+`endif
+
 endmodule
