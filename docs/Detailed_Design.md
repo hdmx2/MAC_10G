@@ -4028,5 +4028,365 @@ xgmii_rstn: ----------\___________---
 
 ---
 
+## 9. PMA 层接口规格
+
+> PMA（Physical Medium Attachment）层构成 GTY 收发器与 PCS 层之间的硬件适配层，负责 GTYE4_CHANNEL primitive 封装、上电复位序列控制、环回模式切换和链路状态监测。
+
+### 9.1 pma_reset_controller — GTY 复位序列控制器
+
+#### 9.1.1 功能概述
+
+`pma_reset_controller` 实现 GTY 收发器上电复位序列的 6 态 FSM，严格遵循 Xilinx UG578 第 4 章 GTY Reset 时序要求。复位序列依次使能 PLL 锁定等待、PMA 层复位、PCS 层复位、同步等待，最终输出 `pcs_ready` 信号通知 PCS 层进入正常操作。
+
+#### 9.1.2 端口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | 自由运行时钟，50~100MHz（推荐 100MHz），用于 FSM 时序与超时计数 |
+| `rst_n` | in | 1 | 异步复位，低有效 |
+| `gt_pll_locked` | in | 1 | GTY QPLL 锁定指示，由 `pma_gtys_wrapper` 驱动；1=锁定 |
+| `tx_resetdone` | in | 1 | GTY TX 复位完成，由 GTYE4_CHANNEL TXRESETDONE 驱动 |
+| `rx_resetdone` | in | 1 | GTY RX 复位完成，由 GTYE4_CHANNEL RXRESETDONE 驱动 |
+| `tx_userrdy_done` | in | 1 | GTY TX user clock ready，由 GTYE4_CHANNEL TXUSERRDY 握手完成标志 |
+| `rx_userrdy_done` | in | 1 | GTY RX user clock ready，由 GTYE4_CHANNEL RXUSERRDY 握手完成标志 |
+| `block_lock` | in | 1 | PCS 66b 块锁定指示，由 `pcs_block_sync` 驱动；1=已同步 |
+| `tx_reset` | out | 1 | GTY TX 复位请求，连接 GTYE4_CHANNEL TXRESET |
+| `rx_reset` | out | 1 | GTY RX 复位请求，连接 GTYE4_CHANNEL RXRESET |
+| `tx_userrdy` | out | 1 | GTY TX user ready，连接 GTYE4_CHANNEL TXUSERRDY |
+| `rx_userrdy` | out | 1 | GTY RX user ready，连接 GTYE4_CHANNEL RXUSERRDY |
+| `pcs_ready` | out | 1 | PCS 层使能信号；置 1 后 PCS 各模块进入正常工作状态 |
+
+#### 9.1.3 FSM 状态定义
+
+```
+                    ┌─────────┐
+           rst_n=0  │  IDLE   │
+         ┌─────────▶│ (0)     │──────────┐
+         │          └────┬────┘          │
+         │               │ rst_n=1       │
+         │          ┌────▼────┐          │
+         │ timeout/  │ WAIT_   │          │
+         │ pll_loss  │ PLL(1)  │ pll_locked
+         │    ┌──────│         │──────┐   │
+         │    │      └─────────┘      │   │
+         │    │                       │   │
+         │ ┌──▼─────────┐    ┌───────▼───▼──┐
+         │ │  READY(5)  │    │   PMA_RST(2) │
+         │ │            │    │              │
+         │ │ pcs_ready=1│    │ tx_reset=1   │
+         │ └──┬─────────┘    │ rx_reset=1   │
+         │    │              │ 32 周期脉冲   │
+         │    │ block_lock=1 └──────┬───────┘
+         │    │ & ~timeout          │ tx/rx_resetdone
+         │ ┌──▼─────────┐    ┌─────▼─────────┐
+         │ │  WAIT_     │    │   PCS_RST(3)  │
+         │ │ SYNC(4)    │◄───│               │
+         │ │            │    │ tx_userrdy=1  │
+         │ │ 等待       │    │ rx_userrdy=1  │
+         │ │ block_lock │    │ 等待 done     │
+         │ └────────────┘    └───────────────┘
+```
+
+| 状态 | 编码 | 描述 | 进入条件 | 退出条件 |
+|------|------|------|----------|----------|
+| `IDLE` | 0 | 初始状态，所有输出清零 | rst_n=0 | rst_n=1 → WAIT_PLL |
+| `WAIT_PLL` | 1 | 等待 GTY QPLL 锁定 | IDLE(rst_n=1) 或 超时/pll_loss 回退 | gt_pll_locked=1 → PMA_RST |
+| `PMA_RST` | 2 | 发起 GTY TX/RX 复位脉冲 | WAIT_PLL(pll_locked) | tx_resetdone=1 且 rx_resetdone=1 且脉冲计数≥32 → PCS_RST |
+| `PCS_RST` | 3 | 置 tx_userrdy/rx_userrdy，等待 PCS 时钟域就绪 | PMA_RST(resetdone) | tx_userrdy_done=1 且 rx_userrdy_done=1 → WAIT_SYNC |
+| `WAIT_SYNC` | 4 | 等待 PCS block_lock 建立 | PCS_RST(userrdy_done) | block_lock=1 且未超时 → READY；超时 → WAIT_PLL(回退) |
+| `READY` | 5 | 正常操作，pcs_ready=1 | WAIT_SYNC(block_lock) | gt_pll_locked=0 或 block_lock=0 → WAIT_PLL(回退) |
+
+#### 9.1.4 超时定时器
+
+| 定时器 | 用途 | 默认值 | 可配参数 |
+|--------|------|--------|----------|
+| `T_WAIT_PLL` | WAIT_PLL 最大等待时间 | 1 ms（100,000 周期 @100MHz） | `PLL_TIMEOUT_CYCLES` |
+| `T_PMA_RST` | PMA_RST 复位脉冲最小宽度 | 32 周期 | `PMA_RST_PULSE_CYCLES` |
+| `T_WAIT_SYNC` | WAIT_SYNC block_lock 等待超时 | 1 ms（100,000 周期 @100MHz） | `SYNC_TIMEOUT_CYCLES` |
+
+#### 9.1.5 参数定义
+
+| 参数名 | 默认值 | 描述 |
+|--------|--------|------|
+| `PLL_TIMEOUT_CYCLES` | 100000 | WAIT_PLL 超时周期数 @ clk |
+| `PMA_RST_PULSE_CYCLES` | 32 | PMA_RST 状态最小保持周期数 |
+| `SYNC_TIMEOUT_CYCLES` | 100000 | WAIT_SYNC 超时周期数 @ clk |
+
+#### 9.1.6 时序约束与设计要点
+
+1. `tx_reset` / `rx_reset` 仅在高电平持续 ≥ 32 个 `clk` 周期时才可释放，确保 GTY 复位完成。
+2. `tx_userrdy` / `rx_userrdy` 必须在 `tx_resetdone` / `rx_resetdone` 之后置位，禁止提前。
+3. `pcs_ready` 输出直接用作 PCS 各子模块的全局使能（`rst_n_pcs = rst_n & pcs_ready`）。
+4. `gt_pll_locked` 丢失 → 立即回退到 WAIT_PLL 并清除 `pcs_ready`，触发全局 PCS 禁用。
+5. FSM 必须使用 `localparam` 命名状态，禁止硬编码数字。
+6. 超时计数器在状态转移时清零，避免残留计数值误触发。
+
+---
+
+### 9.2 pma_gtys_wrapper — GTYE4_CHANNEL 封装
+
+#### 9.2.1 功能概述
+
+`pma_gtys_wrapper` 封装 Xilinx GTYE4_CHANNEL hard macro primitive，对外暴露 32-bit @322.265625MHz 并行用户接口。负责 GTY 配置属性参数化、参考时钟 BUFG_GT 例化、复位信号路由与 TX/RX 时钟分发。
+
+#### 9.2.2 关键线速率与时钟规划
+
+| 属性 | 值 | 说明 |
+|------|------|------|
+| 线速率 | 10.3125 Gbps | 10G Ethernet 标准线速率 |
+| 参考时钟 | 322.265625 MHz | QPLL0 输入，线速率/32 |
+| 内部数据位宽 | 32 bit | GTYE4_CHANNEL DATA_WIDTH=32 |
+| 用户接口位宽 | 32 bit | 与内部位宽对齐，单周期 4 字节 |
+| 用户接口频率 | 322.265625 MHz | TXUSRCLK2/RXUSRCLK2 频率 |
+| 编码模式 | RAW | 64B/66B 编码由 PCS 层自研 RTL 实现 |
+| 8B/10B | 旁路 | TX8B10BEN=0, RX8B10BEN=0 |
+
+#### 9.2.3 端口信号
+
+**GTY Serial 端口（接 PCB / 光模块）**
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `TXP` | out | 1 | GTY TX 差分正端 |
+| `TXN` | out | 1 | GTY TX 差分负端 |
+| `RXP` | in | 1 | GTY RX 差分正端 |
+| `RXN` | in | 1 | GTY RX 差分负端 |
+| `GTREFCLKP` | in | 1 | QPLL 参考时钟差分正端 |
+| `GTREFCLKN` | in | 1 | QPLL 参考时钟差分负端 |
+
+**时钟与复位端口**
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `txusrclk2_i` | in | 1 | TX 用户时钟（由 BUFG_GT 从 TXOUTCLK 生成），322.265625MHz |
+| `rxusrclk2_i` | in | 1 | RX 用户时钟（由 BUFG_GT 从 RXOUTCLK 生成），322.265625MHz |
+| `gtrefclk_i` | in | 1 | GTREFCLK BUFG_GT 输出（经 BUFG_GT 分发后的参考时钟） |
+| `tx_reset_i` | in | 1 | TX 复位请求，由 `pma_reset_controller.tx_reset` 驱动 |
+| `rx_reset_i` | in | 1 | RX 复位请求，由 `pma_reset_controller.rx_reset` 驱动 |
+| `tx_userrdy_i` | in | 1 | TX user clock ready，由 `pma_reset_controller.tx_userrdy` 驱动 |
+| `rx_userrdy_i` | in | 1 | RX user clock ready，由 `pma_reset_controller.rx_userrdy` 驱动 |
+| `loopback_i` | in | 3 | GTY 内部环回模式，连接 GTYE4_CHANNEL LOOPBACK[2:0] |
+
+**GTY 状态输出**
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `gt_pll_locked_o` | out | 1 | QPLL 锁定状态，驱动 `pma_reset_controller.gt_pll_locked` |
+| `tx_resetdone_o` | out | 1 | TX 复位完成，驱动 `pma_reset_controller.tx_resetdone` |
+| `rx_resetdone_o` | out | 1 | RX 复位完成，驱动 `pma_reset_controller.rx_resetdone` |
+| `tx_userrdy_done_o` | out | 1 | TX user clock ready 确认，驱动 `pma_reset_controller.tx_userrdy_done` |
+| `rx_userrdy_done_o` | out | 1 | RX user clock ready 确认，驱动 `pma_reset_controller.rx_userrdy_done` |
+| `tx_resetdone_o` | out | 1 | TX 复位完成 (同 tx_resetdone) |
+| `rx_resetdone_o` | out | 1 | RX 复位完成 (同 rx_resetdone) |
+| `rx_byte_is_aligned_o` | out | 1 | RX 字节对齐状态 |
+| `rx_byte_realign_o` | out | 1 | RX 字节重对齐脉冲 |
+| `rx_commadet_o` | out | 1 | RX comma 检测 |
+| `rx_data_valid_o` | out | 1 | RX 数据有效（GTY 内部 PCS 锁定后），驱动 `pma_link_monitor.rx_valid` |
+
+**用户数据接口（TX 方向：PCS → GTY）**
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `tx_data_i` | in | 32 | TX 并行数据，pcs_clk 域 |
+| `tx_valid_i` | in | 1 | TX 数据有效 |
+| `tx_charisk_i` | in | 4 | TX K 字符指示，1 bit/byte；RAW 模式固定 4'b0000 |
+
+**用户数据接口（RX 方向：GTY → PCS）**
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `rx_data_o` | out | 32 | RX 并行数据，pcs_clk 域 |
+| `rx_valid_o` | out | 1 | RX 数据有效（`rx_data_valid_o` 在 pcs_clk 域的同步版本） |
+| `rx_charisk_o` | out | 4 | RX K 字符指示，1 bit/byte |
+| `rx_disperr_o` | out | 4 | RX 8B/10B 差异错误（RAW 模式忽略） |
+| `rx_notintable_o` | out | 4 | RX 8B/10B 未在表中（RAW 模式忽略） |
+
+#### 9.2.4 GTYE4_CHANNEL 关键属性配置
+
+| 属性名 | 值 | 说明 |
+|--------|------|------|
+| `SIM_MODE` | `"FAST"` | 仿真加速模式 |
+| `SIM_DEVICE` | `"ULTRASCALE_PLUS"` | 目标器件族 |
+| `CHANNEL_ENABLE` | `1` | 使能该通道 |
+| `TX_ENABLE` | `1` | 使能 TX |
+| `RX_ENABLE` | `1` | 使能 RX |
+| `TX_DATA_WIDTH` | `32` | TX 内部位宽 |
+| `RX_DATA_WIDTH` | `32` | RX 内部位宽 |
+| `TX_INT_DATA_WIDTH` | `32` | TX 内部接口位宽 |
+| `RX_INT_DATA_WIDTH` | `32` | RX 内部接口位宽 |
+| `TX_OUTCLK_SOURCE` | `"TXOUTCLKPMA"` | TX 输出时钟源 |
+| `RX_OUTCLK_SOURCE` | `"RXOUTCLKPMA"` | RX 输出时钟源 |
+| `TX_USER_DATA_WIDTH` | `32` | TXUSRCLK2 位宽 |
+| `RX_USER_DATA_WIDTH` | `32` | RXUSRCLK2 位宽 |
+| `TX_USRCLK_SOURCE` | `"TXOUTCLK"` | TXUSRCLK 源 |
+| `RX_USRCLK_SOURCE` | `"RXOUTCLK"` | RXUSRCLK 源 |
+| `QPLL_ENABLE` | `1` | 使能 QPLL |
+| `QPLL_REFCLK_DIV` | `1` | QPLL 参考时钟分频比 |
+| `TX8B10BEN` | `0` | 8B/10B 旁路（PCS 层自研 64B/66B） |
+| `RX8B10BEN` | `0` | 8B/10B 旁路 |
+
+#### 9.2.5 BUFG_GT 时钟架构
+
+```
+                   GTYE4_CHANNEL
+  GTREFCLKP ────► GTREFCLK0  ┌──────────┐
+  GTREFCLKN ────►            │  QPLL0   │──► TXPLLCLK (TX PMA 时钟)
+                              └──────────┘    RXPLLCLK (RX PMA 时钟)
+                              
+  TXOUTCLK ──► BUFG_GT ──► txusrclk2 (322.265625 MHz)
+  RXOUTCLK ──► BUFG_GT ──► rxusrclk2 (322.265625 MHz)
+  GTREFCLK ──► BUFG_GT ──► gtrefclk (分发后参考时钟)
+```
+
+每个 BUFG_GT 实例化需标注 `(* DONT_TOUCH = "TRUE" *)` 属性，防止综合优化移除。
+
+#### 9.2.6 设计要点
+
+1. **复位路由**：`tx_reset_i` / `rx_reset_i` 直接连接 GTYE4_CHANNEL 的 `TXRESET` / `RXRESET` 端口。`tx_userrdy_i` / `rx_userrdy_i` 直接连接 `TXUSERRDY` / `RXUSERRDY`。复位控制器与 GTY Wrapper 间为同步信号，需在 `pcs_clk` 域中传递。
+2. **跨时钟域**：`rx_data_valid_o`（来自 GTY RX 恢复时钟域）→ `rx_valid_o`（pcs_clk 域）需经 2 级同步器并标注 `(* ASYNC_REG = "TRUE" *)`。
+3. **LOOPBACK 映射**：`loopback_i[2:0]` 直接连接 GTYE4_CHANNEL `LOOPBACK[2:0]`，由 `pma_loopback_mux` 控制。
+4. **仿真模型**：GTYE4_CHANNEL UNISIM 仿真模型在 `SIM_MODE="FAST"` 下旁路大部分模拟行为，可直接收发数据。TB 需例化 GTYE4_CHANNEL secureip 模型。
+5. **XDC 约束**：必须包含 `create_clock` 定义 `GTREFCLK` 周期约束、`set_clock_groups -asynchronous` 声明 TXUSRCLK2 与 RXUSRCLK2 异步关系、`ASYNC_REG` 属性标注跨时钟域同步链。
+
+---
+
+### 9.3 pma_loopback_mux — PMA 环回多路选择器
+
+#### 9.3.1 功能概述
+
+`pma_loopback_mux` 实现 4 种环回模式的多路选择器，允许系统在调试和测试阶段隔离不同层次的数据通路。环回模式由 `mode_i[1:0]` 控制寄存器配置。
+
+#### 9.3.2 环回模式定义
+
+| 模式 | `mode_i[1:0]` | 描述 | 数据路径 |
+|------|---------------|------|----------|
+| **NORMAL** | `2'b00` | 正常模式，无环回 | TX: PCS→GTY_TX; RX: GTY_RX→PCS |
+| **PCS_NEAR** | `2'b01` | PCS 近端环回 | GTY_RX 数据断开，TX encoder 输出环回到 RX decoder 输入 |
+| **PCS_FAR** | `2'b10` | PCS 远端环回 | GTY_RX 数据断开，TX scrambler 输出环回到 RX descrambler 输入 |
+| **GTY_INT** | `2'b11` | GTY 内部环回 | 将 `mode_i` 映射到 GTYE4_CHANNEL LOOPBACK[2:0]=3'b010（Near-End PCS）或 3'b100（Far-End PMA） |
+
+#### 9.3.3 接口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | PCS 主时钟 |
+| `rst_n` | in | 1 | 同步复位，低有效 |
+| `mode_i` | in | 2 | 环回模式选择（CSR 配置），00=NORMAL, 01=PCS_NEAR, 10=PCS_FAR, 11=GTY_INT |
+| `tx_data_i` | in | 32 | 来自 PCS TX 数据通路的并行数据（encoder 输出 / scrambler 输出，取决于插入点） |
+| `tx_valid_i` | in | 1 | TX 数据有效 |
+| `rx_data_ext_i` | in | 32 | 来自 GTY RX 的外部接收数据 |
+| `rx_valid_ext_i` | in | 1 | 外部 RX 数据有效 |
+| `tx_data_o` | out | 32 | MUX 后发往 GTY TX 的数据 |
+| `tx_valid_o` | out | 1 | TX 数据有效（透传） |
+| `rx_data_o` | out | 32 | MUX 后发往 PCS RX 的数据 |
+| `rx_valid_o` | out | 1 | RX 数据有效 |
+
+#### 9.3.4 数据通路 MUX 逻辑
+
+```
+              ┌──────────────────────────────────┐
+              │        pma_loopback_mux            │
+              │                                    │
+  tx_data_i──►│──────┐                             │──► tx_data_o (→ GTY TX)
+              │      │    ┌───────┐               │
+              │      └────┤       │               │
+              │           │ MUX   │               │
+  rx_data_ext_i ─────────┤       │               │
+              │    ┌──────┤       │               │
+              │    │      └───┬───┘               │
+              │    │          │                    │
+              │    │  ┌───────▼───────┐           │
+              │    │  │  Loop Detect  │           │
+              │    │  └───────┬───────┘           │
+              │    │          │                    │
+              │    │ ┌────────▼────────┐          │
+              │    │ │   RX  MUX       │──────────│──► rx_data_o (→ PCS RX)
+              │    │ └─────────────────┘          │
+              │    │                               │
+              │    └── mode_i[1:0]==2'b01 →        │
+              │         PCS_NEAR: rx_data = tx_data│
+              │       mode_i[1:0]==2'b10 →         │
+              │         PCS_FAR: rx_data = tx_data │
+              │       mode_i[1:0]==2'b00 →         │
+              │         NORMAL: rx_data = ext_rx   │
+              └──────────────────────────────────┘
+```
+
+- **NORMAL 模式**：`tx_data_o = tx_data_i`，`rx_data_o = rx_data_ext_i`。数据直通。
+- **PCS_NEAR 模式**：`rx_data_o = tx_data_i`（TX encoder 输出环回至 RX decoder 输入）。`rx_data_ext_i` 被忽略。
+- **PCS_FAR 模式**：`rx_data_o = tx_data_i`（TX scrambler 输出环回至 RX descrambler 输入）。`rx_data_ext_i` 被忽略。
+- **GTY_INT 模式**：`tx_data_o = tx_data_i`，`rx_data_o = rx_data_ext_i`。GTY 内部环回由 GTYE4_CHANNEL LOOPBACK 端口独立控制，不由本 MUX 干扰数据路径。
+
+#### 9.3.5 设计要点
+
+1. MUX 切换必须在下游模块处于 IDLE 或复位状态时进行，避免产生数据通路毛刺。
+2. `rx_data_o` 在环回模式（PCS_NEAR/PCS_FAR）下应附带正确的 `rx_valid_o` 时序（与 `tx_valid_i` 同步），确保 PCS RX 通路能正确检测帧边界。
+3. GTY_INT 模式下，GTYE4_CHANNEL 的 `LOOPBACK[2:0]` 由本模块输出至 `pma_gtys_wrapper.loopback_i`（`loopback_o[2:0]` 信号可选）。
+4. 所有 MUX 支路为纯组合逻辑路径，禁止在 MUX 路径中插入寄存器（避免增加延迟偏离时序预算）。
+
+---
+
+### 9.4 pma_link_monitor — PMA 链路状态监测器
+
+#### 9.4.1 功能概述
+
+`pma_link_monitor` 综合 GTY 收发器的多路状态信号，生成统一的链路状态指示（`link_up` / `link_down_pulse`），并持续统计误码事件（`hi_ber`）和块锁定丢失次数。
+
+#### 9.4.2 监测项与判定逻辑
+
+| 监测项 | 信号源 | 判定逻辑 |
+|--------|--------|----------|
+| **链路建立** | `gt_pll_locked` AND `block_lock` | 两者同时为 1 持续 ≥ `LINK_STABLE_CYCLES` → `link_up` 置 1 |
+| **链路中断** | `block_lock` 丢失 或 `hi_ber` 持续 | `block_lock=0` 持续 ≥ `LOCK_LOSS_THRESHOLD` 或 `hi_ber=1` 持续 ≥ `BER_THRESHOLD` → `link_up` 清 0，`link_down_pulse` 产生 1 周期脉冲 |
+| **误码计数** | `hi_ber` | `hi_ber` 上升沿 → `ber_err_cnt` +1；64-bit 饱和计数器 |
+| **失锁计数** | `block_lock` | `block_lock` 下降沿（1→0） → `lock_loss_cnt` +1；饱和计数器 |
+| **PLL 丢失** | `gt_pll_locked` | `gt_pll_locked=0` → 立即清 `link_up`，产生 `link_down_pulse` |
+
+#### 9.4.3 接口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | PCS 主时钟 |
+| `rst_n` | in | 1 | 同步复位，低有效 |
+| `pll_locked` | in | 1 | GTY QPLL 锁定状态，由 `pma_gtys_wrapper.gt_pll_locked_o` 驱动 |
+| `block_lock` | in | 1 | PCS 66b 块锁定，由 `pcs_block_sync.block_lock` 驱动 |
+| `hi_ber` | in | 1 | GTY RX 高误码率指示，由 GTYE4_CHANNEL RXBUFSTATUS 或 gtys_wrapper 转译 |
+| `rx_valid` | in | 1 | RX 数据有效（GTY 内部 PCS 锁定），由 `pma_gtys_wrapper.rx_data_valid_o` 驱动 |
+| `link_up` | out | 1 | 综合链路状态：1=链路正常（PLL 锁定 + block_lock 稳定） |
+| `link_down_pulse` | out | 1 | 链路下降沿脉冲：link_up 1→0 时产生 1 clk 周期高脉冲 |
+| `ber_err_cnt` | out | 32 | 误码事件累计（hi_ber 上升沿计数），32-bit 饱和计数器，不复位除非 CSR 写清零 |
+| `lock_loss_cnt` | out | 16 | 块锁定丢失次数（block_lock 下降沿计数），16-bit 饱和计数器 |
+
+#### 9.4.4 内部寄存器定义
+
+| 寄存器 | 位宽 | 访问 | 描述 |
+|--------|------|------|------|
+| `ber_err_cnt` | 32 | RO | 误码事件计数。CSR 写 1 到 `BER_CNT_CLR` 位清零 |
+| `lock_loss_cnt` | 16 | RO | 失锁累计次数。CSR 写 1 到 `LOCK_LOSS_CNT_CLR` 位清零 |
+| `link_stable_cnt` | 16 | 内部 | 链路稳定计时器，计数 pll_locked ∧ block_lock 连续为 1 的周期数 |
+| `block_lock_loss_cnt` | 16 | 内部 | block_lock=0 连续计数，用于失锁防抖 |
+| `hi_ber_cnt` | 16 | 内部 | hi_ber=1 连续计数，用于误码防抖 |
+
+#### 9.4.5 参数定义
+
+| 参数名 | 默认值 | 描述 |
+|--------|--------|------|
+| `LINK_STABLE_CYCLES` | 1024 | link_up 置位前 pll_locked ∧ block_lock 需稳定的最短周期数 |
+| `LOCK_LOSS_THRESHOLD` | 64 | block_lock 丢失持续该值以上 → 判定链路中断 |
+| `BER_THRESHOLD` | 256 | hi_ber 持续该值以上 → 判定链路中断 |
+| `BER_ERR_CNT_WIDTH` | 32 | 误码计数器位宽 |
+| `LOCK_LOSS_CNT_WIDTH` | 16 | 失锁计数器位宽 |
+
+#### 9.4.6 设计要点
+
+1. **防抖机制**：`link_up` 的建立和丢失均需防抖滤波，避免由瞬态 glitch 引发误判。
+2. **饱和计数器**：`ber_err_cnt` 和 `lock_loss_cnt` 在达到最大值 (2^WIDTH - 1) 后饱和，不回绕。
+3. **link_down_pulse 时序**：`link_down_pulse` 为边沿检测输出，仅持续 1 个 `clk` 周期，可安全用作中断源输入到 `intr_ctrl`。
+4. **异步输入处理**：`pll_locked`、`block_lock`、`hi_ber` 等可能来自异步或不同时钟域的信号，均需在模块内部做 2 级同步处理。
+5. **CSR 清零接口**：计数器清零可通过外部 `cnt_clr` 输入或保留 CSR 寄存器映射位实现，具体清零方案由 `pcs_csr_if` 统一管理。
+6. **TB 测试策略**：需注入模拟故障序列（block_lock 丢失/恢复、hi_ber 脉冲、pll_locked 抖动），验证防抖阈值、饱和计数器行为、`link_down_pulse` 脉宽和 `link_up`/`link_down_pulse` 的时序关系。
+
+---
+
 *文档结束 — 10G MAC IP 详细设计文档（全篇）*
 *（内容由AI生成，仅供参考）*

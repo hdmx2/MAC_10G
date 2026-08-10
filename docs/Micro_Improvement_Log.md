@@ -681,3 +681,51 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | TB PASS | 1/24 | 24/24 | 24/24 |
 | SVA assertions | 0 | 0 | 5 |
 | SVA errors | N/A | N/A | 0 |
+
+---
+
+## MI-018: pma_reset_controller 6态复位FSM TDD开发
+
+| 属性 | 内容 |
+|------|------|
+| **WBS 编号** | WBS-4-B.1 |
+| **模块名称** | `pma_reset_controller` |
+| **开发模式** | TDD 三段式（RED→GREEN→REFACTOR） |
+| **关联文档** | DD §9.1, Phase4_Development_Plan.md §4-B.1 |
+| **改进类型** | 新模块开发 + 验证方法论 |
+
+### 开发过程
+
+| 阶段 | Commit | 结果 |
+|------|--------|------|
+| RED | `cf9d723` | stub 全 0 输出，TB 8 用例 4 FAIL（符合预期） |
+| GREEN | `6002b60` | 完整 6 态 FSM，TB 8 用例 8 PASS |
+| REFACTOR | `d3f4a21` | 追加 10 条 SVA，回归 8 PASS / 0 SVA error |
+
+### 技术笔记
+- **FSM 状态编码**：`typedef enum logic [2:0]` 定义 IDLE/WAIT_PLL/PMA_RST/PCS_RST/WAIT_SYNC/READY，禁止硬编码数字
+- **输出寄存器化**：所有输出（tx_reset/rx_reset/tx_userrdy/rx_userrdy/pcs_ready）在 `always_ff` 中基于 `next_state` 赋值，避免组合逻辑毛刺
+- **定时器管理**：`pll_timeout_cnt`/`pma_rst_cnt`/`sync_timeout_cnt` 在状态转移时清零，避免残留计数误触发
+- **WAIT_PLL 无超时退出**：DD §9.1 定义 WAIT_PLL 仅由 `gt_pll_locked` 触发退出，PLL_TIMEOUT_CYCLES 仅作信息性计数（不触发状态转移）
+- **SVA 兼容性**：XSim 2020.2 不支持 `cover property` 和隐式 `$past`，所有 SVA 用 `@(posedge clk) disable iff (!rst_n)` 显式时钟 + `|=>` / `|->` 语法
+- **SVA-8 修正**：初版 `$stable(pcs_ready) or (state==READY)` 在 READY→WAIT_PLL 转移时误报；改为 `!$stable(pcs_ready) |-> !$stable(state)` 仅检测"状态不变时 pcs_ready 变化"的毛刺
+
+### 改进效果
+| 指标 | RED | GREEN | REFACTOR |
+|------|-----|-------|----------|
+| TB PASS | 4/8 | 8/8 | 8/8 |
+| SVA assertions | 0 | 0 | 10 |
+| SVA errors | N/A | N/A | 0 |
+
+---
+
+## LL-018: XSim 2020.2 SVA 开发约束（pma_reset_controller 验证）
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | LL-018 |
+| **类别** | 验证工具约束 |
+| **触发场景** | 在 XSim 2020.2 中为 RTL 模块编写 SystemVerilog Assertion |
+| **约束描述** | 1) `cover property` 不被支持，需改用 `$display` 或独立计数器统计覆盖率；2) 寄存器输出断言必须用 `|=>` + `$past(sig, , , @(posedge clk))` 显式时钟标注，隐式 `$past` 报错；3) `function` 内禁止含时间控制语句（`@(posedge clk)` / `#delay`），必须改用 `task`；4) SVA 块需包裹在 `` `ifdef XSIM `` 中，确保综合时不引入仿真专用代码 |
+| **缓解措施** | TB 中 `reach_ready` 辅助函数改为 `task`；SVA 全部用 `@(posedge clk) disable iff (!rst_n)` 显式时钟；覆盖率通过 TB 中独立 `ready_flag` 变量统计 |
+| **关联** | LL-017 (descrambler SVA), MI-018 |
