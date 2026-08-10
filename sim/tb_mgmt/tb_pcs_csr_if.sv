@@ -348,7 +348,7 @@ module tb_pcs_csr_if;
         // TC03: Write MDIO_CTRL register (0x200)
         //----------------------------------------------------------------------
         tc_header("TC03: Write MDIO_CTRL (0x200) = cmd_start + op=Read");
-        axi_write(12'h200, {28'd0, 1'b1, 2'b11, 1'b0});
+        axi_write(12'h200, {28'd0, 1'b0, 2'b10, 1'b1});  // clause45=0, op=Read, start=1
         @(posedge clk); #1;
         check(mdio_cmd_start == 1'b1, "mdio_cmd_start should pulse");
 
