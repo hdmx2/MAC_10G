@@ -789,3 +789,29 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **约束描述** | 1) `task` 内 `@(posedge clk); #1;` + 输出参数 `ok=cond` 赋值后，调用方 `if (!ok)` 读取到旧值（0），导致 TC-001 在 tx_resetdone 已为 1 时仍报 FAIL；2) 改为内联 `while(cond && cnt<max) @(posedge clk) #1; cnt++;` 循环直接检查条件，消除 task 输出参数跨时钟域传播问题；3) `.*` 隐式端口连接在 DUT 端口后缀（`_i`/`_o`）与 TB 信号名不匹配时静默失败，必须用显式 `.port(signal)` 连接 |
 | **缓解措施** | TB 中用内联 while 循环替代 task 输出参数；DUT 例化始终用显式端口映射 |
 | **关联** | LL-018 (task vs function), MI-021 |
+
+---
+
+## MI-022: pma_link_monitor TDD 三阶段完成（WBS-4-B.4）
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | MI-022 |
+| **类别** | RTL 开发流程 |
+| **触发场景** | Phase 4 Batch 2 开发 WBS-4-B.4 pma_link_monitor 模块 |
+| **改进描述** | 按 TDD 三段式完成链路状态监控器：RED(stub全0+TB FAIL 7/8)→GREEN(4态链路FSM: LINK_DOWN/STABILIZING/LINK_UP/DEGRADING + BER上升沿计数 + block_lock下降沿计数，PASS 8/8)→REFACTOR(7条SVA，PASS 8/8 0 SVA error)。RED commit + GREEN commit + REFACTOR commit 独立提交 |
+| **关键经验** | 1) link_down_pulse_o 脉冲触发条件需覆盖 DEGRADING→LINK_DOWN 路径（非仅 LINK_UP→LINK_DOWN）；2) TB 检测单拍脉冲必须在等待循环中捕获，不能在循环结束后检查；3) XSim 2020.2 不支持 task 内 `automatic` 变量声明，需提升为模块级变量；4) `link_up_o` 在 DEGRADING 状态应仍为 0（因为 next_state 非 LINK_UP/STABILIZING）|
+| **关联** | DD §9.4, MI-021 (B.2), LL-021 (B.4 工具约束) |
+
+---
+
+## LL-021: XSim 2020.2 task 内 `automatic` 变量声明不支持（pma_link_monitor）
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | LL-021 |
+| **类别** | 验证工具约束 |
+| **触发场景** | 为 pma_link_monitor 编写自检测 TB，在 task 内用 `automatic logic [15:0] prev_lock_loss = lock_loss_cnt_o` 保存变量 |
+| **约束描述** | XSim 2020.2 报 `syntax error near 'automatic'` 和 `keyword automatic used in incorrect context`，不支持在 task 块内声明 `automatic` 变量。所有 task 内局部变量需提升为模块级（module-level）声明，然后在 task 内直接赋值使用 |
+| **缓解措施** | 模块级声明 `saved_lock_loss`、`saved_ber`、`pulse_seen` 辅助变量，task 中赋值和使用 |
+| **关联** | LL-020 (task 输出参数), MI-022 |
