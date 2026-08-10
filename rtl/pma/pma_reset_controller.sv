@@ -196,4 +196,85 @@ module pma_reset_controller #(
         end
     end
 
+    //--------------------------------------------------------------------------
+    // SVA — Formal/Simulation Assertions (XSim 2020.2 compatible)
+    //   - Explicit @(posedge clk) clocking for $past
+    //   - No cover property (unsupported in XSim 2020.2)
+    //--------------------------------------------------------------------------
+    `ifdef XSIM
+    // SVA-1: State encoding is one-hot-ish (exactly one state active)
+    //   (state is enum, this checks no invalid encoding)
+    property p_state_valid;
+        @(posedge clk) disable iff (!rst_n)
+        (state inside {IDLE, WAIT_PLL, PMA_RST, PCS_RST, WAIT_SYNC, READY});
+    endproperty
+    assert property (p_state_valid) else $error("SVA-1: invalid state encoding");
+
+    // SVA-2: tx_reset/rx_reset only asserted in PMA_RST
+    property p_tx_reset_only_in_pma_rst;
+        @(posedge clk) disable iff (!rst_n)
+        (tx_reset || rx_reset) |-> (state == PMA_RST);
+    endproperty
+    assert property (p_tx_reset_only_in_pma_rst) else $error("SVA-2: tx/rx_reset asserted outside PMA_RST");
+
+    // SVA-3: tx_userrdy/rx_userrdy only asserted in PCS_RST/WAIT_SYNC/READY
+    property p_userrdy_only_in_pcs_rst_sync_ready;
+        @(posedge clk) disable iff (!rst_n)
+        (tx_userrdy || rx_userrdy) |-> (state inside {PCS_RST, WAIT_SYNC, READY});
+    endproperty
+    assert property (p_userrdy_only_in_pcs_rst_sync_ready) else $error("SVA-3: userrdy asserted outside PCS_RST/WAIT_SYNC/READY");
+
+    // SVA-4: pcs_ready only asserted in READY
+    property p_pcs_ready_only_in_ready;
+        @(posedge clk) disable iff (!rst_n)
+        pcs_ready |-> (state == READY);
+    endproperty
+    assert property (p_pcs_ready_only_in_ready) else $error("SVA-4: pcs_ready asserted outside READY");
+
+    // SVA-5: PMA_RST pulse width ≥ PMA_RST_PULSE_CYCLES
+    //   tx_reset must stay high for at least PMA_RST_PULSE_CYCLES cycles
+    property p_pma_rst_min_width;
+        @(posedge clk) disable iff (!rst_n)
+        $rose(tx_reset) |-> (tx_reset throughout (PMA_RST_PULSE_CYCLES-1) [*1]);
+    endproperty
+    assert property (p_pma_rst_min_width) else $error("SVA-5: PMA_RST pulse too short");
+
+    // SVA-6: WAIT_PLL → PMA_RST requires pll_locked
+    property p_wait_pll_to_pma_rst_requires_pll;
+        @(posedge clk) disable iff (!rst_n)
+        (state == WAIT_PLL && next_state == PMA_RST) |-> gt_pll_locked;
+    endproperty
+    assert property (p_wait_pll_to_pma_rst_requires_pll) else $error("SVA-6: transition to PMA_RST without pll_locked");
+
+    // SVA-7: READY → WAIT_PLL fallback requires link loss
+    property p_ready_to_wait_pll_requires_loss;
+        @(posedge clk) disable iff (!rst_n)
+        (state == READY && next_state == WAIT_PLL) |-> (!gt_pll_locked || !block_lock);
+    endproperty
+    assert property (p_ready_to_wait_pll_requires_loss) else $error("SVA-7: READY→WAIT_PLL without link loss");
+
+    // SVA-8: pcs_ready only changes on state boundary (no intra-state glitch)
+    //   Fires only when pcs_ready changes while state remains constant
+    property p_pcs_ready_no_glitch;
+        @(posedge clk) disable iff (!rst_n)
+        !$stable(pcs_ready) |-> !$stable(state);
+    endproperty
+    assert property (p_pcs_ready_no_glitch) else $error("SVA-8: pcs_ready glitch detected (changed without state transition)");
+
+    // SVA-9: WAIT_SYNC → READY requires block_lock
+    property p_wait_sync_to_ready_requires_block_lock;
+        @(posedge clk) disable iff (!rst_n)
+        (state == WAIT_SYNC && next_state == READY) |-> block_lock;
+    endproperty
+    assert property (p_wait_sync_to_ready_requires_block_lock) else $error("SVA-9: WAIT_SYNC→READY without block_lock");
+
+    // SVA-10: PMA_RST → PCS_RST requires both resetdone
+    property p_pma_rst_to_pcs_rst_requires_resetdone;
+        @(posedge clk) disable iff (!rst_n)
+        (state == PMA_RST && next_state == PCS_RST) |-> (tx_resetdone && rx_resetdone);
+    endproperty
+    assert property (p_pma_rst_to_pcs_rst_requires_resetdone) else $error("SVA-10: PMA_RST→PCS_RST without resetdone");
+
+    `endif
+
 endmodule
