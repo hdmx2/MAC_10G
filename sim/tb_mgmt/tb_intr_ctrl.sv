@@ -82,7 +82,7 @@ module tb_intr_ctrl;
         rst_n = 1;
         repeat(2) @(posedge clk);
 
-        $display("=== RED PHASE: Expect ALL FAIL ===");
+        $display("=== GREEN PHASE: Expect ALL PASS ===");
 
         // ---------------------------------------------------
         // TC01: Reset state — intr_out = 0, STATUS = 0
@@ -99,7 +99,9 @@ module tb_intr_ctrl;
         // ---------------------------------------------------
         begin
             logic [31:0] rdata;
-            intr_src[5] = 1'b1;  @(posedge clk);
+            @(posedge clk); #1;
+            intr_src[5] = 1'b1;
+            @(posedge clk); #1;
             intr_src[5] = 1'b0;
             repeat(2) @(posedge clk);
             csr_read(ADDR_STATUS, rdata);
@@ -133,7 +135,9 @@ module tb_intr_ctrl;
         // ---------------------------------------------------
         begin
             // Set source 7, but ENABLE[7] = 0
-            intr_src[7] = 1'b1;  @(posedge clk);
+            @(posedge clk); #1;
+            intr_src[7] = 1'b1;
+            @(posedge clk); #1;
             intr_src[7] = 1'b0;
             repeat(2) @(posedge clk);
             check("TC05", intr_out == 1'b0, "intr_out stays low when ENABLE=0");
@@ -145,8 +149,9 @@ module tb_intr_ctrl;
         begin
             // Enable 5 and 7
             csr_write(ADDR_ENABLE, 32'h0000_00A0); // bits 5+7
-            intr_src[5] = 1'b1;  @(posedge clk);  intr_src[5] = 1'b0;
-            intr_src[7] = 1'b1;  @(posedge clk);  intr_src[7] = 1'b0;
+            @(posedge clk); #1; intr_src[5] = 1'b1;
+            @(posedge clk); #1; intr_src[5] = 1'b0; intr_src[7] = 1'b1;
+            @(posedge clk); #1; intr_src[7] = 1'b0;
             repeat(2) @(posedge clk);
             check("TC06", intr_out == 1'b1, "intr_out high on multi-source");
             // Clear all
@@ -175,18 +180,20 @@ module tb_intr_ctrl;
             logic [31:0] rdata;
             // Pre-condition: set ENABLE[8]
             csr_write(ADDR_ENABLE, 32'h0000_0100);
-            intr_src[8] = 1'b1;  @(posedge clk);  intr_src[8] = 1'b0;
+            @(posedge clk); #1; intr_src[8] = 1'b1;
+            @(posedge clk); #1; intr_src[8] = 1'b0;
             repeat(2) @(posedge clk);
             // Simultaneous clear + new edge
             csr_write(ADDR_CLEAR, 32'h0000_0100);
-            intr_src[8] = 1'b1;  @(posedge clk);  intr_src[8] = 1'b0;
+            @(posedge clk); #1; intr_src[8] = 1'b1;
+            @(posedge clk); #1; intr_src[8] = 1'b0;
             repeat(2) @(posedge clk);
             csr_read(ADDR_STATUS, rdata);
             check("TC08", rdata[8] == 1'b1, "STATUS[8] re-captured after CLEAR+new edge");
         end
 
         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
-        $display("RED PHASE: Expect ALL FAIL");
+        $display("GREEN PHASE: Expect ALL PASS");
         $finish;
     end
 
