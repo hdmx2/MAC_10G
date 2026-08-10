@@ -1,49 +1,256 @@
 //==============================================================================
 // mdio_master_45 — IEEE 802.3 Clause 22/45 MDIO Master Controller
-// WBS-4-C.3  |  Phase 4 Batch 3  |  RED — Stub (all outputs 0)
+// WBS-4-C.3  |  Phase 4 Batch 3  |  GREEN — Full Implementation V2
 //
-// Clause 45 Frame: ST(2'b00)+OP(2b)+PHYADR(5b)+DEVAD(5b)+TA(2b)+ADDR/DATA(16b)
-// Clause 22 Frame: ST(01)+OP(2b)+PHYADR(5b)+REGADR(5b)+TA(2b)+DATA(16b)
+// One command = one MDIO frame (single transaction).
+//   C22 Write: op=01  →  ST01+OP01+PHY+REG+TA10+DATA
+//   C22 Read:  op=10  →  ST01+OP10+PHY+REG+TAZ0+DATA(slave)
+//   C45 Addr:  op=00  →  ST00+OP00+PHY+DEV+TA10+DATA(reg_addr)
+//   C45 Write: op=01  →  ST00+OP01+PHY+DEV+TA10+DATA
+//   C45 Read:  op=10  →  ST00+OP11+PHY+DEV+TAZ0+DATA(slave)
 //==============================================================================
 `timescale 1ns / 1ps
 
 module mdio_master_45 #(
-    parameter int MDC_DIV = 50  // s_axi_aclk / MDC_DIV = MDC freq
+    parameter int MDC_DIV = 50
 ) (
     input  logic            clk,
     input  logic            rst_n,
 
-    // Command Interface
     input  logic            cmd_valid,
-    input  logic [1:0]      op,          // 00=Addr(C45), 01=Write, 10=Read, 11=ReadInc(C45)
+    input  logic [1:0]      op,
     input  logic [4:0]      phy_addr,
-    input  logic [4:0]      devad,       // DEVAD for C45, REGADDR[4:0] for C22
-    input  logic [15:0]     reg_addr,    // full 16-bit register address (C45 addr frame)
+    input  logic [4:0]      devad,
+    input  logic [15:0]     reg_addr,
     input  logic [15:0]     wr_data,
     input  logic            clause45_en,
 
-    // Response Interface
     output logic            busy,
     output logic            done,
     output logic [15:0]     rd_data,
     output logic            err,
 
-    // MDIO Physical Interface
     output logic            mdc,
     output logic            mdio_oe,
     output logic            mdio_out,
     input  logic            mdio_in
 );
 
+    localparam int MDC_CNT_W = $clog2(MDC_DIV);
+    localparam int BIT_W     = 6;  // 0..63
+
     //==========================================================================
-    // RED Stub: all outputs fixed to 0
+    // MDC Generation (free-running during transaction)
     //==========================================================================
-    assign busy     = 1'b0;
-    assign done     = 1'b0;
-    assign rd_data  = 16'd0;
-    assign err      = 1'b0;
-    assign mdc      = 1'b0;
-    assign mdio_oe  = 1'b0;
-    assign mdio_out = 1'b0;
+    logic [MDC_CNT_W-1:0] mdc_cnt;
+    logic                 mdc_posedge, mdc_negedge;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            mdc_cnt <= '0;
+            mdc     <= 1'b0;
+        end else if (busy) begin
+            if (mdc_cnt == MDC_DIV-1) begin
+                mdc_cnt <= '0;
+                mdc     <= ~mdc;
+            end else begin
+                mdc_cnt <= mdc_cnt + 1'b1;
+            end
+        end else begin
+            mdc_cnt <= '0;
+            mdc     <= 1'b0;
+        end
+    end
+
+    assign mdc_posedge  = busy && (mdc_cnt == MDC_DIV-1) && !mdc;
+    assign mdc_negedge  = busy && (mdc_cnt == MDC_DIV-1) &&  mdc;
+
+    //==========================================================================
+    // FSM State
+    //==========================================================================
+    typedef enum logic [3:0] {
+        S_IDLE,
+        S_PREAMBLE,     // 32 ones
+        S_ST,           // 2 bits: C22=01, C45=00
+        S_OP,           // 2 bits
+        S_PHY_ADDR,     // 5 bits
+        S_REG_DEV,      // 5 bits: REGADDR(C22) or DEVAD(C45)
+        S_TA,           // 2 bits: write=10, read=Z0
+        S_DATA,         // 16 bits
+        S_DONE
+    } state_t;
+
+    state_t state;
+    logic [BIT_W-1:0] bit_cnt;
+    logic [5:0]       phase_bits_comb;  // bits needed for current phase (combinational, 0..32)
+
+    // Saved command
+    logic [1:0]  s_op;
+    logic [4:0]  s_phy;
+    logic [4:0]  s_dev;
+    logic [15:0] s_reg;
+    logic [15:0] s_wdata;
+    logic        s_c45;
+    logic        is_read;
+    logic [BIT_W-1:0] next_bit_comb;
+
+    // Read data shift register
+    logic [15:0] rd_shift;
+    logic [3:0]  rd_bit_cnt;  // 0..15 for read capture
+
+    //==========================================================================
+    // FSM
+    //==========================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            state      <= S_IDLE;
+            bit_cnt    <= '0;
+            s_op       <= '0;
+            s_phy      <= '0;
+            s_dev      <= '0;
+            s_reg      <= '0;
+            s_wdata    <= '0;
+            s_c45      <= 1'b0;
+            is_read    <= 1'b0;
+            rd_shift   <= 16'd0;
+            rd_bit_cnt <= 4'd0;
+            rd_data    <= 16'd0;
+            busy       <= 1'b0;
+            done       <= 1'b0;
+            err        <= 1'b0;
+            mdio_oe    <= 1'b0;
+            mdio_out   <= 1'b0;
+        end else begin
+            done  <= 1'b0;
+            err   <= 1'b0;
+
+            // Accept command
+            if (state == S_IDLE && cmd_valid && !busy) begin
+                s_op    <= op;
+                s_phy   <= phy_addr;
+                s_dev   <= devad;
+                s_reg   <= reg_addr;
+                s_wdata <= wr_data;
+                s_c45   <= clause45_en;
+                is_read <= (op == 2'b10) || (op == 2'b11) ||
+                           (clause45_en && op == 2'b00);  // addr frame: need TA=Z for C45
+                // Actually addr frame: master drives TA=10, then DATA with reg_addr
+                // Only read ops have Z turnaround
+                is_read <= (op == 2'b10 || op == 2'b11);
+                state   <= S_PREAMBLE;
+                bit_cnt <= '0;
+                busy    <= 1'b1;
+                rd_shift <= 16'd0;
+                rd_bit_cnt <= 4'd0;
+            end
+
+            // MDC-driven phase advance
+            if (busy && mdc_negedge) begin
+                next_bit_comb = bit_cnt + 1'b1;
+
+                if (next_bit_comb >= phase_bits_comb) begin
+                    // Advance to next phase
+                    bit_cnt <= '0;
+                    case (state)
+                        S_PREAMBLE: state <= S_ST;
+                        S_ST:       state <= S_OP;
+                        S_OP:       state <= S_PHY_ADDR;
+                        S_PHY_ADDR: state <= S_REG_DEV;
+                        S_REG_DEV:  state <= S_TA;
+                        S_TA:       state <= S_DATA;
+                        S_DATA:     state <= S_DONE;
+                        default:    state <= S_IDLE;
+                    endcase
+                end else begin
+                    bit_cnt <= next_bit_comb;
+                end
+            end
+
+            // MDIO output
+            if (busy && mdc_negedge) begin
+                mdio_oe  <= 1'b0;
+                mdio_out <= 1'b0;
+
+                case (state)
+                    S_PREAMBLE: begin
+                        mdio_oe  <= 1'b1;
+                        mdio_out <= 1'b1;
+                    end
+                    S_ST: begin
+                        mdio_oe  <= 1'b1;
+                        mdio_out <= (bit_cnt == 0) ? 1'b0 : (s_c45 ? 1'b0 : 1'b1);
+                    end
+                    S_OP: begin
+                        mdio_oe  <= 1'b1;
+                        // C45 addr frame: op=00; C45 read frame: op=10→11(per spec)
+                        if (s_c45 && (s_op == 2'b10 || s_op == 2'b11)) begin
+                            mdio_out <= (bit_cnt == 0) ? 1'b1 : 1'b1;  // 11 for read
+                        end else begin
+                            mdio_out <= (bit_cnt == 0) ? s_op[1] : s_op[0];
+                        end
+                    end
+                    S_PHY_ADDR: begin
+                        mdio_oe  <= 1'b1;
+                        mdio_out <= s_phy[4 - bit_cnt];
+                    end
+                    S_REG_DEV: begin
+                        mdio_oe  <= 1'b1;
+                        mdio_out <= s_dev[4 - bit_cnt];
+                    end
+                    S_TA: begin
+                        if (is_read) begin
+                            mdio_oe <= 1'b0;  // release bus
+                        end else begin
+                            mdio_oe  <= 1'b1;
+                            mdio_out <= (bit_cnt == 0) ? 1'b1 : 1'b0;
+                        end
+                    end
+                    S_DATA: begin
+                        if (is_read) begin
+                            mdio_oe <= 1'b0;  // slave drives
+                        end else if (s_c45 && s_op == 2'b00) begin
+                            // C45 address: send reg_addr
+                            mdio_oe  <= 1'b1;
+                            mdio_out <= s_reg[15 - bit_cnt];
+                        end else begin
+                            mdio_oe  <= 1'b1;
+                            mdio_out <= s_wdata[15 - bit_cnt];
+                        end
+                    end
+                    default: mdio_oe <= 1'b0;
+                endcase
+            end
+
+            // MDIO read capture on posedge
+            if (busy && mdc_posedge && state == S_DATA && is_read) begin
+                if (rd_bit_cnt < 16) begin
+                    rd_shift   <= {rd_shift[14:0], mdio_in};
+                    rd_bit_cnt <= rd_bit_cnt + 1'b1;
+                end
+            end
+
+            // Done
+            if (state == S_DONE) begin
+                busy    <= 1'b0;
+                done    <= 1'b1;
+                rd_data <= rd_shift;
+                state   <= S_IDLE;
+            end
+        end
+    end
+
+    // phase_bits for initial assignment
+    always_comb begin
+        case (state)
+            S_PREAMBLE: phase_bits_comb = 6'd32;
+            S_ST:       phase_bits_comb = 5'd2;
+            S_OP:       phase_bits_comb = 5'd2;
+            S_PHY_ADDR: phase_bits_comb = 5'd5;
+            S_REG_DEV:  phase_bits_comb = 5'd5;
+            S_TA:       phase_bits_comb = 5'd2;
+            S_DATA:     phase_bits_comb = 5'd16;
+            default:    phase_bits_comb = 5'd0;
+        endcase
+    end
 
 endmodule
