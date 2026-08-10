@@ -234,6 +234,7 @@ module mdio_master_45 #(
                 busy    <= 1'b0;
                 done    <= 1'b1;
                 rd_data <= rd_shift;
+                mdio_oe <= 1'b0;
                 state   <= S_IDLE;
             end
         end
@@ -252,5 +253,86 @@ module mdio_master_45 #(
             default:    phase_bits_comb = 5'd0;
         endcase
     end
+
+`ifdef XSIM
+    //==========================================================================
+    // SVA Assertions & Cover
+    //==========================================================================
+
+    // --- Safety Assertions ---
+
+    // 1. busy must not assert when rst_n is low
+    ASRT_NO_BUSY_IN_RESET: assert property (@(posedge clk)
+        !rst_n |-> !busy
+    ) else $error("busy asserted during reset");
+
+    // 2. done and busy must never be simultaneously asserted
+    ASRT_NOT_BUSY_AND_DONE: assert property (@(posedge clk)
+        !(busy && done)
+    ) else $error("busy and done both asserted");
+
+    // 3. MDC must be stable when not busy
+    ASRT_MDC_IDLE_LOW: assert property (@(posedge clk)
+        !busy |=> $past(!busy) |-> mdc == 1'b0
+    ) else $error("mdc not low when idle");
+
+    // 4. mdio_oe must be low when not busy
+    ASRT_MDIO_OE_IDLE: assert property (@(posedge clk) disable iff (!rst_n)
+        !busy |-> mdio_oe == 1'b0
+    ) else $error("mdio_oe high while idle");
+
+    // 5. FSM never hits dead state
+    ASRT_FSM_KNOWN: assert property (@(posedge clk) disable iff (!rst_n)
+        state inside {S_IDLE, S_PREAMBLE, S_ST, S_OP, S_PHY_ADDR, S_REG_DEV, S_TA, S_DATA, S_DONE}
+    ) else $error("FSM in illegal state");
+
+    // 6. done is single-cycle pulse
+    ASRT_DONE_PULSE: assert property (@(posedge clk) disable iff (!rst_n)
+        done |=> !done
+    ) else $error("done not a single-cycle pulse");
+
+    // 7. busy→done: busy rises, then eventually done + !busy in same cycle
+    ASRT_BUSY_DONE_SEQ: assert property (@(posedge clk) disable iff (!rst_n)
+        $rose(busy) |-> ##[0:$] done
+    ) else $error("busy rose but done never asserted");
+
+    // --- Cover Properties ---
+
+    // C1: C22 write transaction
+    COV_C22_WRITE: cover property (@(posedge clk) disable iff (!rst_n)
+        cmd_valid && !clause45_en && op == 2'b01 ##1
+        $rose(busy) ##[0:$] done
+    );
+
+    // C2: C22 read transaction
+    COV_C22_READ: cover property (@(posedge clk) disable iff (!rst_n)
+        cmd_valid && !clause45_en && op == 2'b10 ##1
+        $rose(busy) ##[0:$] done
+    );
+
+    // C3: C45 address transaction
+    COV_C45_ADDR: cover property (@(posedge clk) disable iff (!rst_n)
+        cmd_valid && clause45_en && op == 2'b00 ##1
+        $rose(busy) ##[0:$] done
+    );
+
+    // C4: C45 write transaction
+    COV_C45_WRITE: cover property (@(posedge clk) disable iff (!rst_n)
+        cmd_valid && clause45_en && op == 2'b01 ##1
+        $rose(busy) ##[0:$] done
+    );
+
+    // C5: C45 read transaction
+    COV_C45_READ: cover property (@(posedge clk) disable iff (!rst_n)
+        cmd_valid && clause45_en && op == 2'b10 ##1
+        $rose(busy) ##[0:$] done
+    );
+
+    // C6: back-to-back transactions
+    COV_B2B: cover property (@(posedge clk) disable iff (!rst_n)
+        done ##1 cmd_valid
+    );
+
+`endif
 
 endmodule
