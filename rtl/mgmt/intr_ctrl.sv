@@ -101,4 +101,60 @@ module intr_ctrl #(
     //===================================================================
     assign intr_out = |(status & enable);
 
+`ifdef XSIM
+    //==========================================================================
+    // SVA Assertions & Cover
+    //==========================================================================
+
+    // --- Safety Assertions ---
+
+    // 1. intr_out must be low during reset
+    ASRT_NO_INTR_IN_RESET: assert property (@(posedge clk)
+        !rst_n |-> !intr_out
+    ) else $error("intr_out asserted during reset");
+
+    // 2. Each STATUS bit must be 0 after reset
+    ASRT_STATUS_RESET_CLEAR: assert property (@(posedge clk)
+        $fell(rst_n) |=> status == '0
+    ) else $error("status not cleared after reset release");
+
+    // 3. INTR_CLEAR write-1 must clear corresponding STATUS bits
+    ASRT_CLEAR_WORKS: assert property (@(posedge clk) disable iff (!rst_n)
+        hit_clear |-> ##1 (status & csr_wr_data[NUM_SOURCES-1:0]) == '0
+    ) else $error("CLEAR did not clear corresponding bits");
+
+    // 4. intr_out = 0 when enable = 0
+    ASRT_NO_EN_NO_INTR: assert property (@(posedge clk) disable iff (!rst_n)
+        (enable == '0) |-> !intr_out
+    ) else $error("intr_out high with no enables");
+
+    // 5. INTR_SET write-1 must set corresponding STATUS bits
+    ASRT_SET_WORKS: assert property (@(posedge clk) disable iff (!rst_n)
+        hit_set |-> ##1 (status & csr_wr_data[NUM_SOURCES-1:0]) == csr_wr_data[NUM_SOURCES-1:0]
+    ) else $error("SET did not set corresponding bits");
+
+    // --- Cover Properties ---
+
+    // C1: Single source edge sets STATUS and intr_out
+    COV_SINGLE_INTR: cover property (@(posedge clk) disable iff (!rst_n)
+        !intr_out ##1 intr_out
+    );
+
+    // C2: INTR_SET used for test
+    COV_TEST_SET: cover property (@(posedge clk) disable iff (!rst_n)
+        hit_set
+    );
+
+    // C3: INTR_CLEAR clears pending interrupt
+    COV_CLEAR_INT: cover property (@(posedge clk) disable iff (!rst_n)
+        intr_out ##1 !intr_out
+    );
+
+    // C4: Multiple sources → combined intr_out
+    COV_MULTI_SRC: cover property (@(posedge clk) disable iff (!rst_n)
+        (status & enable) != '0
+    );
+
+`endif
+
 endmodule
