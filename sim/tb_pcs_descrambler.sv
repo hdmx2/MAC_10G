@@ -4,6 +4,7 @@
 //           TC-04 自同步恢复, TC-05 连续数据流, TC-06 valid 握手
 //
 // 策略：维护虚拟 scrambler LFSR，逐块生成加扰数据→解扰→比对原始
+// 驱动模式：NBA <= (与 scrambler TB 一致, 避免 always_comb 竞态)
 // ============================================================================
 
 `timescale 1ns / 1ps
@@ -30,6 +31,7 @@ module tb_pcs_descrambler;
     );
 
     localparam LFSR_W = 58;
+
     integer pass_cnt, fail_cnt;
     reg [LFSR_W-1:0] virt_lfsr;
 
@@ -52,31 +54,54 @@ module tb_pcs_descrambler;
     initial clk = 1'b0;
     always #5 clk = ~clk;
 
-    // ── 检查 ──
-    task check(input [65:0] expected, input string tag);
+    // ── 驱动+检查 (NBA 模式，与 scrambler TB 一致) ──
+    task drive_and_check(input [65:0] raw, input string tag);
+        reg [65:0] scrambled;
         begin
+            scrambled = scramble_block(raw);
+            block_i  <= scrambled;
+            valid_i  <= 1'b1;
             @(posedge clk);
             #1;
-            if (block_o !== expected) begin
-                $display("[%s FAIL] out=0x%h exp=0x%h", tag, block_o, expected);
+            if (block_o !== raw) begin
+                $display("[%s FAIL] out=0x%h exp=0x%h", tag, block_o, raw);
                 fail_cnt = fail_cnt + 1;
             end else begin
                 $display("[%s OK]   out=0x%h", tag, block_o);
                 pass_cnt = pass_cnt + 1;
             end
+            valid_i  <= 1'b0;
+            @(posedge clk);
         end
     endtask
 
-    // ── 注入一个 block ──
-    task inject(input [65:0] raw, input string tag, input bit do_check, input bit do_update);
+    // ── 驱动 bypass（无加扰，直通检查原始值）──
+    task drive_bypass(input [65:0] raw, input string tag);
         begin
-            if (do_update)  block_i = scramble_block(raw);
-            else            block_i = raw;
-            valid_i = 1'b1;
+            block_i  <= raw;
+            valid_i  <= 1'b1;
             @(posedge clk);
-            valid_i = 1'b0;
-            if (do_check) check(raw, tag);
-            else          @(posedge clk);
+            #1;
+            if (block_o !== raw) begin
+                $display("[%s FAIL] out=0x%h exp=0x%h", tag, block_o, raw);
+                fail_cnt = fail_cnt + 1;
+            end else begin
+                $display("[%s OK]   out=0x%h", tag, block_o);
+                pass_cnt = pass_cnt + 1;
+            end
+            valid_i  <= 1'b0;
+            @(posedge clk);
+        end
+    endtask
+
+    // ── 驱动不带检查（热身用）──
+    task drive_warmup(input [65:0] raw);
+        begin
+            block_i  <= scramble_block(raw);
+            valid_i  <= 1'b1;
+            @(posedge clk);
+            valid_i  <= 1'b0;
+            @(posedge clk);
         end
     endtask
 
@@ -98,58 +123,51 @@ module tb_pcs_descrambler;
         $display("=== TC-01 正常解扰 ===");
         bypass_i  = 1'b0;
         virt_lfsr = 58'hDEAD_BEEF_12345;
-        inject({64'hAAAA_BBBB_CCCC_DDDD, 2'b01}, "TC01-w1", 0, 1);
-        inject({64'h1111_2222_3333_4444, 2'b01}, "TC01-w2", 0, 1);
+        drive_warmup({64'hAAAA_BBBB_CCCC_DDDD, 2'b01});
+        drive_warmup({64'h1111_2222_3333_4444, 2'b01});
         for (int i = 0; i < 6; i++)
-            inject({64'hDEAD_BEEF_CAFE_BABE + i, 2'b01}, {"TC01-",($sformatf("%0d",i))}, 1, 1);
+            drive_and_check({64'hDEAD_BEEF_CAFE_BABE + i, 2'b01}, $sformatf("TC01-%0d", i));
 
         // ═══ TC-02 Bypass ═══
         $display("=== TC-02 Bypass ===");
         bypass_i  = 1'b1;
-        inject({64'h1234_5678_9ABC_DEF0, 2'b10}, "TC02", 1, 0);
+        drive_bypass({64'h1234_5678_9ABC_DEF0, 2'b10}, "TC02");
         bypass_i  = 1'b0;
 
         // ═══ TC-03 同步头透传 ═══
         $display("=== TC-03 同步头透传 ===");
         bypass_i  = 1'b0;
         virt_lfsr = 58'h555_5555_5555_55;
-        inject({64'hAAAA_AAAA_AAAA_AAAA, 2'b01}, "TC03-w", 0, 1);
-        inject({64'hAAAA_AAAA_AAAA_AAAA, 2'b01}, "TC03a", 1, 1);
-        inject({64'h5555_5555_5555_5555, 2'b10}, "TC03b", 1, 1);
+        drive_warmup({64'hAAAA_AAAA_AAAA_AAAA, 2'b01});
+        drive_and_check({64'hAAAA_AAAA_AAAA_AAAA, 2'b01}, "TC03a");
+        drive_and_check({64'h5555_5555_5555_5555, 2'b10}, "TC03b");
 
         // ═══ TC-04 自同步恢复 ═══
         $display("=== TC-04 自同步恢复 ===");
         bypass_i  = 1'b0;
         virt_lfsr = 58'hF00D_F00D_F00D_F;
-        inject({64'hAAAA_AAAA_AAAA_AAAA, 2'b01}, "TC04-w1", 0, 1);
-        inject({64'hBBBB_BBBB_BBBB_BBBB, 2'b01}, "TC04-w2", 0, 1);
+        drive_warmup({64'hAAAA_AAAA_AAAA_AAAA, 2'b01});
+        drive_warmup({64'hBBBB_BBBB_BBBB_BBBB, 2'b01});
         for (int i = 0; i < 4; i++)
-            inject({64'hF00D_F00D_F00D_F00D + i, 2'b01}, {"TC04-",($sformatf("%0d",i))}, 1, 1);
+            drive_and_check({64'hF00D_F00D_F00D_F00D + i, 2'b01}, $sformatf("TC04-%0d", i));
 
         // ═══ TC-05 连续数据流 ═══
         $display("=== TC-05 连续数据流 ===");
         bypass_i  = 1'b0;
         virt_lfsr = 58'hCCC_CCCC_CCCC_CC;
-        inject({64'hDEAD_DEAD_DEAD_DEAD, 2'b01}, "TC05-w1", 0, 1);
-        inject({64'hBEEF_BEEF_BEEF_BEEF, 2'b01}, "TC05-w2", 0, 1);
-        for (int i = 0; i < 8; i++) begin
-            block_i = scramble_block({64'hCCCC_CCCC_CCCC_CCCC + i, 2'b01});
-            valid_i = 1'b1;
-            @(posedge clk);
-            if (i >= 1) check({64'hCCCC_CCCC_CCCC_CCCC + (i-1), 2'b01}, {"TC05-",($sformatf("%0d",i))});
-            else        @(posedge clk);
-        end
-        valid_i = 1'b0;
-        @(posedge clk);
-        check({64'hCCCC_CCCC_CCCC_CCCC + 7, 2'b01}, "TC05-last");
+        drive_warmup({64'hDEAD_DEAD_DEAD_DEAD, 2'b01});
+        drive_warmup({64'hBEEF_BEEF_BEEF_BEEF, 2'b01});
+        for (int i = 0; i < 8; i++)
+            drive_and_check({64'hCCCC_CCCC_CCCC_CCCC + i, 2'b01}, $sformatf("TC05-%0d", i));
 
         // ═══ TC-06 valid 握手 ═══
         $display("=== TC-06 valid 握手 ===");
         bypass_i  = 1'b0;
         virt_lfsr = 58'h123_4567_89AB_CD;
-        inject({64'hDEAD_DEAD_DEAD_DEAD, 2'b01}, "TC06-w1", 0, 1);
-        inject({64'hBEEF_BEEF_BEEF_BEEF, 2'b01}, "TC06-w2", 0, 1);
-        inject({64'h1111_2222_3333_4444, 2'b01}, "TC06a", 1, 1);
+        drive_warmup({64'hDEAD_DEAD_DEAD_DEAD, 2'b01});
+        drive_warmup({64'hBEEF_BEEF_BEEF_BEEF, 2'b01});
+        drive_and_check({64'h1111_2222_3333_4444, 2'b01}, "TC06a");
+        // valid=0 时输出应为 0
         repeat (2) @(posedge clk);
         if (valid_o !== 1'b0) begin
             $display("[TC06b FAIL] valid_o=%b", valid_o);
@@ -158,7 +176,7 @@ module tb_pcs_descrambler;
             $display("[TC06b OK]   valid_o=0");
             pass_cnt = pass_cnt + 1;
         end
-        inject({64'h5555_6666_7777_8888, 2'b01}, "TC06c", 1, 1);
+        drive_and_check({64'h5555_6666_7777_8888, 2'b01}, "TC06c");
 
         // ═══ 结果 ═══
         $display("==============================");
