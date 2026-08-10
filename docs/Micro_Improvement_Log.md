@@ -751,3 +751,41 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **约束描述** | 当 TB 采用"设数据→检查→去断言"驱动模式时，SVA 在去断言周期（valid 由 1→0）采样到旧数据，而 DUT 已寄存新值（0），导致 SVA 误报 mismatch。即使加 `&& rx_valid_ext_i` 条件仍会在去断言后一周期误报 |
 | **缓解措施** | 数据通路正确性由 TB 显式检查覆盖；RTL 层 SVA 仅保留结构断言（mode 编码、tx 透传、reset 清零）。若需数据通路 SVA，应在 TB 中保持 valid 稳定或加 `disable iff` 跳过去断言边沿 |
 | **关联** | LL-018 (SVA 时钟标注), MI-020 |
+
+---
+
+## MI-019: Detailed_Design.md 补充 §9 PMA 接口规格
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | MI-019 |
+| **类别** | 设计文档完善 |
+| **触发场景** | Phase 4 Batch 2 启动前，DD 仅含 PCS 层（§1~§8）和 MAC 层，缺失 Plan 引用的 §9 PMA 章节 |
+| **改进描述** | 基于 Xilinx UG578 GTYE4_CHANNEL 文档 + Phase4_Development_Plan.md，为 4 个 PMA 模块编写接口规格并追加到 Detailed_Design.md 末尾：§9.1 pma_reset_controller（6态FSM、端口列表、状态转移条件、时序图）、§9.2 pma_gtys_wrapper（GTYE4_CHANNEL 封装、32-bit @322.265MHz、TX/RX 端口映射）、§9.3 pma_loopback_mux（4模式MUX、数据通路图）、§9.4 pma_link_monitor（link_up/down、误码计数、失锁统计、状态寄存器） |
+| **关联** | MI-018 (B.1 开发), MI-020 (B.3 开发), MI-021 (B.2 开发) |
+
+---
+
+## MI-021: pma_gtys_wrapper GTYE4 行为模型 TDD 开发
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | MI-021 |
+| **类别** | RTL 开发流程 |
+| **触发场景** | Phase 4 Batch 2 开发 WBS-4-B.2 pma_gtys_wrapper 模块 |
+| **改进描述** | 按 TDD 三段式完成 GTYE4_CHANNEL 行为模型封装：RED(stub全0+TB FAIL 5/6)→GREEN(GTYE4行为模型包含PLL锁定、TX/RX resetdone FSM、TX握手、RX LFSR数据生成，PASS 6/6)→REFACTOR(7条SVA+3条cover，PASS 6/6 0 SVA error)。commit: 3f55283。因 GTYE4_CHANNEL 为加密 primitive 无法在 XSim 中例化，采用行为模型替代 |
+| **关键经验** | 1) TB 端口的 `.name()` 隐式匹配在 DUT 端口名含 `_i`/`_o` 后缀时失效，需改为显式 `.port(signal)` 连接；2) `task` 内 `@(posedge clk)` + 输出参数在 XSim 中存在时序问题，改为内联 `while` 循环直接等待；3) SVA `$rose()` 在 XSim 2020.2 中需替换为 `!$past(sig,,,@(posedge clk)) && sig` 显式时钟；4) XSim 2020.2 `cover property` 仅产生警告不阻塞仿真 |
+| **关联** | MI-018 (B.1 TDD), LL-018 (SVA 约束), LL-020 (B.2 工具约束) |
+
+---
+
+## LL-020: XSim task 输出参数 + 显式端口连接约束（pma_gtys_wrapper）
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | LL-020 |
+| **类别** | 验证工具约束 |
+| **触发场景** | 为 pma_gtys_wrapper 编写自检测 TB，使用 `task automatic wait_for(output logic ok, input logic cond, input int max)` 封装等待逻辑 |
+| **约束描述** | 1) `task` 内 `@(posedge clk); #1;` + 输出参数 `ok=cond` 赋值后，调用方 `if (!ok)` 读取到旧值（0），导致 TC-001 在 tx_resetdone 已为 1 时仍报 FAIL；2) 改为内联 `while(cond && cnt<max) @(posedge clk) #1; cnt++;` 循环直接检查条件，消除 task 输出参数跨时钟域传播问题；3) `.*` 隐式端口连接在 DUT 端口后缀（`_i`/`_o`）与 TB 信号名不匹配时静默失败，必须用显式 `.port(signal)` 连接 |
+| **缓解措施** | TB 中用内联 while 循环替代 task 输出参数；DUT 例化始终用显式端口映射 |
+| **关联** | LL-018 (task vs function), MI-021 |
