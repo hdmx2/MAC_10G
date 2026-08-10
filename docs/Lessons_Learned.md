@@ -2,12 +2,14 @@
 AIGC:
     Label: "1"
     ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f44e2c3c920711f18e22525400f8a581
-    ReservedCode1: AWTmkRPnPgq/zq4WxYOd6JtazMnV79YNQZcofwgGxuH0AMZfFaloiMxCiK3TAy6VWM6TBeqJRGWLxFtAkF5mJwSiXJEqeBtuwuQUUt6VvVLg5HQ4J7AKYPvS0ktYNScHTeUBIdzQrOBDJ+mzeEgTyTVgB1898xVQSpbWe6/S+UiOt5Yn2bIHNqvgmyY=
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_d2129a29944911f1bcfc525400e6dd8f
+    ReservedCode1: lxWbP6wKbe55HtWyZXWljLmeYLR/yaojN7LqITKOskIRleUyaw/jV4MP7Ml5nq+c/WQot2h45ex1CDHtZQhIGewUh/Nu/bGfMoAoeBveB7B+Aow42vzrZkVis76DFQsUfkVTbObXfV48I+ka3L0ykNuOT2R02HeXkMzhlX+Ms13nu4jtQeZGERWzJnY=
     ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f44e2c3c920711f18e22525400f8a581
-    ReservedCode2: AWTmkRPnPgq/zq4WxYOd6JtazMnV79YNQZcofwgGxuH0AMZfFaloiMxCiK3TAy6VWM6TBeqJRGWLxFtAkF5mJwSiXJEqeBtuwuQUUt6VvVLg5HQ4J7AKYPvS0ktYNScHTeUBIdzQrOBDJ+mzeEgTyTVgB1898xVQSpbWe6/S+UiOt5Yn2bIHNqvgmyY=
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_d2129a29944911f1bcfc525400e6dd8f
+    ReservedCode2: lxWbP6wKbe55HtWyZXWljLmeYLR/yaojN7LqITKOskIRleUyaw/jV4MP7Ml5nq+c/WQot2h45ex1CDHtZQhIGewUh/Nu/bGfMoAoeBveB7B+Aow42vzrZkVis76DFQsUfkVTbObXfV48I+ka3L0ykNuOT2R02HeXkMzhlX+Ms13nu4jtQeZGERWzJnY=
 ---
+
+
 
 # Lessons Learned（经验教训）文档
 
@@ -634,5 +636,26 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 
 ---
 
-**Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) = 共 17 条**
+## LL-017: TB 阻塞赋值导致 always_comb 竞态 + valid 时序错位致全 FAIL
+
+**严重性**: Medium  
+**关联模块**: WBS-3.3 pcs_descrambler  
+**关联 commit**: GREEN `e9b5294`
+
+**现象**: 原 descrambler TB 使用阻塞赋值 `block_i = scramble_block(raw)` + `valid_i = 1'b1`，检查逻辑在 `valid_i=0` 后才 `@(posedge clk)` 读取 block_o，导致 DUT 输出全零，24 项检查全 FAIL（PASS=0/FAIL=24）。
+
+**根因**: 两个正交问题叠加——(1) TB 的 `inject` task 在 `@(posedge clk)` 后将 `valid_i=0`（阻塞赋值），然后调用 `check` 任务 `@(posedge clk)` 读取输出；此时 DUT 采样到 valid_i=0 并清零 block_o；(2) TB 在使用阻塞赋值时 `always_comb` 存在竞态风险，DUT 可能读到 X 值。
+
+**解决方案**: 参照 scrambler TB，将驱动改为 NBA 模式：`block_i <= scrambled; valid_i <= 1'b1; @(posedge clk); #1; // check; valid_i <= 1'b0; @(posedge clk);`。检查必须在 `valid_i=0` 的 NBA 驱动之前完成，确保读取的是上拍 valid_i=1 时的寄存器输出。
+
+**教训**: (1) XSim 环境下 TB 必须用 NBA `<=` 驱动 DUT 输入，避免 always_comb 竞态；(2) 检查时机必须对齐寄存器输出延迟：block_o 在 `valid_i=1` 的那一拍被寄存器捕获，下一拍才可读；(3) 在完整 TB 模板存在（scrambler TB）时，优先复用已验证的驱动模式而非从零编写。
+
+---
+
+> **版本**: V1.4 | 2026-08-10（Phase 4 descrambler 完成后新增）
+
+---
+
+**Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) + Phase 4 descrambler 新增 1 条 (LL-017) = 共 18 条**
+*（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*

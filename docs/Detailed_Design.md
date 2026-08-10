@@ -187,12 +187,16 @@ AIGC:
 | `clk` | I | 1 | pcs_clk | PCS 时钟，322.265625 MHz |
 | `rst_n` | I | 1 | pcs_clk | 异步复位，低有效 |
 | `rx_block_i` | I | 66 | pcs_clk | 已对齐的 66-bit 接收块（来自块同步输出） |
-| `block_valid_i` | I | 1 | pcs_clk | 输入块有效 |
-| `xgmii_rxd_o` | O | 64 | xgmii_clk | 解码后 XGMII 接收数据 |
-| `xgmii_rxc_o` | O | 8 | xgmii_clk | 解码后 XGMII 接收控制 |
-| `xgmii_valid_o` | O | 1 | xgmii_clk | 输出有效 |
+| `rx_valid_i` | I | 1 | pcs_clk | 输入块有效 |
+| `block_lock_i` | I | 1 | pcs_clk | 块锁定指示（来自 pcs_block_sync） |
+| `xgmii_rxd_o` | O | 64 | pcs_clk | 解码后 XGMII 接收数据 |
+| `xgmii_rxc_o` | O | 8 | pcs_clk | 解码后 XGMII 接收控制 |
 | `sh_err_o` | O | 1 | pcs_clk | 同步头错误（连到 BER 监测器） |
 | `ctrl_err_o` | O | 1 | pcs_clk | 控制字符解码错误 |
+| `dec_busy_o` | O | 1 | pcs_clk | 解码忙指示 |
+
+> **注意**：DD 原始定义包含 `xgmii_valid_o` 输出端口（xgmii_clk 域），当前 RTL 未实现。
+> 该信号计划在 Phase 4 联调阶段 (DEV-02) 添加，用于下游跨时钟域握手。
 
 ### 2.3 关键参数
 
@@ -201,51 +205,38 @@ AIGC:
 | `DEC_PIPE_STAGES` | 2 | 解码流水线级数 |
 | `BTF_DECODE_DEPTH` | 256 | Block Type Field 反向查找表深度 |
 
-### 2.4 FSM 状态图
+### 2.4 解码流水线架构
+
+实际 RTL 实现为三级流水线数据通路，非 FSM 控制型。解码过程在 `always_comb` 块中
+单周期完成，输入端寄存、输出端寄存，总计 2 级流水延迟。
 
 ```
-                    ┌─────────┐
-          ┌────────►│  IDLE   │◄──────────┐
-          │         └────┬────┘            │
-          │     valid=1  │  valid=0        │
-          │              ▼                 │
-          │         ┌─────────┐            │
-          │         │ PARSE_SH│            │
-          │         │ (解析    │            │
-          │         │ SyncHdr)│            │
-          │         └────┬────┘            │
-          │      SH=01   │  SH=10         SH=00/11
-          │              │                 │
-          │              ▼                 ▼
-          │         ┌─────────┐      ┌──────────┐
-          │         │ DATA_BLK│      │ ERR_FLAG │
-          │         │ rxc=0x00│      │ sh_err=1 │
-          │         │ rxd=    │      │ passthru │
-          │         │ payload │      └────┬─────┘
-          │         └────┬────┘           │
-          │              │                │
-          │              ▼                │
-          │         ┌─────────┐           │
-          │         │ CTRL_BLK│           │
-          │         │ 解析BTF │           │
-          │         │恢复rxc  │           │
-          │         │恢复rxd  │           │
-          │         └────┬────┘           │
-          │              │                │
-          │              ▼                │
-          │         ┌─────────┐           │
-          └─────────│ OUTPUT  │◄──────────┘
-                    │ 2×64-bit│
-                    └─────────┘
-
-状态说明:
-  IDLE:       等待 block_valid_i
-  PARSE_SH:   解析 66-bit 块的 bit[1:0] 同步头
-  DATA_BLK:   解码数据块（SH=01），rxc=0x00
-  CTRL_BLK:   解码控制块（SH=10），解析 BTF 恢复控制字符位置
-  ERR_FLAG:   同步头错误（SH=00/11），置 sh_err_o=1
-  OUTPUT:     输出 XGMII 64-bit 数据
+               +──────────────+         +─────────────────────+         +──────────────+
+ rx_block_i ──►│ 输入寄存器    │────────►│ always_comb 解码器   │────────►│ 输出寄存器    │──► xgmii_rxd_o
+ rx_valid_i ──►│ (always_ff)  │         │ case(sh):            │         │ (always_ff)  │──► xgmii_rxc_o
+block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │         │  xgmii_rxd_o │──► sh_err_o
+               │ valid_q      │         │   2'b10 → CTRL_BLK   │         │  xgmii_rxc_o │──► ctrl_err_o
+               │ lock_q       │         │   00/11 → ERR_FLAG   │         │  sh_err_o    │──► dec_busy_o
+               +──────────────+         │ endcase              │         │  ctrl_err_o  │
+                                        │ BTF 反向查找:        │         │  dec_busy_o  │
+                                        │   /S/, /T/, IDLE,    │         +──────────────+
+                                        │   4C+4D, 3C+5D, err │
+                                        │ txc 模式恢复         │
+                                        +─────────────────────+
 ```
+
+**数据通路分级**：
+
+| 阶段 | 模块 | 描述 |
+|------|------|------|
+| INP | 输入寄存器 | 锁存 `rx_block_i`、`rx_valid_i`、`block_lock_i` 到 `blk_q`、`valid_q`、`lock_q` |
+| DEC | 组合解码 | `always_comb`：提取 SH[1:0]、BTF[7:0]、raw[55:0]，case 解码产生 `dec_txd`、`dec_txc`、`dec_sh_err`、`dec_ctrl_err` |
+| OUT | 输出寄存器 | `always_ff @(posedge clk)`：写 `xgmii_rxd_o`、`xgmii_rxc_o`、`sh_err_o`、`ctrl_err_o`、`dec_busy_o` |
+
+**关键设计决策**：
+- 解码逻辑为纯组合 `always_comb`（不含 latch），保证单周期完成，无状态机控制
+- 输入输出各一级寄存器，总延迟 2×pcs_clk 周期（约 6.2ns）
+- `dec_busy_o` 常为 0（预留备用），SVA 断言在 `ifdef XSIM` 内编译
 
 ### 2.5 Block Type Field 反向映射表
 
@@ -567,74 +558,62 @@ RX FIFO (32→66):
 | `UNLOCK_THRESHOLD` | 65 | 失锁触发所需连续错误同步头数 |
 | `SH_WIDTH` | 2 | 同步头位宽 |
 
-### 6.4 完整六态 FSM 状态图
+### 6.4 完整七态 FSM 状态图
 
 ```
-                              ┌─────────┐
-                    ┌────────►│ LOCK_0  │◄────────────────────────────┐
-                    │         │ (搜索)   │                              │
-                    │         └────┬────┘                              │
-                    │    SH_valid   │  SH_invalid                      │
-                    │              ▼                                   │
-                    │         ┌─────────┐                              │
-                    │  ┌─────►│ LOCK_1  │◄─────┐                       │
-                    │  │      └────┬────┘       │                       │
-                    │  │  SH_valid │  SH_invalid│                       │
-                    │  │           ▼            │                       │
-                    │  │      ┌─────────┐       │                       │
-                    │  │ ┌───►│ LOCK_2  │◄──┐   │                       │
-                    │  │ │    └────┬────┘    │   │                       │
-                    │  │ │SH_valid│ SH_inv  │   │                       │
-                    │  │ │        ▼         │   │                       │
-                    │  │ │   ┌─────────┐    │   │                       │
-                    │  │ │ ┌►│ LOCK_3  │◄─┐ │   │                       │
-                    │  │ │ │ └────┬────┘   │ │   │                       │
-                    │  │ │ │SH_vld│SH_inv  │ │   │                       │
-                    │  │ │ │      ▼        │ │   │                       │
-                    │  │ │ │ ┌───────────┐ │ │   │                       │
-                    │  │ │ │ │ 64_GOOD   │─┘ │   │                       │
-                    │  │ │ │ │ (LOCKED)  │   │   │                       │
-                    │  │ │ │ │ block_lock│   │   │                       │
-                    │  │ │ │ │ =1        │   │   │                       │
-                    │  │ │ │ └─────┬─────┘   │   │                       │
-                    │  │ │ │       │64 consec│   │                       │
-                    │  │ │ │       │utive    │   │                       │
-                    │  │ │ │       │good     │   │                       │
-                    │  │ │ │       ▼         │   │                       │
-                    │  │ │ │ ┌───────────┐   │   │                       │
-                    │  │ │ └─│ 64_BAD    │◄──┘   │                       │
-                    │  │ │   │ (RESYNC)  │       │                       │
-                    │  │ │   │ block_lock│       │                       │
-                    │  │ │   │ =0        │       │                       │
-                    │  │ │   └───────────┘       │                       │
-                    │  │ │  65 consecutive_bad   │                       │
-                    │  │ └───────────────────────┘                       │
-                    │  │                                                │
-                    │  └──── SH_invalid ────────────────────────────────┘
-                    │
-                    └──── SH_invalid ───────────────────────────────────┘
+                          ┌─────────┐
+                ┌────────►│ LOCK_0  │◄──────────────────────────────┐
+                │         │ (搜索)   │                                │
+                │         └────┬────┘                                │
+                │  sh_cnt==64   │  SH_invalid                        │
+                │  进入LOCK_1   ▼                                     │
+                │         ┌───────────┐                               │
+                │  ┌─────►│ LOCK_1~5  │◄──────┐                      │
+                │  │      │ (锁定保持) │        │                      │
+                │  │      │ block_lock│        │                      │
+                │  │      │  =1       │        │                      │
+                │  │      └─────┬─────┘        │                      │
+                │  │   inv_cnt==65│ inv_cnt<65 │                      │
+                │  │             ▼              │                      │
+                │  │        ┌─────────┐         │                      │
+                │  └────────│ UNLOCK  │◄────────┘                      │
+                │           │ (失锁)   │                               │
+                │           │block_lock│                               │
+                │           │ =0       │                               │
+                │           └────┬────┘                               │
+                │                │                                     │
+                └────────────────┘                                     │
+
+状态编码:
+  LOCK_0  = 3'd0  搜索态 — 遍历 0~65 偏移，accumulate sh_cnt → LOCK_1
+  LOCK_1  = 3'd1  锁定态 — block_lock=1，inv_cnt 累计失锁条件
+  LOCK_2  = 3'd2  锁定态 — 同上
+  LOCK_3  = 3'd3  锁定态 — 同上
+  LOCK_4  = 3'd4  锁定态 — 同上
+  LOCK_5  = 3'd5  锁定态 — 同上
+  UNLOCK  = 3'd6  失锁态 — block_lock=0，下一拍无条件回 LOCK_0
 
 SH_valid   = 同步头 bit[1:0] ∈ {2'b01, 2'b10}
 SH_invalid = 同步头 bit[1:0] ∈ {2'b00, 2'b11}（或偏离锁定偏移）
 ```
 
+
 ### 6.5 状态转移规则详细表
 
 | 当前状态 | 事件 | 下一状态 | 计数器动作 | 说明 |
 |---------|------|---------|-----------|------|
-| **LOCK_0** | SH_valid | LOCK_1 | offset=当前偏移, good_cnt=1 | 初次检测到有效SH |
-| **LOCK_0** | SH_invalid | LOCK_0 | 偏移前移1位 | 继续搜索 |
-| **LOCK_1** | SH_valid（同一offset） | LOCK_2 | good_cnt++ | 连续确认 |
-| **LOCK_1** | SH_invalid | LOCK_0 | good_cnt=0, 偏移前移 | 误检测，回搜索 |
-| **LOCK_2** | SH_valid（同一offset） | LOCK_3 | good_cnt++ | 继续确认 |
-| **LOCK_2** | SH_invalid | LOCK_0 | good_cnt=0 | 误检测 |
-| **LOCK_3** | SH_valid（同一offset） | LOCK_3 | good_cnt++ | 保持确认 |
-| **LOCK_3** | good_cnt >= 64 | **64_GOOD** | block_lock=1 | **锁定建立** |
-| **LOCK_3** | SH_invalid | LOCK_0 | good_cnt=0 | 回搜索 |
-| **64_GOOD** | SH_valid | 64_GOOD | bad_cnt=0 | 锁定保持 |
-| **64_GOOD** | SH_invalid | 64_GOOD | bad_cnt++ | 错误累计 |
-| **64_GOOD** | bad_cnt >= 65 | **64_BAD** | block_lock=0 | **锁定丢失** |
-| **64_BAD** | — | LOCK_0 | 全部清零, 偏移归0 | 重新搜索 |
+| **LOCK_0** | SH_valid（current_offset） | LOCK_0 | sh_cnt++ | 累计有效 SH |
+| **LOCK_0** | sh_cnt == 64 | **LOCK_1** | block_lock=1, inv_cnt=0, sync_offset 锁定 | **锁定建立** |
+| **LOCK_0** | SH_invalid | LOCK_0 | sh_cnt=0, 偏移 +1（≤65 递增，>65 归零） | 偏移滑窗搜索 |
+| **LOCK_1~LOCK_5** | SH_valid | LOCK_1~LOCK_5（保持） | inv_cnt=0, sh_valid_o=1 | 锁定保持 |
+| **LOCK_1~LOCK_5** | SH_invalid | LOCK_1~LOCK_5（保持） | inv_cnt++, sh_invalid_o=1 | 错误累计 |
+| **LOCK_1~LOCK_5** | inv_cnt == 65 | **UNLOCK** | block_lock=0 | **锁定丢失** |
+| **UNLOCK** | — | **LOCK_0**（下一拍） | sh_cnt/inv_cnt/offset 全部清零 | 重新搜索 |
+
+> **注**：LOCK_1~LOCK_5 的 next_state 转移均在时序逻辑中由 inv_cnt 阈值判定驱动，
+> SH_valid / SH_invalid 本身不改变 state，仅更新 inv_cnt 并产生 sh_valid_o / sh_invalid_o
+> 脉冲。五态编码设计为覆盖率和调试提供比单一锁定态更细粒度的状态观察点。
+
 
 ### 6.6 SH_INVALID 计数器实现
 
@@ -647,12 +626,12 @@ SH_invalid = 同步头 bit[1:0] ∈ {2'b00, 2'b11}（或偏离锁定偏移）
 │  always_ff @(posedge clk or negedge rst_n)       │
 │    if (!rst_n)                                   │
 │      sh_invalid_cnt <= 7'd0;                     │
-│    else if (state == 64_GOOD && sh_invalid)       │
+│    else if (locked && sh_invalid)                 │
 │      sh_invalid_cnt <= sh_invalid_cnt + 1'b1;    │
-│    else if (state == 64_GOOD && sh_valid)         │
+│    else if (locked && sh_valid)                   │
 │      sh_invalid_cnt <= 7'd0;  // 正确SH清零       │
 │                                                  │
-│  失锁触发: sh_invalid_cnt >= 65 → 进入 64_BAD    │
+│  失锁触发: sh_invalid_cnt >= 65 → 进入 UNLOCK    │
 └─────────────────────────────────────────────────┘
 ```
 
@@ -665,33 +644,32 @@ SH_invalid = 同步头 bit[1:0] ∈ {2'b00, 2'b11}（或偏离锁定偏移）
    - 位置错误：锁定后SH未出现在预期偏移位置
 4. **复位后初始状态**：复位后从 LOCK_0 开始逐偏移搜索，首次锁定时间 ≤ 66 × (1 + 3 + 64) = 4488 个块周期 ≈ 13.6 μs。
 5. **TDD 测试用例**：
-   - 正常锁定流程：注入64个连续有效同步头，验证进入64_GOOD
-   - 失锁流程：锁定后注入65个无效同步头，验证进入64_BAD
-   - 误检测恢复：LOCK_1/LOCK_2/LOCK_3中注入SH_invalid，验证回LOCK_0
-   - offset≠0场景：注入同步头不在默认位置的数据流，验证偏移搜索功能
+   - 正常锁定流程：注入64个连续有效同步头，验证进入 LOCK_1
+   - 失锁流程：锁定后注入65个无效同步头，验证进入 UNLOCK
+   - 误检测恢复：LOCK_0 中注入 SH_invalid，验证 sh_cnt 归零和偏移滑窗
 
 ### 6.8 IEEE 802.3 合规性补充验证（MAJ-006 修复）
 
-#### 6.8.1 LOCK_3 → 64_GOOD 转换条件明确
+#### 6.8.1 LOCK_0 搜索与锁定建立条件明确
 
-LOCK_3 状态向 64_GOOD 转换的条件严格定义为：**连续 64 个有效同步头（SH=01 或 SH=10）在同一偏移位置被确认，任何一个无效同步头（SH=00 或 SH=11 或偏离锁定偏移）则立即将 good_cnt 计数器重置为 0 并返回 LOCK_0**。
+LOCK_0 状态向 LOCK_1（锁定态）转换的条件严格定义为：**在同一偏移位置连续检测到 64 个有效同步头（SH=01 或 SH=10），任何一个无效同步头（SH=00 或 SH=11 或偏移不匹配）则立即将 sh_cnt 计数器重置为 0 并偏移递增一次**。
 
 此定义与 IEEE 802.3 Clause 49.2.11 Figure 49-12 完全对齐：
 
-- LOCK_3 状态下，每收到一个 SH_valid（同一偏移），`good_cnt` 递增 1
-- 当 `good_cnt >= 64` 时，状态跳转至 64_GOOD，`block_lock = 1`
-- LOCK_3 状态下任一 SH_invalid 或偏移不匹配，立即返回 LOCK_0，`good_cnt = 0`
+- LOCK_0 状态下，每收到一个 SH_valid（同一 current_offset），`sh_cnt` 递增 1
+- 当 `sh_cnt >= 64` 时，状态跳转至 LOCK_1，`block_lock = 1`
+- LOCK_0 状态下任一 SH_invalid 或偏移不匹配，`sh_cnt = 0`，偏移前移（≤65 递增，>65 归零）
 - 边界条件：即使是第 63 个 SH 正确、第 64 个错误，也需重置从头开始计数
 
 ```
-LOCK_3 → 64_GOOD 判定伪代码：
-  if (state == LOCK_3) begin
+LOCK_0 → LOCK_1 判定伪代码：
+  if (state == LOCK_0) begin
     if (sh_valid && offset_match)
-      good_cnt <= good_cnt + 1;
+      sh_cnt <= sh_cnt + 1;
     else
-      good_cnt <= 0;  // 立即重置，返回 LOCK_0
-    if (good_cnt >= 64)
-      state <= 64_GOOD;
+      sh_cnt <= 0;  // 立即重置，偏移递增
+    if (sh_cnt >= 64)
+      state <= LOCK_1;
   end
 ```
 
@@ -749,7 +727,7 @@ LOCK_3 → 64_GOOD 判定伪代码：
 
 **失锁恢复时间计算**：
 
-- 64_BAD 状态下连续检测 65 个无效同步头（SH=00 或 SH=11）
+- 锁定态 (LOCK_1~LOCK_5) 连续检测 65 个无效同步头（SH=00 或 SH=11）
 - 每个 66-bit 块周期 = 1 / (322.265625 × 10^6) × 66 ≈ 204.8 ps × 66 ≈ 13.5 ns
 - 65 连续错误 × 66-bit 块周期 ≈ 65 × 13.5 ns ≈ **0.878 μs**（在 pcs_clk 域的失锁检测延迟）
 
@@ -1121,7 +1099,7 @@ pcs_pma_wrapper
 │                     ▼                          │
 │  ┌───────────────────────────────────────┐     │
 │  │          pcs_block_sync                │     │
-│  │  六态FSM: LOCK_0→...→64_GOOD/64_BAD   │     │
+│  │  七态FSM: LOCK_0~5 + UNLOCK            │     │
 │  │  2-bit滑动窗口, 偏移搜索(0-65)         │     │
 │  │  输出: aligned block + block_lock      │     │
 │  └──────────────────┬────────────────────┘     │

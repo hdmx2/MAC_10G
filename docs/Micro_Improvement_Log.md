@@ -2,6 +2,17 @@
 AIGC:
     Label: "1"
     ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_d13abd0e944911f1a102525400826444
+    ReservedCode1: TbZongFnQpL6KLKRpi2/PGWnD7D7X70F+hSsVX+6NAN+4YbM+7j7vCLGqXbiqBrkIKKvbCextbsGdCY4Ne+q5NnAK/UM4O0pxBA6E1i1qLcf7pfBfRqj/Lhoiup5O0Fz3eAL7Jb+Cg2Ieg2DIWpkUu8BFQGo4Xim1OS1GLI9DfaC87lD7fT3Qq5oV/M=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_d13abd0e944911f1a102525400826444
+    ReservedCode2: TbZongFnQpL6KLKRpi2/PGWnD7D7X70F+hSsVX+6NAN+4YbM+7j7vCLGqXbiqBrkIKKvbCextbsGdCY4Ne+q5NnAK/UM4O0pxBA6E1i1qLcf7pfBfRqj/Lhoiup5O0Fz3eAL7Jb+Cg2Ieg2DIWpkUu8BFQGo4Xim1OS1GLI9DfaC87lD7fT3Qq5oV/M=
+---
+
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
     ProduceID: 6a1e3309750f109eb8339dada8fda70b_6dc5cb97934511f1bcfc525400e6dd8f
     ReservedCode1: 3Qh+zCaBfH9BxdNfcQn5cVipDRjdhBuNkzX1S5ABCn9G+xXrdsWR2q2/0PtyFoBuMNDt2JcKjm6QU7FMvTUTrQ7Qvckd5dVKxfAhJW93luH8lRFl5DzI7FysX04LDhgVIpdllHQEK3jpcxtuhpu3AKB2LfByDRUKqaamjc93uxO6Jl7LEtfA4bQYaMg=
     ContentPropagator: 001191440300708461136T1XGW3
@@ -645,3 +656,28 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
 *（内容由AI生成，仅供参考）*
+
+
+## MI-017: Phase 4 descrambler TDD 三段式开发 | 批次: 4 Batch 1 | 2026-08-10
+
+| 字段 | 内容 |
+|------|------|
+| **模块** | WBS-3.3 pcs_descrambler (自同步解扰器, G(x)=x^58+x^39+1) |
+| **关联 Issue** | 无前置 Issue（WBS-3.3 为 Phase 3 未启动项，纳入 Phase 4 Batch 1） |
+| **关联 commit** | RED: `29e6619` / GREEN: `e9b5294` / REFACTOR: `1b0dda8` |
+| **Step 1: 改进点选择** | 关键模块：PCS 层解扰器，与 scrambler 同构自同步 |
+| **Step 2: 增量测试** | RED: 1/24 (stub 全零输出) → GREEN: 24/24 → REFACTOR: 24/24 + 5 SVA OK |
+| **Step 3: 实施改进** | 64-bit 并行自同步解扰, descramble_bits[i]=s[57]^s[38], 同步头透传, SVA 5 条 assert |
+| **Step 4: 记录与审查** | commit `29e6619` (RED) / `e9b5294` (GREEN) / `1b0dda8` (REFACTOR); LL-017; 本条目 MI-017 |
+
+### 技术笔记
+- **与 scrambler 同构**：多项式 G(x)=x^58+x^39+1，解扰公式 descramble_bits[i]=s[57]^s[38]，LFSR 下一拍 s={s[56:0], block_i[2+i]}（由接收加扰数据驱动）
+- **NBA 驱动关键**：TB 必须用 `block_i <= scrambled` （非阻塞赋值）+ `@(posedge clk)` + `#1` 检查，避免 DUT `always_comb` 竞态读 X；原 TB 用阻塞赋值 + 检查在 valid_i=0 后导致全 FAIL
+- **SVA**: 5 条断言覆盖 bypass 直通(DS-01)、同步头透传(DS-02)、valid 握手(DS-03)、valid=0 清零(DS-04)、bypass LFSR 冻结(DS-05)，全部用 `|=>` + `$past(,,,@(posedge clk))` 匹配寄存器输出延迟
+
+### 改进效果
+| 指标 | RED | GREEN | REFACTOR |
+|------|-----|-------|----------|
+| TB PASS | 1/24 | 24/24 | 24/24 |
+| SVA assertions | 0 | 0 | 5 |
+| SVA errors | N/A | N/A | 0 |
