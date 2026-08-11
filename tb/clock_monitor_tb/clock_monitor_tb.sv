@@ -88,8 +88,7 @@ module clock_monitor_tb;
               "after reset: clk_lost=0, failsafe=0");
 
         // TC02: Normal toggling - no loss
-        toggle_clks(50);
-        wait_clks(MONITOR_PERIOD * CLK_LOST_THRESH + 20);
+        toggle_clks(MONITOR_PERIOD * CLK_LOST_THRESH + 30);
         check("TC02", clk_lost_o[1:0] == 2'b00 && failsafe_o == 1'b0,
               "normal toggling: no clock lost");
 
