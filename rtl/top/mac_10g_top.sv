@@ -1,26 +1,24 @@
 `timescale 1ns / 1ps
 //=============================================================================
-// mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 RED)
-// WBS-5-D.1 | TDD RED: 全模块实例化，预期端口/参数部分不匹配
+// mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 GREEN)
+// WBS-5-D.1 | TDD GREEN: 21-module integration, xvlog + xelab clean
 //
-// 实例化模块 (22 modules):
+// 实例化模块 (21 modules):
 //   1. reset_sync × 4                    (xgmii / pcs / s_axi / gt_ref)
 //   2. axis_if_tx / axis_if_rx
 //   3. cdc_async_fifo × 2               (TX / RX CDC)
 //   4. mac_core_10g                      (MAC Core)
 //   5. pcs_pma_wrapper                   (PCS + PMA chain)
-//   6. phy_adapt_10g                     (XGMII DDR→SDR)
-//   7. pma_gtys_wrapper                  (GTY behavioral)
-//   8. pma_link_monitor                  (link status)
-//   9. pma_reset_controller              (GTY reset FSM)
-//  10. axi_lite_if                       (AXI4-Lite slave)
-//  11. csr_reg_map                       (register map hub)
-//  12. mdio_master_45                    (Clause 45 MDIO)
-//  13. intr_ctrl                         (interrupt controller)
-//  14. stats_collector                   (statistics)
-//  15. wdt_hb_monitor                    (watchdog)
-//  16. thermal_protect                   (thermal)
-//  17. clock_monitor                     (clock monitor)
+//   6. pma_link_monitor                  (link status)
+//   7. pma_reset_controller              (GTY reset FSM)
+//   8. axi_lite_if                       (AXI4-Lite slave)
+//   9. csr_reg_map                       (register map hub)
+//  10. mdio_master_45                    (Clause 45 MDIO)
+//  11. intr_ctrl                         (interrupt controller)
+//  12. stats_collector                   (statistics)
+//  13. wdt_hb_monitor                    (watchdog)
+//  14. thermal_protect                   (thermal)
+//  15. clock_monitor                     (clock monitor)
 //
 // 时钟域 (5):
 //   xgmii_clk (156.25 MHz) — MAC Core / XGMII / adapter
