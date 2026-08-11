@@ -63,14 +63,16 @@ module tb_phy_adapt_10g;
 
         repeat(15) @(posedge xgmii_clk);
         rst_n = 1;
-        repeat(10) @(posedge xgmii_clk);
 
         // ============================================================
         // TC-01: Reset clears all outputs to known state
+        // (check immediately after reset release, before functional ops)
         // ============================================================
         @(posedge mac_clk); #1;
         `TC_CHECK(tx_valid_o == 0 && rx_ready_o == 0,
                   "Post-reset outputs are quiet (valid=0, ready=0)");
+
+        repeat(9) @(posedge xgmii_clk);
 
         // ============================================================
         // TC-02: TX SDR→DDR data forwarding — posedge data (low 32-bit)
@@ -111,20 +113,32 @@ module tb_phy_adapt_10g;
         // TC-06: RX DDR→SDR capture — assemble posedge+negedge
         // ============================================================
         rx_valid_i = 1'b0;
-        tx_ready_i = 1'b0;
+        tx_ready_i = 1'b1;  // enable MAC to accept TX data for TC-06~09
         repeat(5) @(posedge xgmii_clk);
 
-        @(posedge xgmii_clk);
+        // Race-free DDR: #1 after edge flushes NBA, then drive for next edge
+        @(negedge xgmii_clk);
+        #1;  // flush negedge NBA
         xgmii_rxd_i = 32'h1111_2222;
         xgmii_rxc_i = 4'hA;
-        @(negedge xgmii_clk);
+        @(posedge xgmii_clk);  // DUT pos_cap = 0x11112222
+        #1;  // flush posedge NBA
         xgmii_rxd_i = 32'h3333_4444;
         xgmii_rxc_i = 4'hB;
+        @(negedge xgmii_clk);  // DUT neg_cap = 0x33334444
+        // Clear data — prevent overwriting subsequent combine cycles
+        #1;
+        xgmii_rxd_i = 32'h0;
+        xgmii_rxc_i = 4'h0;
+        // Need one more posedge for pos_dly + combine = {0x11112222, 0x33334444}
+        @(posedge xgmii_clk);  // xgmii_rx_combined = 0x1111222233334444
 
-        repeat(10) @(posedge mac_clk);
+        // Pipeline latency from DDR capture to tx_data_o = 3 mac_clk cycles
+        // (capture pos+neg → pos_dly → combine → CDC s1 → CDC s2 → output)
+        repeat(3) @(posedge mac_clk);
         #1;
         `TC_CHECK(tx_data_o == 64'h1111_2222_3333_4444,
-                  "RX DDR→SDR assembled = {posedge[63:32], negedge[31:0]}");
+                  "RX DDR→SDR assembled = {posedge, negedge}");
 
         // ============================================================
         // TC-07: RX rxc mapping — 4-bit DDR → 8-bit SDR
@@ -163,7 +177,7 @@ module tb_phy_adapt_10g;
         // ============================================================
         $display("============================================================");
         $display("SUMMARY: PASS=%0d / FAIL=%0d / TOTAL=%0d", tc_pass, tc_fail, tc_total);
-        $display("RED phase — stub drives all 0, most TCs should FAIL.");
+        $display("GREEN phase — functional RTL, all TCs should PASS.");
         if (tc_pass == tc_total) $display("RESULT: PASS");
         else $display("RESULT: FAIL");
         $display("============================================================");
