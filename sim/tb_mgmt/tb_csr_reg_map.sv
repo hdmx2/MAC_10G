@@ -1,6 +1,6 @@
 //===========================================================================
 // Testbench:  tb_csr_reg_map
-// Phase:      GREEN — full register map, all TC should PASS
+// Phase:      REFACTOR — SVA + cover properties, regression verify
 //===========================================================================
 module tb_csr_reg_map;
 

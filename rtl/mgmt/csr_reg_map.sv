@@ -267,4 +267,83 @@ module csr_reg_map (
         end
     end
 
+`ifdef XSIM
+    //===================================================================
+    // SVA Assertions (REFACTOR)
+    //===================================================================
+    `define CSR_ASSERT(clk, rst, cond, msg) \
+        assert property (@(posedge clk) disable iff (!rst) (cond)) else $error("SVA FAIL: %s", msg)
+
+    // SVA-1: After reset, PCS_CTRL must be 0
+    `CSR_ASSERT(clk, rst_n, $past(rst_n,,,@(posedge clk)) && !$past(rst_n, 2,,@(posedge clk)) |-> pcs_regs[0] == 32'h0, "PCS_CTRL=0 after reset");
+
+    // SVA-2: PCS_VERSION never changes after reset is released
+    `CSR_ASSERT(clk, rst_n, $stable(pcs_regs[2]), "PCS_VERSION stable");
+
+    // SVA-3: RO PCS_STATUS write ignored — register file unchanged
+    logic [31:0] pcs_status_reg_before;
+    always_ff @(posedge clk) pcs_status_reg_before <= pcs_regs[1];
+    `CSR_ASSERT(clk, rst_n,
+        (in_pcs && bus_wr_en && pcs_idx == 6'd1)
+        |=>
+        pcs_regs[1] == $past(pcs_status_reg_before),
+        "RO PCS_STATUS write ignored");
+
+    // SVA-4: RO PCS_VERSION write ignored
+    `CSR_ASSERT(clk, rst_n,
+        (in_pcs && bus_wr_en && pcs_idx == 6'd2)
+        |=>
+        $stable(pcs_regs[2]),
+        "RO PCS_VERSION write ignored");
+
+    // SVA-5: Address decode mutual exclusion — at most one region active
+    `CSR_ASSERT(clk, rst_n,
+        $onehot0({in_pcs, in_pma, in_mdio, in_intr, in_stats}),
+        "address decode one-hot0");
+
+    // SVA-6: bus_rd_en with in_stats drives stats_csr_rd_en_o
+    `CSR_ASSERT(clk, rst_n,
+        bus_rd_en && in_stats |-> stats_csr_rd_en_o,
+        "stats read routed");
+
+    //===================================================================
+    // Cover Properties
+    //===================================================================
+    cover property (@(posedge clk) disable iff (!rst_n)
+        (in_pcs && bus_wr_en && pcs_idx == 6'd0 && bus_wr_data == 32'h5)
+        ##1 (in_pcs && bus_rd_en && pcs_idx == 6'd0 && bus_rd_data == 32'h5));
+    // COVER-1: PCS_CTRL write-read round-trip
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        (in_pma && bus_wr_en && pma_idx == 6'd0));
+    // COVER-2: PMA_CTRL write
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        mdio_start_o);
+    // COVER-3: MDIO command issued
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        (in_intr && bus_wr_en && bus_addr[7:2] == 6'd2)
+        ##1 (in_intr && bus_rd_en && bus_addr[7:2] == 6'd0));
+    // COVER-4: INTR SET then read STATUS
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        (in_intr && bus_wr_en && bus_addr[7:2] == 6'd3)
+        ##1 (in_intr && bus_rd_en && bus_addr[7:2] == 6'd0));
+    // COVER-5: INTR CLEAR then read STATUS
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        (in_stats && bus_rd_en));
+    // COVER-6: STATS region read
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        block_lock_i && pll_locked_i && link_up_i);
+    // COVER-7: All PCS_STATUS live flags asserted simultaneously
+
+    cover property (@(posedge clk) disable iff (!rst_n)
+        mdio_done_i && !mdio_err_i && mdio_rd_data_i != 32'h0);
+    // COVER-8: Successful MDIO read with data
+
+`endif
+
 endmodule
