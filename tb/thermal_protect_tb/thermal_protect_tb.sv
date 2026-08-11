@@ -93,7 +93,7 @@ module thermal_protect_tb;
         // TC02: Normal temperature — no alarm/throttle/shutdown
         tc = 2; err_cnt = 0;
         $display("[TC%0d] Normal temperature — no alarm", tc);
-        temp_i = 16'd600;  // 60.0°C, well below alarm
+        @(negedge clk); temp_i = 16'd600;  // 60.0°C, well below alarm
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b0) begin
@@ -110,7 +110,7 @@ module thermal_protect_tb;
         // TC03: Temperature crosses alarm threshold
         tc = 3; err_cnt = 0;
         $display("[TC%0d] Temperature crosses alarm threshold", tc);
-        temp_i = TEMP_ALARM + 16'd10;  // 86.0°C, above alarm
+        @(negedge clk); temp_i = TEMP_ALARM + 16'd10;  // 86.0°C, above alarm
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b1) begin
@@ -122,7 +122,7 @@ module thermal_protect_tb;
             err_cnt = err_cnt + 1;
         end
         // Return to normal
-        temp_i = 16'd600;
+        @(negedge clk); temp_i = 16'd600;
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b0) begin
@@ -135,7 +135,7 @@ module thermal_protect_tb;
         // TC04: Temperature crosses throttle threshold
         tc = 4; err_cnt = 0;
         $display("[TC%0d] Temperature crosses throttle threshold", tc);
-        temp_i = thresh_low_i + 16'd20;  // above throttle
+        @(negedge clk); temp_i = thresh_low_i + 16'd20;  // above throttle
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b1) begin
@@ -147,7 +147,7 @@ module thermal_protect_tb;
             err_cnt = err_cnt + 1;
         end
         // Return to normal (should clear all)
-        temp_i = 16'd600;
+        @(negedge clk); temp_i = 16'd600;
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b0 || throttle_o !== 1'b0) begin
@@ -162,7 +162,7 @@ module thermal_protect_tb;
         $display("[TC%0d] Temperature crosses shutdown threshold → latch", tc);
         rst_n = 1'b0; repeat(5) @(posedge clk); rst_n = 1'b1;  // fresh start
         repeat(2) @(posedge clk);
-        temp_i = TEMP_CRIT + 16'd30;  // 98.0°C, above critical
+        @(negedge clk); temp_i = TEMP_CRIT + 16'd30;  // 98.0°C, above critical
         repeat(20) @(posedge clk);
         #1;
         if (shutdown_o !== 1'b1) begin
@@ -170,7 +170,7 @@ module thermal_protect_tb;
             err_cnt = err_cnt + 1;
         end
         // Drop temperature below recover — shutdown MUST stay latched
-        temp_i = 16'd400;  // 40.0°C
+        @(negedge clk); temp_i = 16'd400;  // 40.0°C
         repeat(30) @(posedge clk);
         #1;
         if (shutdown_o !== 1'b1) begin
@@ -201,10 +201,10 @@ module thermal_protect_tb;
         tc = 6; err_cnt = 0;
         $display("[TC%0d] Hysteresis — temp oscillates near alarm threshold", tc);
         // Go above alarm
-        temp_i = TEMP_ALARM + 16'd20;
+        @(negedge clk); temp_i = TEMP_ALARM + 16'd20;
         repeat(20) @(posedge clk);
         // Drop to just below alarm but above recover
-        temp_i = TEMP_ALARM - 16'd20;  // 83.0°C (still above TEMP_RECOVER=75°C)
+        @(negedge clk); temp_i = TEMP_ALARM - 16'd20;  // 83.0°C (still above TEMP_RECOVER=75°C)
         repeat(20) @(posedge clk);
         #1;
         // Should still be in alarm due to hysteresis
@@ -214,7 +214,7 @@ module thermal_protect_tb;
             err_cnt = err_cnt + 1;
         end
         // Now drop below recover
-        temp_i = TEMP_RECOVER - 16'd10;  // 74.0°C
+        @(negedge clk); temp_i = TEMP_RECOVER - 16'd10;  // 74.0°C
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b0) begin
@@ -230,7 +230,7 @@ module thermal_protect_tb;
         rst_n = 1'b0; repeat(5) @(posedge clk); rst_n = 1'b1;
         repeat(2) @(posedge clk);
         ctrl_i = 4'b0000;  // all disables
-        temp_i = TEMP_CRIT + 16'd50;  // well above critical
+        @(negedge clk); temp_i = TEMP_CRIT + 16'd50;  // well above critical
         repeat(20) @(posedge clk);
         #1;
         if (alarm_o !== 1'b0) begin
@@ -251,20 +251,20 @@ module thermal_protect_tb;
         repeat(2) @(posedge clk);
         ctrl_i = 4'b0111;  // re-enable all
         // Ramp temperature: normal → alarm → throttle → critical
-        temp_i = 16'd600;  repeat(10) @(posedge clk);  // normal
-        temp_i = TEMP_ALARM + 16'd20;  repeat(10) @(posedge clk);  // alarm
+        @(negedge clk); temp_i = 16'd600;  repeat(10) @(posedge clk);  // normal
+        @(negedge clk); temp_i = TEMP_ALARM + 16'd20;  repeat(10) @(posedge clk);  // alarm
         #1;
         if (alarm_o !== 1'b1) begin
             $error("[TC%0d FAIL] alarm_o not asserted during ramp (alarm stage)", tc);
             err_cnt = err_cnt + 1;
         end
-        temp_i = thresh_low_i + 16'd20;  repeat(10) @(posedge clk);  // throttle
+        @(negedge clk); temp_i = thresh_low_i + 16'd20;  repeat(10) @(posedge clk);  // throttle
         #1;
         if (throttle_o !== 1'b1) begin
             $error("[TC%0d FAIL] throttle_o not asserted during ramp (throttle stage)", tc);
             err_cnt = err_cnt + 1;
         end
-        temp_i = TEMP_CRIT + 16'd20;  repeat(15) @(posedge clk);  // critical
+        @(negedge clk); temp_i = TEMP_CRIT + 16'd20;  repeat(15) @(posedge clk);  // critical
         #1;
         if (shutdown_o !== 1'b1) begin
             $error("[TC%0d FAIL] shutdown_o not asserted during ramp (critical stage)", tc);

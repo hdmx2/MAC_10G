@@ -87,5 +87,78 @@ module thermal_protect #(
         end
     end
 
+`ifdef XSIM
+    //=========================================================================
+    // SVA: Thermal Protect Assertions & Cover (XSim 2020.2 compatible)
+    //=========================================================================
+
+    // SVA-01: alarm_o only asserted after temp_i >= thresh_high_i (2-cycle pipeline)
+    a_alarm_threshold: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        $rose(alarm_o) |-> $past(temp_i, 2) >= $past(thresh_high_i, 2)
+    ) else $error("SVA-01 FAIL: alarm raised below threshold");
+
+    // SVA-02: throttle_o only asserted after temp_i >= thresh_low_i (2-cycle pipeline)
+    a_throttle_threshold: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        $rose(throttle_o) |-> $past(temp_i, 2) >= $past(thresh_low_i, 2)
+    ) else $error("SVA-02 FAIL: throttle raised below threshold");
+
+    // SVA-03: shutdown_o only asserted after temp_i >= thresh_crit_i (1-cycle pipeline)
+    a_shutdown_threshold: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        $rose(shutdown_o) |-> $past(temp_i) >= $past(thresh_crit_i)
+    ) else $error("SVA-03 FAIL: shutdown asserted below critical threshold");
+
+    // SVA-04: shutdown_o never deasserts without reset (latch behavior)
+    a_shutdown_latch: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        shutdown_o |=> shutdown_o
+    ) else $error("SVA-04 FAIL: shutdown deasserted without reset");
+
+    // SVA-05: alarm clears only when temp_i < TEMP_RECOVER (hysteresis, 2-cycle pipeline)
+    a_alarm_hysteresis: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        $fell(alarm_o) |-> $past(temp_i, 2) < TEMP_RECOVER
+    ) else $error("SVA-05 FAIL: alarm cleared above TEMP_RECOVER");
+
+    // SVA-06: throttle clears only when temp_i < TEMP_RECOVER (hysteresis, 2-cycle pipeline)
+    a_throttle_hysteresis: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        $fell(throttle_o) |-> $past(temp_i, 2) < TEMP_RECOVER
+    ) else $error("SVA-06 FAIL: throttle cleared above TEMP_RECOVER");
+
+    // SVA-07: alarm_o and throttle_o are monotonic with temperature
+    a_alarm_throttle_hierarchy: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        throttle_o |-> alarm_o
+    ) else $error("SVA-07 FAIL: throttle asserted without alarm");
+
+    // Cover-01: alarm triggered
+    c_alarm_trigger: cover property(
+        @(posedge clk) disable iff(!rst_n)
+        !alarm_o ##1 alarm_o);
+
+    // Cover-02: throttle triggered
+    c_throttle_trigger: cover property(
+        @(posedge clk) disable iff(!rst_n)
+        !throttle_o ##1 throttle_o);
+
+    // Cover-03: shutdown triggered
+    c_shutdown_trigger: cover property(
+        @(posedge clk) disable iff(!rst_n)
+        !shutdown_o ##1 shutdown_o);
+
+    // Cover-04: full ramp: normal → alarm → throttle → shutdown
+    c_full_ramp: cover property(
+        @(posedge clk) disable iff(!rst_n)
+        !alarm_o ##1 alarm_o ##1 !throttle_o [*0:$] ##1 throttle_o ##1 !shutdown_o [*0:$] ##1 shutdown_o);
+
+    // Cover-05: hysteresis: alarm holds then clears on recovery
+    c_hysteresis_recovery: cover property(
+        @(posedge clk) disable iff(!rst_n)
+        alarm_o [*2] ##1 !alarm_o);
+`endif
+
 endmodule
 
