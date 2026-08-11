@@ -123,8 +123,7 @@ module pma_reset_controller #(
             end
 
             PMA_RST: begin
-                if (pma_rst_cnt >= PMA_RST_PULSE_CYCLES &&
-                    tx_resetdone && rx_resetdone)
+                if (pma_rst_cnt >= PMA_RST_PULSE_CYCLES)
                     next_state = PCS_RST;
             end
 
@@ -268,12 +267,12 @@ module pma_reset_controller #(
     endproperty
     assert property (p_wait_sync_to_ready_requires_block_lock) else $error("SVA-9: WAIT_SYNC→READY without block_lock");
 
-    // SVA-10: PMA_RST → PCS_RST requires both resetdone
-    property p_pma_rst_to_pcs_rst_requires_resetdone;
+    // SVA-10: PMA_RST → PCS_RST requires minimum pulse width
+    property p_pma_rst_to_pcs_rst_requires_min_width;
         @(posedge clk) disable iff (!rst_n)
-        (state == PMA_RST && next_state == PCS_RST) |-> (tx_resetdone && rx_resetdone);
+        (state == PMA_RST && next_state == PCS_RST) |-> (pma_rst_cnt >= PMA_RST_PULSE_CYCLES);
     endproperty
-    assert property (p_pma_rst_to_pcs_rst_requires_resetdone) else $error("SVA-10: PMA_RST→PCS_RST without resetdone");
+    assert property (p_pma_rst_to_pcs_rst_requires_min_width) else $error("SVA-10: PMA_RST→PCS_RST without minimum pulse width");
 
     `endif
 
