@@ -1,5 +1,6 @@
 // phy_adapt_10g.sv — WBS-5-B.2 XGMII DDR↔SDR adapter
-// GREEN phase: full functional implementation
+// REFACTOR: SVA assertions + cover properties for data integrity, txc mapping,
+//           valid/ready handshake, and rx_ready timing
 
 `timescale 1ns / 1ps
 
@@ -7,9 +8,7 @@ module phy_adapt_10g #(
     parameter DDR_DATA_WIDTH  = 32,
     parameter SDR_DATA_WIDTH  = 64,
     parameter CTRL_WIDTH      = 4,
-    parameter CTRL_SDR_WIDTH  = 8,
-    parameter TX_FIFO_DEPTH   = 8,
-    parameter RX_FIFO_DEPTH   = 8
+    parameter CTRL_SDR_WIDTH  = 8
 ) (
     // Clocks and reset
     input  wire                      xgmii_clk,
@@ -210,5 +209,96 @@ module phy_adapt_10g #(
             end
         end
     end
+
+`ifdef XSIM
+    //==========================================================================
+    // SVA: Formal assertions and cover properties
+    //==========================================================================
+
+    //----------------------------------------------------------------------
+    // SVA-AD-01: TX pipeline — xgmii_tx_data_s2 follows xgmii_tx_data_s1
+    //   Both registers are on xgmii_clk domain, simple one-cycle delay.
+    //----------------------------------------------------------------------
+    property p_tx_pipe;
+        @(posedge xgmii_clk) disable iff(!rst_n)
+        1'b1 |-> (xgmii_tx_data_s2 == $past(xgmii_tx_data_s1));
+    endproperty
+    a_tx_pipe: assert property(p_tx_pipe)
+        else $error("SVA-AD-01: xgmii_tx_data_s2 != $past(xgmii_tx_data_s1)");
+
+    //----------------------------------------------------------------------
+    // SVA-AD-02: TX DDR high-half data integrity (posedge preponed)
+    //   At posedge, xgmii_txd_o holds the previous negedge-driven high half.
+    //----------------------------------------------------------------------
+    property p_tx_ddr_hi;
+        @(posedge xgmii_clk) disable iff(!rst_n)
+        xgmii_tx_valid_s2 |-> (xgmii_txd_o == xgmii_tx_data_s2[63:32]);
+    endproperty
+    a_tx_ddr_hi: assert property(p_tx_ddr_hi)
+        else $error("SVA-AD-02: TX DDR hi-half != SDR[63:32]");
+
+    //----------------------------------------------------------------------
+    // SVA-AD-03: TX txc high-half mapping
+    //----------------------------------------------------------------------
+    property p_tx_txc_hi;
+        @(posedge xgmii_clk) disable iff(!rst_n)
+        xgmii_tx_valid_s2 |-> (xgmii_txc_o == xgmii_tx_ctrl_s2[7:4]);
+    endproperty
+    a_tx_txc_hi: assert property(p_tx_txc_hi)
+        else $error("SVA-AD-03: TX txc hi-half != ctrl[7:4]");
+
+    //----------------------------------------------------------------------
+    // SVA-AD-04: RX DDR→SDR combine integrity
+    //   $rose+1 delay avoids active-region blocking-assignment race on pos_dly.
+    //----------------------------------------------------------------------
+    property p_rx_ddr_combine;
+        @(posedge xgmii_clk) disable iff(!rst_n)
+        $rose(xgmii_rx_captured) |=> (xgmii_rx_combined == {xgmii_rx_pos_dly, xgmii_rx_neg_cap});
+    endproperty
+    a_rx_ddr_combine: assert property(p_rx_ddr_combine)
+        else $error("SVA-AD-04: RX combined != {pos_dly, neg_cap}");
+
+    //----------------------------------------------------------------------
+    // SVA-AD-05: RX rxc combine integrity
+    //----------------------------------------------------------------------
+    property p_rx_rxc_combine;
+        @(posedge xgmii_clk) disable iff(!rst_n)
+        $rose(xgmii_rx_captured) |=> (xgmii_rxc_combined == {xgmii_rxc_pos_dly, xgmii_rxc_neg_cap});
+    endproperty
+    a_rx_rxc_combine: assert property(p_rx_rxc_combine)
+        else $error("SVA-AD-05: RX rxc combined != {rxc_pos_dly, rxc_neg_cap}");
+
+    //----------------------------------------------------------------------
+    // SVA-AD-06: tx_valid_o gated — $past(tx_valid_o) guards first post-rst cycle
+    //   tx_valid_o <= $past(mac_tx_valid_s2) && $past(tx_ready_i)
+    //   Only checks after pipeline is stable (tx_valid_o was also 1 last cycle).
+    //----------------------------------------------------------------------
+    property p_tx_valid_gate;
+        @(posedge mac_clk) disable iff(!rst_n)
+        tx_valid_o && $past(tx_valid_o) |-> $past(tx_ready_i);
+    endproperty
+    a_tx_valid_gate: assert property(p_tx_valid_gate)
+        else $error("SVA-AD-06: tx_valid_o=1 but tx_ready_i was 0");
+
+    //----------------------------------------------------------------------
+    // SVA-AD-07: rx_ready_o asserted 4 cycles after rst_n release
+    //----------------------------------------------------------------------
+    property p_rx_ready_timing;
+        @(posedge mac_clk) disable iff(!rst_n)
+        ready_cnt == 3 |=> rx_ready_o;
+    endproperty
+    a_rx_ready_timing: assert property(p_rx_ready_timing)
+        else $error("SVA-AD-07: rx_ready_o not asserted after 3 cycles");
+
+    //----------------------------------------------------------------------
+    // Cover properties (XSim 2020.2 warns but keeps for lint/formal)
+    //----------------------------------------------------------------------
+    c_tx_ddr_lo:  cover property(@(negedge xgmii_clk) xgmii_tx_valid_s2 && (xgmii_txd_o != 0));
+    c_tx_ddr_hi:  cover property(@(posedge xgmii_clk) xgmii_tx_valid_s2 && (xgmii_txd_o != 0));
+    c_rx_ddr_cap: cover property(@(posedge xgmii_clk) $rose(xgmii_rx_captured));
+    c_valid_gate: cover property(@(posedge mac_clk) tx_ready_i && tx_valid_o);
+    c_rx_ready:   cover property(@(posedge mac_clk) rx_ready_o);
+
+`endif
 
 endmodule
