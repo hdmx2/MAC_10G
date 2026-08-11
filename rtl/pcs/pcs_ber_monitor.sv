@@ -114,4 +114,17 @@ module pcs_ber_monitor #(
 
     assign window_err_cnt_o = window_sum[31:0];
 
+
+`ifdef XSIM
+    // SVA-BER-01: hi_ber_o only when ber_mon_en_i=1
+    property p_hi_ber_en_gated;
+        @(posedge clk) disable iff(!rst_n)
+        (hi_ber_o) |-> ber_mon_en_i;
+    endproperty
+    a_hi_ber_en_gated: assert property(p_hi_ber_en_gated) else $error("SVA-BER-01 FAIL: hi_ber without enable");
+
+    // COVER: hi_ber trigger and clear
+    cover_hi_ber_life: cover property(@(posedge clk) disable iff(!rst_n)
+        hi_ber_o ##[1:100] !hi_ber_o);
+`endif
 endmodule
