@@ -103,4 +103,77 @@ module wdt_hb_monitor #(
     assign hb_warning_o  = hb_warning;
     assign hb_count_o    = hb_count;
 
+`ifdef XSIM
+    //=========================================================================
+    // SVA: WDT Heartbeat Monitor Assertions & Cover (XSim 2020.2 compatible)
+    //=========================================================================
+
+    // SVA-01: wdt_timeout only occurs when timeout_cnt has reached threshold
+    a_wdt_timeout_threshold: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        wdt_timeout |-> (timeout_cnt >= timeout_i)
+    ) else $error("SVA-01 FAIL: wdt_timeout without threshold");
+
+    // SVA-02: timeout_cnt resets to 0 on heartbeat posedge (next cycle)
+    a_timeout_cnt_reset_on_hb: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        hb_posedge |=> (timeout_cnt == 32'd0)
+    ) else $error("SVA-02 FAIL: timeout_cnt not reset on hb_posedge");
+
+    // SVA-03: wdt_timeout clears within 2 cycles of heartbeat arrival
+    a_timeout_clear_on_hb: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        hb_posedge |=> ##[1:2] !wdt_timeout
+    ) else $error("SVA-03 FAIL: wdt_timeout not cleared after heartbeat");
+
+    // SVA-04: hb_warning only asserts when interval >= hb_thresh_i
+    a_hb_warning_threshold: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        hb_warning && !$past(hb_warning)
+        |->
+        $past(hb_interval_cnt) >= $past(hb_thresh_i)
+    ) else $error("SVA-04 FAIL: hb_warning threshold violation");
+
+    // SVA-05: hb_warning clears on heartbeat posedge (next cycle)
+    a_hb_warning_clear_on_hb: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        hb_posedge |=> !hb_warning
+    ) else $error("SVA-05 FAIL: hb_warning not cleared after heartbeat");
+
+    // SVA-06: hb_count increments by 1 on hb_posedge
+    a_hb_count_increment: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        hb_posedge |=> (hb_count == $past(hb_count) + 32'd1)
+    ) else $error("SVA-06 FAIL: hb_count not incremented");
+
+    // SVA-07: wdt_timeout rising edge and hb_posedge are mutually exclusive
+    a_timeout_hb_mutex: assert property(
+        @(posedge clk) disable iff(!rst_n)
+        !(!$past(wdt_timeout) && wdt_timeout && hb_posedge)
+    ) else $error("SVA-07 FAIL: wdt_timeout asserted simultaneously with hb_posedge");
+
+    // Cover-01: wdt_timeout occurs
+    c_wdt_timeout_occurs: cover property(
+        @(posedge clk) disable iff(!rst_n) wdt_timeout);
+
+    // Cover-02: hb_warning occurs
+    c_hb_warning_occurs: cover property(
+        @(posedge clk) disable iff(!rst_n) hb_warning);
+
+    // Cover-03: timeout recovery (timeout then heartbeat)
+    c_timeout_recovery: cover property(
+        @(posedge clk) disable iff(!rst_n)
+            wdt_timeout ##1 !wdt_timeout [*0:$] ##1 hb_posedge);
+
+    // Cover-04: normal heartbeat sequence
+    c_normal_hb_seq: cover property(
+        @(posedge clk) disable iff(!rst_n)
+            hb_posedge ##1 !wdt_timeout [*5] ##1 hb_posedge);
+
+    // Cover-05: long interval triggers hb_warning
+    c_long_interval_warning: cover property(
+        @(posedge clk) disable iff(!rst_n)
+            hb_posedge ##1 (!hb_posedge && !hb_warning)[*0:$] ##1 hb_warning);
+`endif
+
 endmodule
