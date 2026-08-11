@@ -799,7 +799,7 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **编号** | MI-022 |
 | **类别** | RTL 开发流程 |
 | **触发场景** | Phase 4 Batch 2 开发 WBS-4-B.4 pma_link_monitor 模块 |
-| **改进描述** | 按 TDD 三段式完成链路状态监控器：RED(stub全0+TB FAIL 7/8)→GREEN(4态链路FSM: LINK_DOWN/STABILIZING/LINK_UP/DEGRADING + BER上升沿计数 + block_lock下降沿计数，PASS 8/8)→REFACTOR(7条SVA，PASS 8/8 0 SVA error)。RED commit + GREEN commit + REFACTOR commit 独立提交 |
+| **改进描述** | 按 TDD 三段式完成链路状态监控器：RED(stub全0+TB FAIL 7/8)→GREEN(4态链路FSM: LINK_DOWN/STABILIZING/LINK_UP/DEGRADING + BER上升沿计数 + block_lock下降沿计数，PASS 8/8)→REFACTOR(7条SVA，PASS 8/8 0 SVA error)。Commit: RED `9e8b046` → GREEN `9894580` → REFACTOR `29c6946`。⚠️ 时序说明：本 MI 条目在 docs commit `c94c75c` 中先行登记，TDD 三段式 commit 在 git 历史中位于该 docs commit 之后（时序倒置），系 Phase4 Batch2 开发过程中 MI 条目预登记所致 |
 | **关键经验** | 1) link_down_pulse_o 脉冲触发条件需覆盖 DEGRADING→LINK_DOWN 路径（非仅 LINK_UP→LINK_DOWN）；2) TB 检测单拍脉冲必须在等待循环中捕获，不能在循环结束后检查；3) XSim 2020.2 不支持 task 内 `automatic` 变量声明，需提升为模块级变量；4) `link_up_o` 在 DEGRADING 状态应仍为 0（因为 next_state 非 LINK_UP/STABILIZING）|
 | **关联** | DD §9.4, MI-021 (B.2), LL-021 (B.4 工具约束) |
 
@@ -826,7 +826,7 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **日期** | 2026-08-10 |
 | **模块** | `rtl/mgmt/pcs_csr_if.sv` |
 | **WBS** | WBS-4-C.1 |
-| **Commit** | RED `bde5f06` → GREEN `81bd4c9` → REFACTOR `db0651b` |
+| **Commit** | RED `c64c8c4` → GREEN `8310829` → REFACTOR `3a95d26` |
 | **功能** | AXI4-Lite Slave 寄存器聚合器，将 PCS/PMA 状态信号映射到 5 个地址分区 (0x000-0x5FF) 共 384 个 32-bit 寄存器。包含 PCS_CTRL、PCS_STATUS、PCS_VERSION、PCS_BER_STATUS、PMA_CTRL、PMA_STATUS、PMA_LINK_STATUS、MDIO_CTRL/PHYADR/REGADR/WRDATA/RDDATA/STATUS、INTR_STATUS/ENABLE/SET/CLEAR、STATS 影子寄存器(14个)及 STATS_OVERFLOW_STATUS、STATS_SNAPSHOT |
 | **架构要点** | 384-entry reg_file 阵列 + 单一 always_comb 合并 AXI 写路径和 RO 状态寄存器 live mirror（避免多驱动冲突）；AXI4-Lite 读写状态机分离；WO 寄存器接受写入但回读返回 0；未映射地址返回 SLVERR(resp=3)；SC 脉冲直接驱动 reg_file bit |
 | **验证** | TB: `sim/tb_mgmt/tb_pcs_csr_if.sv`，10 TC（PCS_CTRL 写+读，PCS_STATUS 读，MDIO_CTRL 写，INTR_STATUS 读+配置，STATS_SNAPSHOT 写，STATS shadow 读，VERSION 读，PMA_CTRL 写，未映射地址读），自检测，12/12 PASS |
@@ -896,7 +896,7 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **日期** | 2026-08-10 |
 | **模块** | `rtl/mgmt/intr_ctrl.sv` |
 | **WBS** | WBS-4-C.4 |
-| **Commit** | RED `f63d2a2` → GREEN `ebe4328` → REFACTOR `72fb310` |
+| **Commit** | RED `b93cd8f` → GREEN `a45eb66` → REFACTOR `b6a8c71` |
 | **功能** | 32 中断源聚合控制器，边沿触发（0→1）置位 STATUS，intr_out = OR(STATUS & ENABLE)。4 个 MMIO 寄存器：INTR_STATUS(RO)、INTR_ENABLE(RW)、INTR_SET(WO 测试)、INTR_CLEAR(WO) |
 | **架构要点** | 边缘检测用 `intr_src_i & ~src_d1`（组合逻辑+寄存器延迟 1 拍）；CLEAR 通过 `status & ~csr_wr_data_clear` 掩码清零；SET 通过 `| csr_wr_data_set` 或操作置位；ENABLE 独立 RW 寄存器 |
 | **验证** | TB: `sim/tb_mgmt/tb_intr_ctrl.sv`，8 TC（复位清零、单源边沿触发、使能屏蔽、INTR_CLEAR 清零、INTR_SET 置位、多源组合、背靠背清除再触发），自检测，11/11 PASS |
