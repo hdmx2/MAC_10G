@@ -971,4 +971,42 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **类别** | 架构设计 |
 | **触发场景** | csr_reg_map 设计阶段，地址空间 0x000–0x5FF 分 5 区（每区 256B），STATS 区域需要 512B 容纳 8 个 64-bit 计数器（每计数器 8B，共 64B 实际使用） |
 | **根源分析** | 64-bit 计数器需 2 个 32-bit 寄存器（高低字），8 个计数器共 16 个地址 = 64B。但 256B 分区中 STATS 区域临近边界，若后续增加计数器可能溢出。512B 分配提供了充分余量 |
-| **缓解措施** | STATS 区域预留 0x400–0x5FF（512B），余量 7 倍；其他分区各 256B；地址高 6-bit 按 0x00/0x01/0x02/0x03/0x04-0x05 分区，addr[11:8] 做顶层路由
+| **缓解措施** | STATS 区域预留 0x400–0x5FF（512B），余量 7 倍；其他分区各 256B；地址高 6-bit 按 0x00/0x01/0x02/0x03/0x04-0x05 分区，addr[11:8] 做顶层路由 |
+
+---
+
+### MI-028: pma_reset_controller PMA_RST 退出条件修复
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-028 |
+| **日期** | 2026-08-11 |
+| **模块** | `rtl/pma/pma_reset_controller.sv` |
+| **WBS** | WBS-4-C.6 (全链路集成) |
+| **Commit** | `8d979e1` |
+| **功能** | PMA_RST→PCS_RST 状态转移条件修正 |
+| **架构要点** | 原实现转移条件为 `pma_rst_cnt >= PMA_RST_PULSE_CYCLES && tx_resetdone && rx_resetdone`。GTYE4 行为模型在 tx_reset=1 期间保持 resetdone=0，导致 FSM 永久卡在 PMA_RST 状态，pcs_ready 永不置位。修复方法：移除 tx_resetdone/rx_resetdone 依赖，仅以计数器到期为转移条件，在 PMA_RST 退出后 GTY 仍有足够时间完成复位 |
+
+---
+
+### LL-028: 全链路 TB 中 use_raw 管道 MUX 静默覆盖
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-028 |
+| **类别** | 仿真/验证 |
+| **触发场景** | tb_mac_10g_fullchain TC10 发送 encoder 错误块时，ctrl_err 未触发。调试发现 decoder 收到的仍是上一个 IDLE 块 |
+| **根源分析** | TB 中 `send_raw_block()` task 每次调用都会设置 `use_raw=1'b1`，task 退出后 use_raw 保持 1。后续 encoder-path 测试（TC10）未显式设置 `use_raw=1'b0`，管道 MUX 优先选 raw 通路（raw_valid=0），encoder 输出被静默丢弃 |
+| **缓解措施** | 所有 encoder-path 测试前必须显式设置 `use_raw = 1'b0; @(posedge clk);`；建议在 TB 中定义 `task end_raw_mode()` 封装此序列，禁止隐式假设 use_raw 状态 |
+
+---
+
+### LL-029: 全链路 TB 中 pma_reset_controller SVA 与 FSM 逻辑一致性更新
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-029 |
+| **类别** | SVA/断言 |
+| **触发场景** | 修改 PMA_RST 转移条件后，SVA-10 断言仍引用旧条件 `tx_resetdone && rx_resetdone`，与 FSM 逻辑不一致 |
+| **根源分析** | REFACTOR 阶段 SVA 是对 FSM 逻辑的二次编码，修改 RTL FSM 时必须同步更新对应 SVA 断言，否则 SVA 成为过期检查（silent false positive 或 false negative） |
+| **缓解措施** | FSM 修改后逐条 grep SVA 注释中的状态转移条件，确保与 always_ff 中实际逻辑一致；SVA 断言应引用 RTL 内部 wire（如 `pma_rst_done = pma_rst_cnt >= PMA_RST_PULSE_CYCLES`）而非重复编码逻辑
