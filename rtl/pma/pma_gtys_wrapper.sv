@@ -1,6 +1,6 @@
 //==============================================================================
-// pma_gtys_wrapper — GTYE4_CHANNEL Wrapper (GREEN)
-// WBS-4-B.2  |  Phase 4 Batch 2  |  GREEN
+// pma_gtys_wrapper — GTYE4_CHANNEL Wrapper (REFACTOR)
+// WBS-4-B.2  |  Phase 4 Batch 2  |  REFACTOR
 //
 // Detailed Design §9.2: GTYE4_CHANNEL primitive encapsulation
 //   32-bit @ 322.265MHz parallel TX/RX data interface
@@ -121,5 +121,49 @@ module pma_gtys_wrapper #(
             end
         end
     end
+
+`ifdef XSIM
+    // SVA-1: tx_resetdone is 1 only when not in reset and pll locked + userrdy
+    assert property (@(posedge clk) disable iff (!rst_n)
+        tx_resetdone_o |-> (pll_locked_o && tx_userrdy_i && !tx_reset_i));
+
+    // SVA-2: rx_resetdone is 1 only when not in reset and pll locked + userrdy
+    assert property (@(posedge clk) disable iff (!rst_n)
+        rx_resetdone_o |-> (pll_locked_o && rx_userrdy_i && !rx_reset_i));
+
+    // SVA-3: tx_ready_o asserted iff tx_resetdone_o
+    assert property (@(posedge clk) disable iff (!rst_n)
+        tx_ready_o == tx_resetdone_o);
+
+    // SVA-4: rx_valid_o only when rx_resetdone_o
+    assert property (@(posedge clk) disable iff (!rst_n)
+        rx_valid_o |-> rx_resetdone_o);
+
+    // SVA-5: pll_locked stable — once asserted, stays asserted until reset
+    assert property (@(posedge clk) disable iff (!rst_n)
+        !$past(pll_locked_o,,,@(posedge clk)) && pll_locked_o |=> pll_locked_o);
+
+    // SVA-6: tx_resetdone reset clears it immediately
+    assert property (@(posedge clk) disable iff (!rst_n)
+        tx_reset_i |-> !tx_resetdone_o);
+
+    // SVA-7: rx_reset_i clears rx_resetdone
+    assert property (@(posedge clk) disable iff (!rst_n)
+        rx_reset_i |-> !rx_resetdone_o);
+
+    // COVER: TX handshake sequence (tx_ready & tx_valid in same cycle)
+    cover property (@(posedge clk) disable iff (!rst_n)
+        tx_resetdone_o ##1 tx_ready_o && tx_valid_i);
+
+    // COVER: RX valid sequence (rx_valid pulsed at least twice)
+    cover property (@(posedge clk) disable iff (!rst_n)
+        rx_valid_o ##1 !rx_valid_o ##[0:10] rx_valid_o);
+
+    // COVER: Full startup: pll lock → tx reset done → tx ready
+    cover property (@(posedge clk) disable iff (!rst_n)
+        !$past(pll_locked_o,,,@(posedge clk)) && pll_locked_o
+        ##[1:50] !$past(tx_resetdone_o,,,@(posedge clk)) && tx_resetdone_o
+        ##[1:10] tx_ready_o);
+`endif
 
 endmodule
