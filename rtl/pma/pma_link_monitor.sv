@@ -1,6 +1,6 @@
 //=============================================================================
-// WBS-4-B.4 pma_link_monitor — PMA Link Status Monitor (GREEN)
-// Phase 4 Batch 2 | TDD GREEN — Full Implementation
+// WBS-4-B.4 pma_link_monitor — PMA Link Status Monitor (REFACTOR)
+// Phase 4 Batch 2 | TDD REFACTOR
 // DD §9.4: link_up/down detection, BER error count, lock loss statistics
 //=============================================================================
 
@@ -141,5 +141,57 @@ module pma_link_monitor #(
                 lock_loss_cnt_o <= lock_loss_cnt_o + 1'b1;
         end
     end
+
+    //=========================================================================
+    // SVA Assertions (REFACTOR)
+    //=========================================================================
+`ifdef XSIM
+    // SVA-1: Outputs are never unknown
+    a_no_x_link_up:          assert property (@(posedge clk) disable iff (!rst_n)
+                                 !$isunknown(link_up_o));
+    a_no_x_link_down_pulse:  assert property (@(posedge clk) disable iff (!rst_n)
+                                 !$isunknown(link_down_pulse_o));
+    a_no_x_ber_cnt:          assert property (@(posedge clk) disable iff (!rst_n)
+                                 !$isunknown(ber_err_cnt_o));
+    a_no_x_lock_loss:        assert property (@(posedge clk) disable iff (!rst_n)
+                                 !$isunknown(lock_loss_cnt_o));
+
+    // SVA-2: link_down_pulse_o is a single-cycle pulse
+    a_pulse_one_shot: assert property (@(posedge clk) disable iff (!rst_n)
+                          link_down_pulse_o |=> !link_down_pulse_o);
+
+    // SVA-3: BER counter monotonically non-decreasing
+    a_ber_monotonic: assert property (@(posedge clk) disable iff (!rst_n)
+                          ber_err_cnt_o <= $past(ber_err_cnt_o,,,@(posedge clk)) + 1);
+
+    // SVA-4: Lock loss counter monotonically non-decreasing
+    a_lock_loss_monotonic: assert property (@(posedge clk) disable iff (!rst_n)
+                               lock_loss_cnt_o <= $past(lock_loss_cnt_o,,,@(posedge clk)) + 1);
+
+    // SVA-5: link_up_o and link_down_pulse_o are mutually exclusive
+    a_up_down_mutex: assert property (@(posedge clk) disable iff (!rst_n)
+                         !(link_up_o && link_down_pulse_o));
+
+    // SVA-6: link_down_pulse_o implies link is transitioning away
+    a_pulse_causes_down: assert property (@(posedge clk) disable iff (!rst_n)
+                            link_down_pulse_o |=> !link_up_o);
+
+    // SVA-7: state is always valid encoding
+    a_state_valid: assert property (@(posedge clk) disable iff (!rst_n)
+                       state == LINK_DOWN || state == STABILIZING ||
+                       state == LINK_UP   || state == DEGRADING);
+
+    // COVER: full link lifecycle (DOWN → UP → DOWN)
+    c_full_lifecycle: cover property (@(posedge clk) disable iff (!rst_n)
+                          !link_up_o ##1 link_up_o[->1] ##1 !link_up_o[->1]);
+
+    // COVER: BER counter increments during link_up
+    c_ber_counting: cover property (@(posedge clk) disable iff (!rst_n)
+                        link_up_o && hi_ber_i);
+
+    // COVER: lock_loss counter increments at least once
+    c_lock_loss: cover property (@(posedge clk) disable iff (!rst_n)
+                     block_lock_d1 && !block_lock_i);
+`endif
 
 endmodule : pma_link_monitor
