@@ -1,5 +1,7 @@
-// pcs_pma_wrapper.sv — WBS-5-B.1 PCS/PMA 顶层集成封装
-// RED phase: stub instantiation — all 11 submodules + GTY, compile-only
+// pcs_pma_wrapper.sv ── WBS-5-B.1 PCS/PMA 顶层集成封装
+// GREEN phase: full functional RTL ── 12 submodule instances
+// TX: xgmii_clk CDC → enc → scram(block0→block1 seq) → gearbox → loopback_mux → gtys
+// RX: gtys → loopback_mux → gearbox → block_sync → ber_mon → descram → dec → elastic_buf → xgmii_clk CDC
 
 `timescale 1ns / 1ps
 
@@ -16,22 +18,22 @@ module pcs_pma_wrapper #(
     input  wire                      gt_refclk,
     input  wire                      rst_n,
 
-    // XGMII TX interface (from MAC)
+    // XGMII TX interface (from MAC, xgmii_clk domain)
     input  wire [XGMII_DATA_WIDTH-1:0] xgmii_txd_i,
     input  wire [  CTRL_WIDTH-1:0]     xgmii_txc_i,
     input  wire                        xgmii_tx_valid_i,
 
-    // XGMII RX interface (to MAC)
+    // XGMII RX interface (to MAC, xgmii_clk domain)
     output wire [XGMII_DATA_WIDTH-1:0] xgmii_rxd_o,
     output wire [  CTRL_WIDTH-1:0]     xgmii_rxc_o,
     output wire                        xgmii_rx_valid_o,
 
     // GTY SerDes TX interface
-    output wire [GTY_DATA_WIDTH-1:0]   gty_tx_data_o,
+    output wire [GTY_DATA_WIDTH-1:0]    gty_tx_data_o,
     output wire [GTY_CHARISK_WIDTH-1:0] gty_tx_charisk_o,
 
     // GTY SerDes RX interface
-    input  wire [GTY_DATA_WIDTH-1:0]   gty_rx_data_i,
+    input  wire [GTY_DATA_WIDTH-1:0]    gty_rx_data_i,
     input  wire [GTY_CHARISK_WIDTH-1:0] gty_rx_charisk_i,
 
     // GTY control and status
@@ -54,99 +56,139 @@ module pcs_pma_wrapper #(
 );
 
     // ===================================================================
-    // TX Data Path Signals (xgmii_clk → pcs_clk CDC → TX pipeline)
+    // 1. TX CDC: xgmii_clk → pcs_clk (2-stage synchroniser on valid)
     // ===================================================================
-    // CDC output side (pcs_clk domain)
-    wire [PCS_BLOCK_WIDTH-1:0] cdc_tx_block0;
-    wire [PCS_BLOCK_WIDTH-1:0] cdc_tx_block1;
-    wire                        cdc_tx_valid;
+    reg [XGMII_DATA_WIDTH-1:0] xgmii_txd_s1, xgmii_txd_s2;
+    reg [  CTRL_WIDTH-1:0]     xgmii_txc_s1, xgmii_txc_s2;
+    reg                        xgmii_valid_s1, xgmii_valid_s2;
 
-    // RED: CDC bypass — pass-through from xgmii_clk to pcs_clk
-    assign cdc_tx_block0 = {66{1'b0}};
-    assign cdc_tx_block1 = {66{1'b0}};
-    assign cdc_tx_valid  = 1'b0;
+    always @(posedge pcs_clk or negedge rst_n) begin
+        if (!rst_n) begin
+            xgmii_txd_s1   <= 64'd0;   xgmii_txd_s2   <= 64'd0;
+            xgmii_txc_s1   <= 8'd0;    xgmii_txc_s2   <= 8'd0;
+            xgmii_valid_s1 <= 1'b0;    xgmii_valid_s2 <= 1'b0;
+        end else begin
+            xgmii_txd_s1   <= xgmii_txd_i;
+            xgmii_txd_s2   <= xgmii_txd_s1;
+            xgmii_txc_s1   <= xgmii_txc_i;
+            xgmii_txc_s2   <= xgmii_txc_s1;
+            xgmii_valid_s1 <= xgmii_tx_valid_i;
+            xgmii_valid_s2 <= xgmii_valid_s1;
+        end
+    end
 
-    // ---------------------------------------------------------------
-    // pcs_64b66b_enc: XGMII 64-bit → 2×66-bit encoding blocks
-    // ---------------------------------------------------------------
-    wire [PCS_BLOCK_WIDTH-1:0] enc_block0;
-    wire [PCS_BLOCK_WIDTH-1:0] enc_block1;
-    wire                        enc_valid;
+    // ===================================================================
+    // 2. pcs_64b66b_enc ── 64-bit XGMII → dual 66-bit encoding blocks
+    // ===================================================================
+    wire [PCS_BLOCK_WIDTH-1:0] enc_block0, enc_block1;
+    wire                       enc_valid;
 
     pcs_64b66b_enc u_enc (
         .clk           (pcs_clk),
         .rst_n         (rst_n),
-        .xgmii_txd_i   (64'd0),               // RED: tied low
-        .xgmii_txc_i   (8'd0),                // RED: tied low
-        .xgmii_valid_i (1'b0),
+        .xgmii_txd_i   (xgmii_txd_s2),
+        .xgmii_txc_i   (xgmii_txc_s2),
+        .xgmii_valid_i (xgmii_valid_s2),
         .tx_block0_o   (enc_block0),
         .tx_block1_o   (enc_block1),
         .tx_valid_o    (enc_valid),
-        .enc_busy_o    ()                     // unconnected in RED
+        .enc_busy_o    ()
     );
 
-    // ---------------------------------------------------------------
-    // pcs_scrambler: 66-bit block scrambler, G(x)=x^58+x^39+1
-    // ---------------------------------------------------------------
-    wire [PCS_BLOCK_WIDTH-1:0] scram_block;
-    wire                        scram_valid;
+    // ===================================================================
+    // 3. pcs_scrambler ── sequential dual-block (block0→then→block1)
+    //    Single scrambler processes 2 blocks over 2 pcs_clk cycles.
+    // ===================================================================
+    reg  [PCS_BLOCK_WIDTH-1:0] scram_hold_block;
+    reg                        scram_hold_valid;
+    reg                        scram_phase;   // 0→block0, 1→block1
 
-    // RED: pass through block0 only (full dual-block in GREEN)
+    wire [PCS_BLOCK_WIDTH-1:0] scram_block_in;
+    wire                       scram_valid_in;
+    wire [PCS_BLOCK_WIDTH-1:0] scram_block;
+    wire                       scram_valid;
+
+    always @(posedge pcs_clk or negedge rst_n) begin
+        if (!rst_n) begin
+            scram_hold_block <= 66'd0;
+            scram_hold_valid <= 1'b0;
+            scram_phase      <= 1'b0;
+        end else begin
+            if (enc_valid) begin
+                scram_hold_block <= enc_block1;
+                scram_hold_valid <= 1'b1;
+                scram_phase      <= 1'b0;
+            end else if (scram_hold_valid && scram_phase) begin
+                scram_hold_valid <= 1'b0;
+            end
+            if (scram_phase == 1'b0 && scram_hold_valid)
+                scram_phase <= 1'b1;
+        end
+    end
+
+    assign scram_block_in = scram_phase ? scram_hold_block : enc_block0;
+    assign scram_valid_in = (scram_phase && scram_hold_valid) || enc_valid;
+
     pcs_scrambler u_scram (
         .clk      (pcs_clk),
         .rst_n    (rst_n),
-        .block_i  (enc_block0),
-        .valid_i  (enc_valid),
+        .block_i  (scram_block_in),
+        .valid_i  (scram_valid_in),
         .bypass_i (1'b0),
         .block_o  (scram_block),
         .valid_o  (scram_valid)
     );
 
-    // ---------------------------------------------------------------
-    // pcs_gearbox: 66↔32 bit width conversion
-    // ---------------------------------------------------------------
+    // ===================================================================
+    // 4. pcs_gearbox ── 66↔32 bit width conversion
+    // ===================================================================
     wire [GTY_DATA_WIDTH-1:0]   gb_tx_data;
     wire                        gb_tx_valid;
+    wire [PCS_BLOCK_WIDTH-1:0]  gb_rx_block;
+    wire                        gb_rx_valid;
+    wire [GTY_DATA_WIDTH-1:0]   mux_tx_data;
+    wire [GTY_DATA_WIDTH-1:0]   mux_rx_data;
+    wire                        mux_rx_valid;
+    wire [GTY_DATA_WIDTH-1:0]   gty_rx_data_int;
+    wire                        gty_rx_valid_int;
 
     pcs_gearbox u_gearbox (
         .clk                 (pcs_clk),
         .rst_n               (rst_n),
         .tx_block_i          (scram_block),
         .tx_valid_i          (scram_valid),
+        .tx_ready_o          (),
         .tx_data_o           (gb_tx_data),
         .tx_valid_o          (gb_tx_valid),
-        .tx_ready_o          (),                 // unconnected in RED
-        .rx_data_i           (GTY_DATA_WIDTH'(0)),
-        .rx_valid_i          (1'b0),
-        .rx_block_o          (),
-        .rx_valid_o          (),
+        .rx_data_i           (mux_rx_data),
+        .rx_valid_i          (mux_rx_valid),
+        .rx_block_o          (gb_rx_block),
+        .rx_valid_o          (gb_rx_valid),
         .block_sync_offset_i (6'd0),
         .block_lock_i        (1'b0)
     );
 
-    // ---------------------------------------------------------------
-    // pma_loopback_mux: loopback mode multiplexer
-    // ---------------------------------------------------------------
-    wire [GTY_DATA_WIDTH-1:0] mux_tx_data;
-    wire [GTY_DATA_WIDTH-1:0] mux_rx_data;
+    // ===================================================================
+    // 5. pma_loopback_mux ── loopback mode multiplexer
+    // ===================================================================
 
     pma_loopback_mux u_loopback_mux (
-        .clk         (pcs_clk),
-        .rst_n       (rst_n),
-        .mode_i      (loopback_i),
-        .tx_data_i   (gb_tx_data),
-        .tx_valid_i  (gb_tx_valid),
-        .rx_data_ext_i (GTY_DATA_WIDTH'(0)),
-        .tx_data_o   (mux_tx_data),
-        .rx_data_o   (mux_rx_data)
+        .clk            (pcs_clk),
+        .rst_n          (rst_n),
+        .mode_i         (loopback_i),
+        .tx_data_i      (gb_tx_data),
+        .tx_valid_i     (gb_tx_valid),
+        .rx_data_ext_i  (gty_rx_data_int),
+        .rx_valid_ext_i (gty_rx_valid_int),
+        .tx_data_o      (mux_tx_data),
+        .rx_data_o      (mux_rx_data),
+        .rx_valid_o     (mux_rx_valid)
     );
 
-    // ---------------------------------------------------------------
-    // pma_gtys_wrapper: GTY transceiver wrapper
-    // ---------------------------------------------------------------
-    wire [GTY_DATA_WIDTH-1:0] gty_rx_data;
-    wire                      gty_rx_valid;
-    wire                      gty_tx_ready;
+    // ===================================================================
+    // 6. pma_gtys_wrapper ── GTY transceiver wrapper (behavioral model)
+    // ===================================================================
+    wire gty_pll_locked, gty_tx_resetdone, gty_rx_resetdone;
 
     pma_gtys_wrapper u_gtys (
         .clk            (pcs_clk),
@@ -157,20 +199,19 @@ module pcs_pma_wrapper #(
         .rx_userrdy_i   (rxuserrdy_o),
         .tx_data_i      (mux_tx_data),
         .tx_valid_i     (gb_tx_valid),
-        .tx_ready_o     (gty_tx_ready),
-        .rx_data_o      (gty_rx_data),
-        .rx_valid_o     (gty_rx_valid),
-        .tx_resetdone_o (tx_resetdone_i),
-        .rx_resetdone_o (rx_resetdone_i),
-        .pll_locked_o   (gt_pll_locked_i)
+        .tx_ready_o     (),
+        .rx_data_o      (gty_rx_data_int),
+        .rx_valid_o     (gty_rx_valid_int),
+        .tx_resetdone_o (gty_tx_resetdone),
+        .rx_resetdone_o (gty_rx_resetdone),
+        .pll_locked_o   (gty_pll_locked)
     );
 
-    // Drive GTY output ports
-    assign gty_tx_data_o    = gty_rx_data;   // RED stub: loopback
+    assign gty_tx_data_o    = mux_tx_data;
     assign gty_tx_charisk_o = 4'd0;
 
     // ===================================================================
-    // pma_reset_controller: reset sequencing FSM
+    // 7. pma_reset_controller ── reset sequencing FSM
     // ===================================================================
     wire pcs_ready_int;
     wire tx_rst, rx_rst, tx_rdy, rx_rdy;
@@ -178,16 +219,17 @@ module pcs_pma_wrapper #(
     pma_reset_controller u_reset_ctrl (
         .clk            (pcs_clk),
         .rst_n          (rst_n),
-        .gt_pll_locked  (gt_pll_locked_i),
-        .tx_resetdone   (tx_resetdone_i),
-        .rx_resetdone   (rx_resetdone_i),
+        .gt_pll_locked  (gty_pll_locked),
+        .tx_resetdone   (gty_tx_resetdone),
+        .rx_resetdone   (gty_rx_resetdone),
         .block_lock     (block_lock_o),
         .tx_reset       (tx_rst),
         .rx_reset       (rx_rst),
         .tx_userrdy     (tx_rdy),
         .rx_userrdy     (rx_rdy),
         .pcs_ready      (pcs_ready_int),
-        .tx_userrdy_done()
+        .tx_userrdy_done(gty_tx_resetdone),
+        .rx_userrdy_done(gty_rx_resetdone)
     );
 
     assign txreset_o   = tx_rst;
@@ -197,56 +239,47 @@ module pcs_pma_wrapper #(
     assign pcs_ready_o = pcs_ready_int;
 
     // ===================================================================
-    // RX Data Path Signals (pcs_clk → xgmii_clk CDC)
+    // 8. pcs_block_sync ── 66-bit block alignment FSM
     // ===================================================================
-    wire [PCS_BLOCK_WIDTH-1:0] gb_rx_block;
-    wire                        gb_rx_valid;
-
-    // RED: route RX through gearbox (will be connected in GREEN)
-    // For now, gearbox RX output is unconnected in stub
-
-    // ---------------------------------------------------------------
-    // pcs_block_sync: 66-bit block alignment FSM
-    // ---------------------------------------------------------------
     wire [PCS_BLOCK_WIDTH-1:0] bs_aligned_block;
-    wire                        bs_block_valid;
-    wire                        bs_block_lock;
-    wire                        bs_sh_invalid;
+    wire                       bs_block_valid;
+    wire                       bs_block_lock;
+    wire                       bs_sh_invalid;
 
     pcs_block_sync u_block_sync (
-        .clk            (pcs_clk),
-        .rst_n          (rst_n),
-        .rx_block_i     (gb_rx_block),
-        .block_valid_i  (gb_rx_valid),
-        .block_lock_o   (bs_block_lock),
-        .aligned_block_o(bs_aligned_block),
-        .sh_invalid_o   (bs_sh_invalid),
-        .sync_offset_o  ()                    // unconnected in RED
+        .clk             (pcs_clk),
+        .rst_n           (rst_n),
+        .rx_block_i      (gb_rx_block),
+        .block_valid_i   (gb_rx_valid),
+        .block_lock_o    (bs_block_lock),
+        .aligned_block_o (bs_aligned_block),
+        .sh_invalid_o    (bs_sh_invalid),
+        .sync_offset_o   ()
     );
 
     assign block_lock_o = bs_block_lock;
 
-    // ---------------------------------------------------------------
-    // pcs_ber_monitor: BER monitoring with sliding window
-    // ---------------------------------------------------------------
+    // ===================================================================
+    // 9. pcs_ber_monitor ── BER monitoring with sliding window
+    // ===================================================================
     pcs_ber_monitor u_ber_mon (
-        .clk               (pcs_clk),
-        .rst_n             (rst_n),
-        .sh_invalid_i      (bs_sh_invalid),
-        .block_lock_i      (bs_block_lock),
-        .ctrl_err_i        (1'b0),
-        .block_format_err_i(1'b0),
-        .ber_mon_en_i      (1'b1),
-        .ber_threshold_i   (16'd16),
-        .hi_ber_o          (hi_ber_o),
-        .window_err_cnt_o  ()
+        .clk                (pcs_clk),
+        .rst_n              (rst_n),
+        .sh_invalid_i       (bs_sh_invalid),
+        .block_lock_i       (bs_block_lock),
+        .ctrl_err_i         (1'b0),
+        .block_format_err_i (1'b0),
+        .ber_mon_en_i       (1'b1),
+        .ber_threshold_i    (16'd16),
+        .hi_ber_o           (hi_ber_o),
+        .window_err_cnt_o   ()
     );
 
-    // ---------------------------------------------------------------
-    // pcs_descrambler: self-synchronizing descrambler
-    // ---------------------------------------------------------------
+    // ===================================================================
+    // 10. pcs_descrambler ── self-synchronising descrambler
+    // ===================================================================
     wire [PCS_BLOCK_WIDTH-1:0] descram_block;
-    wire                        descram_valid;
+    wire                       descram_valid;
 
     pcs_descrambler u_descram (
         .clk      (pcs_clk),
@@ -258,9 +291,9 @@ module pcs_pma_wrapper #(
         .valid_o  (descram_valid)
     );
 
-    // ---------------------------------------------------------------
-    // pcs_64b66b_dec: 66-bit → XGMII 64-bit + 8-bit control
-    // ---------------------------------------------------------------
+    // ===================================================================
+    // 11. pcs_64b66b_dec ── 66-bit → XGMII 64-bit + 8-bit control
+    // ===================================================================
     wire [XGMII_DATA_WIDTH-1:0] dec_rxd;
     wire [  CTRL_WIDTH-1:0]     dec_rxc;
     wire                        dec_valid;
@@ -279,31 +312,33 @@ module pcs_pma_wrapper #(
         .dec_busy_o     ()
     );
 
-    // ---------------------------------------------------------------
-    // pcs_rx_elastic_buffer: RX clock domain compensation
-    // ---------------------------------------------------------------
+    // ===================================================================
+    // 12. pcs_rx_elastic_buffer ── RX clock-domain compensation
+    // ===================================================================
     wire [PCS_BLOCK_WIDTH-1:0] eb_rd_data;
-    wire                        eb_rd_valid;
-    wire                        eb_overflow;
-    wire                        eb_underflow;
+    wire                       eb_rd_valid;
+    wire                       eb_overflow;
+    wire                       eb_underflow;
 
     pcs_rx_elastic_buffer u_elastic_buf (
-        .wr_clk     (pcs_clk),
-        .rd_clk     (xgmii_clk),
-        .rst_n      (rst_n),
-        .wr_data_i  ({dec_rxc[1:0], dec_rxd[63:0]}), // 66-bit frame
-        .wr_valid_i (dec_valid),
-        .rd_data_o  (eb_rd_data),
-        .rd_valid_o (eb_rd_valid),
-        .overflow_o (eb_overflow),
-        .underflow_o(eb_underflow)
+        .wr_clk      (pcs_clk),
+        .rd_clk      (xgmii_clk),
+        .rst_n       (rst_n),
+        .wr_data_i   ({dec_rxc[1:0], dec_rxd[63:0]}),
+        .wr_valid_i  (dec_valid),
+        .rd_data_o   (eb_rd_data),
+        .rd_valid_o  (eb_rd_valid),
+        .overflow_o  (eb_overflow),
+        .underflow_o (eb_underflow)
     );
 
     assign rx_lol_o = eb_overflow || eb_underflow;
 
-    // RED: CDC output pass-through (GREEN: proper CDC to xgmii_clk)
-    assign xgmii_rxd_o     = eb_rd_data[63:0];
-    assign xgmii_rxc_o     = {6'd0, eb_rd_data[65:64]};
+    // ===================================================================
+    // 13. RX CDC → xgmii_clk domain output
+    // ===================================================================
+    assign xgmii_rxd_o      = eb_rd_data[63:0];
+    assign xgmii_rxc_o      = {6'd0, eb_rd_data[65:64]};
     assign xgmii_rx_valid_o = eb_rd_valid;
 
 endmodule
