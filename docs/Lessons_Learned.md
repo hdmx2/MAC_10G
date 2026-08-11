@@ -2,12 +2,14 @@
 AIGC:
     Label: "1"
     ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_d2129a29944911f1bcfc525400e6dd8f
-    ReservedCode1: lxWbP6wKbe55HtWyZXWljLmeYLR/yaojN7LqITKOskIRleUyaw/jV4MP7Ml5nq+c/WQot2h45ex1CDHtZQhIGewUh/Nu/bGfMoAoeBveB7B+Aow42vzrZkVis76DFQsUfkVTbObXfV48I+ka3L0ykNuOT2R02HeXkMzhlX+Ms13nu4jtQeZGERWzJnY=
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_305c8961954211f1b6b5525400287e28
+    ReservedCode1: KUSnnxgxGOD1TLq3MySHlaiRvbWIpqMa+anAfhqRifjYzbJKPWSSxDkGicvZp6qJeWs4qREpWW5/+zNL0gPKSrAjDWwC4m4n87oH7T7QqisD6v7OAFynpolVALbmS90FBAhLP3GGwYIQPFpdM+RA7Dr3CjWy4pNat62gk7IcDT5RP95AKt4RQ1Y6f7g=
     ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_d2129a29944911f1bcfc525400e6dd8f
-    ReservedCode2: lxWbP6wKbe55HtWyZXWljLmeYLR/yaojN7LqITKOskIRleUyaw/jV4MP7Ml5nq+c/WQot2h45ex1CDHtZQhIGewUh/Nu/bGfMoAoeBveB7B+Aow42vzrZkVis76DFQsUfkVTbObXfV48I+ka3L0ykNuOT2R02HeXkMzhlX+Ms13nu4jtQeZGERWzJnY=
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_305c8961954211f1b6b5525400287e28
+    ReservedCode2: KUSnnxgxGOD1TLq3MySHlaiRvbWIpqMa+anAfhqRifjYzbJKPWSSxDkGicvZp6qJeWs4qREpWW5/+zNL0gPKSrAjDWwC4m4n87oH7T7QqisD6v7OAFynpolVALbmS90FBAhLP3GGwYIQPFpdM+RA7Dr3CjWy4pNat62gk7IcDT5RP95AKt4RQ1Y6f7g=
 ---
+
+
 
 
 
@@ -687,4 +689,55 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 
 > **版本**: V1.5 | 2026-08-11（Phase 4 C-04-03 修复后新增）
 *（内容由AI生成，仅供参考）*
+*（内容由AI生成，仅供参考）*
+*（内容由AI生成，仅供参考）*
+
+
+---
+
+## LL-031: 66:32 非整数比 gearbox 组合逻辑加载 vs 寄存器 hold 架构选择
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-031 |
+| **类别** | 架构设计 |
+| **触发场景** | WBS-5-A.1 pcs_gearbox GREEN 阶段。初版 RTL 使用寄存器 hold 架构 (`tx_hold_reg` 延迟一拍输出)，导致连续加载时出现 1-cycle 间隙 (hold 有效但 tx_bits=0)，TB TC6/TC7/TC11 出现时序混乱 |
+| **根源分析** | Hold 寄存器架构引入了中间态：{hold=valid, tx_bits=0}。此状态下 gearbox 逻辑认为有数据但实际已耗尽，产生 1 周期空输出。组合逻辑加载架构 (always_comb 中立即合并 load+shift) 无此中间态 |
+| **缓解措施** | 66:32 (33:16) 及类似非整数比 gearbox 优先使用组合逻辑加载+移位架构：always_comb 中 `merged={hold, new_data}`→输出低 N→hold 右移→剩余 <N 触发新加载。免除 hold 寄存器造成的延迟间隙 |
+| **相关 commit** | 3250275 WBS-5-A.1 pcs_gearbox GREEN |
+| **关联 MI** | MI-029 |
+
+---
+
+## LL-032: ber_monitor 粒化窗口数学与阈值比较顺序
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-032 |
+| **类别** | RTL 实现 |
+| **触发场景** | WBS-5-A.2 pcs_ber_monitor GREEN 阶段。初版窗口 sum 计算公式为 `window_sum_next = window_sum - tap[gem_index] + agg_err_cnt`，但 `gem_index` 在 reset 后从 0 开始递增，而 tap 数组未初始化，导致首次窗口推进时减法减去未定义值，window_sum 错误 |
+| **根源分析** | 粒化窗口的 tap 数组 (per_cycle_err_tap[0:GRANULARITY-1]) 在复位时未清零，而 gem_index 递增后的首轮减法使用未初始化 tap 值。修正：复位时清零全部 tap 项，且 window_has_data 标志确保至少 GRANULARITY 个周期后才启用告警判断 |
+| **缓解措施** | 粒化窗口类设计必须：(1) 复位清零全部 tap/历史数组；(2) 引入 window_has_data 门控标志；(3) 窗口 sum 计算中减法项使用当前 tap 值而非未来索引；阈值比较在采样周期结束时进行 |
+| **相关 commit** | c8ccef8 WBS-5-A.2 pcs_ber_monitor GREEN |
+| **关联 MI** | MI-030 |
+
+---
+
+## LL-033: 弹性缓冲区 CDC 同步延迟导致读域水位信号陈旧
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-033 |
+| **类别** | CDC/跨时钟域 |
+| **触发场景** | WBS-5-A.3 pcs_rx_elastic_buffer REFACTOR 阶段。SVA-EB-02 `rd_valid_o |-> (rd_level_wire > 0)` 在 TC11 (underflow) 恢复后误报。rd_level_wire 是从写域经 2-FF 同步的 wr_ptr 减 rd_ptr 计算得出，新的写操作在写域发生到读域可见有 2-cycle CDC 延迟，期间 rd_level_wire 仍为旧值 (0) 但读域已开始读出新数据 |
+| **根源分析** | 读域 rd_level_wire 信号本质上是陈旧快照 (stale snapshot)，不能用于当前周期的 rd_valid_o 门控断言。正确的空满判断由读域内部寄存器 (基于同步后指针状态机) 控制 |
+| **缓解措施** | 跨时钟域 FIFO 的 SVA 断言不应直接依赖 CDC 同步后的水位计算值做逐周期门控检查。替代方案：(1) 只检查互斥属性 (overflow/underflow 永不共存)；(2) 用 cover property 确认场景可达而非 assert 逐周期正确 |
+| **相关 commit** | b053abb WBS-5-A.3 pcs_rx_elastic_buffer REFACTOR |
+| **关联 MI** | MI-031 |
+
+---
+
+**Lessons Learned 累计**: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) + Phase 4 descrambler 新增 1 条 (LL-017) + Phase 4 PMA 新增 3 条 (LL-018~020) + Phase 4 全链路集成新增 6 条 (LL-021~026) + Phase 4 审计修复新增 4 条 (LL-027~030) + Phase 5 Batch 1 新增 3 条 (LL-031~033) = **共 33 条**
+
+> **版本**: V1.6 | 2026-08-11 (Phase 5 Batch 1 三模块 TDD 完成)
 *（内容由AI生成，仅供参考）*

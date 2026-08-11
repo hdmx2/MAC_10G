@@ -2,6 +2,17 @@
 AIGC:
     Label: "1"
     ContentProducer: 001191440300708461136T1XGW3
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_2efb18c8954211f1b6b5525400287e28
+    ReservedCode1: VvzAKbDIWONlAB7e3hBfGSiM5Xc/7cYZ6pC0kxG1QTYxTOhy5VfuOrRiyoetU649zZhdKrguOFAZwTR8hRwu81YnS1jHeYj6401GC+2y44pVDLePcsoohorrtHw8Kx18JKsfCctBjwAPyEccCByAXpkY7rJUlfYts1PMLpEzSX1LKKl51jzi62gujWk=
+    ContentPropagator: 001191440300708461136T1XGW3
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_2efb18c8954211f1b6b5525400287e28
+    ReservedCode2: VvzAKbDIWONlAB7e3hBfGSiM5Xc/7cYZ6pC0kxG1QTYxTOhy5VfuOrRiyoetU649zZhdKrguOFAZwTR8hRwu81YnS1jHeYj6401GC+2y44pVDLePcsoohorrtHw8Kx18JKsfCctBjwAPyEccCByAXpkY7rJUlfYts1PMLpEzSX1LKKl51jzi62gujWk=
+---
+
+---
+AIGC:
+    Label: "1"
+    ContentProducer: 001191440300708461136T1XGW3
     ProduceID: 6a1e3309750f109eb8339dada8fda70b_d13abd0e944911f1a102525400826444
     ReservedCode1: TbZongFnQpL6KLKRpi2/PGWnD7D7X70F+hSsVX+6NAN+4YbM+7j7vCLGqXbiqBrkIKKvbCextbsGdCY4Ne+q5NnAK/UM4O0pxBA6E1i1qLcf7pfBfRqj/Lhoiup5O0Fz3eAL7Jb+Cg2Ieg2DIWpkUu8BFQGo4Xim1OS1GLI9DfaC87lD7fT3Qq5oV/M=
     ContentPropagator: 001191440300708461136T1XGW3
@@ -1010,3 +1021,55 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **触发场景** | 修改 PMA_RST 转移条件后，SVA-10 断言仍引用旧条件 `tx_resetdone && rx_resetdone`，与 FSM 逻辑不一致 |
 | **根源分析** | REFACTOR 阶段 SVA 是对 FSM 逻辑的二次编码，修改 RTL FSM 时必须同步更新对应 SVA 断言，否则 SVA 成为过期检查（silent false positive 或 false negative） |
 | **缓解措施** | FSM 修改后逐条 grep SVA 注释中的状态转移条件，确保与 always_ff 中实际逻辑一致；SVA 断言应引用 RTL 内部 wire（如 `pma_rst_done = pma_rst_cnt >= PMA_RST_PULSE_CYCLES`）而非重复编码逻辑
+*（内容由AI生成，仅供参考）*
+
+
+---
+
+### MI-029: pcs_gearbox 66:32 组合逻辑加载+移位架构
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-029 |
+| **模块** | WBS-5-A.1 pcs_gearbox |
+| **日期** | 2026-08-11 |
+| **commit** | 7bd2a67 (RED) / 3250275 (GREEN) / fff07e1 (REFACTOR) |
+| **问题描述** | 66:32 非整数比 gearbox 需要跨周期状态管理，经典的 FIFO+hold 寄存器架构引入中间态 (tx_bits=0, hold 有效但无新数据)，增加了验证复杂度 |
+| **改进措施** | 采用纯组合逻辑加载+移位架构：tx_load=1 时 `tx_shift={hold, tx_block_i}`→输出低32bit→hold 右移32bit 剩余 34→下次输出低32bit→hold 右移剩余 2bit→第3次加载。无中间态，每次加载都立即合并，状态仅 tx_bits[5:0] 追踪剩余 bit 数 |
+| **效果** | 消除 hold 中间态 bug，TB 14/14 PASS；RX 64 候选偏移状态机独立于 TX 子模块，block_lock=1 后固定 offset |
+| **TB 覆盖** | TC1-4 复位、TC5-7 TX 单/双/连续块输出、TC8-10 RX 数据/偏移探索、TC11 TX 突发 33 块、TC12 RX 连续 68 字、TC13-14 corner case |
+| **SVA** | SVA-GB-01: tx_valid_o 握手活性 (|=> $past(tx_valid_i)) + cover 双工激活 |
+
+---
+
+### MI-030: pcs_ber_monitor 粒化滑动窗口 BER
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-030 |
+| **模块** | WBS-5-A.2 pcs_ber_monitor |
+| **日期** | 2026-08-11 |
+| **commit** | 452d0cf (RED) / c8ccef8 (GREEN) / 8e1536f (REFACTOR) |
+| **问题描述** | 经典滑动窗口 BER 监测需要对窗口内所有周期计数，窗口规模 WINDOW_SIZE=2^16 导致 16-bit 累加器溢出风险，且大窗口仿真时间过长 |
+| **改进措施** | 粒化窗口：WINDOW_GRANULARITY=16→每 16 周期采样一次 per_cycle_err→agg_err_cnt 累加→gran_cnt=15 时窗口推进 1 步 (window_sum=window_sum-per_cycle_err_tap[15]+agg_err_cnt)。窗口规模 2^16×16 等效，但只需 2^16 步采样而非 2^20 步 |
+| **效果** | 避免 20-bit 累加器溢出；TB 中窗口细化为 16×16 规模加速仿真；hi_ber_o 在 sh_err/ctrl_err/组合/低阈值 4 种场景均正确触发 |
+| **TB 覆盖** | TC1-2 复位、TC3-4 无错误/窗口可读、TC5-8 四种错误类型触发、TC9 禁止清除、TC10 低阈值 |
+| **SVA** | SVA-BER-01: hi_ber 仅在 ber_mon_en_i=1 时有效 + cover hi_ber 生命周期 |
+
+---
+
+### MI-031: pcs_rx_elastic_buffer 双时钟域写优先+FIFO 溢出处理
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-031 |
+| **模块** | WBS-5-A.3 pcs_rx_elastic_buffer |
+| **日期** | 2026-08-11 |
+| **commit** | 950df40 (RED) / 92f7ed9 (GREEN) / b053abb (REFACTOR) |
+| **问题描述** | 跨时钟域弹性 FIFO 需要正确处理 ±100ppm 频率偏差下的满/空条件。传统 afull/aempty 水位管理在 CDC 同步延迟下可能出现误判 |
+| **改进措施** | 写域永远回绕写指针 (no gating)；读域通过 2-FF CDC 同步写指针后计算 rd_level_wire=(wr_ptr_sync-rd_ptr)&(2*FIFO_DEPTH-1)，overflow=rd_level_wire>FIFO_DEPTH（写太快），underflow=读侧按 FIFO 状态门控 rd_valid_o（空时不读） |
+| **效果** | 消除写域阻塞导致的数据丢失风险；overflow 由读域检测（基于同步后写指针，安全但保守）；TB 12/12 PASS，含 TC10 快速写入溢出、TC11 排空后下溢、TC12 恢复 |
+| **TB 覆盖** | TC1-5 复位、TC6-7 读写有效性、TC8-9 FIFO 水位/半满、TC10 溢出、TC11 下溢、TC12 恢复 |
+| **SVA** | SVA-EB-01: overflow 与 underflow 互斥 (永不共存) + cover overflow 场景 |
+
+*（内容由AI生成，仅供参考）*
