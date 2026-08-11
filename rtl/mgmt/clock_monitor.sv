@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // WBS-5-C.3 clock_monitor - GREEN
 // Clock loss detector: monitors xgmii_clk, pcs_clk, s_axi_aclk
 // Architecture: edge-detect on clk_i domain → period counter → loss counter → output

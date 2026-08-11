@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 //=============================================================================
 // WBS-5-C.1 wdt_hb_monitor — WDT Heartbeat Monitor (GREEN: Full Implementation)
 // MAC_10G Phase 5 Batch 3

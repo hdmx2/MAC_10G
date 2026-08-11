@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // phy_adapt_10g.sv — WBS-5-B.2 XGMII DDR↔SDR adapter
 // REFACTOR: SVA assertions + cover properties for data integrity, txc mapping,
 //           valid/ready handshake, and rx_ready timing

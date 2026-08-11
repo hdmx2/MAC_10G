@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 //==============================================================================
 // pma_loopback_mux — PMA Loopback Multiplexer (REFACTOR)
 // WBS-4-B.3  |  Phase 4 Batch 2  |  REFACTOR

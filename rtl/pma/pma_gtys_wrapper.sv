@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 //==============================================================================
 // pma_gtys_wrapper — GTYE4_CHANNEL Wrapper (REFACTOR)
 // WBS-4-B.2  |  Phase 4 Batch 2  |  REFACTOR

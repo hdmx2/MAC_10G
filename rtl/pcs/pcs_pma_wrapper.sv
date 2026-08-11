@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 // pcs_pma_wrapper.sv ── WBS-5-B.1 PCS/PMA 顶层集成封装
 // GREEN phase: full functional RTL ── 12 submodule instances
 // TX: xgmii_clk CDC → enc → scram(block0→block1 seq) → gearbox → loopback_mux → gtys

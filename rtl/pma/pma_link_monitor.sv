@@ -1,3 +1,4 @@
+`timescale 1ns / 1ps
 //=============================================================================
 // WBS-4-B.4 pma_link_monitor — PMA Link Status Monitor (REFACTOR)
 // Phase 4 Batch 2 | TDD REFACTOR
