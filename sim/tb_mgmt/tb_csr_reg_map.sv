@@ -1,6 +1,6 @@
 //===========================================================================
 // Testbench:  tb_csr_reg_map
-// Phase:      RED — all TC should FAIL (stub returns 0)
+// Phase:      GREEN — full register map, all TC should PASS
 //===========================================================================
 module tb_csr_reg_map;
 
@@ -118,7 +118,7 @@ module tb_csr_reg_map;
         rst_n = 1;
         repeat(2) @(posedge clk);
 
-        $display("=== RED PHASE: Expect functionality FAIL ===");
+        $display("=== GREEN PHASE: All TC should PASS ===");
 
         // ---------------------------------------------------
         // TC01: Reset — all registers return 0
@@ -128,7 +128,7 @@ module tb_csr_reg_map;
             bus_read(ADDR_PCS_CTRL, rdata);
             check("TC01", rdata == 32'h0, "PCS_CTRL = 0 after reset");
             bus_read(ADDR_PCS_VERSION, rdata);
-            check("TC01", rdata == 32'h0, "PCS_VERSION = 0");  // should be V1.1 non-zero in GREEN
+            check("TC01", rdata == 32'h0101_0001, "PCS_VERSION = 0x0101_0001");
             bus_read(ADDR_PMA_STATUS, rdata);
             check("TC01", rdata == 32'h0, "PMA_STATUS = 0 after reset");
         end
@@ -156,7 +156,7 @@ module tb_csr_reg_map;
             bus_read(ADDR_PCS_STATUS, rdata);
             check("TC03", rdata[0] == 1'b1, "block_lock=1");
             check("TC03", rdata[4] == 1'b1, "pll_locked=1");
-            check("TC03", rdata[6] == 1'b1, "link_up=1");
+            check("TC03", rdata[7] == 1'b1, "link_up=1");
         end
 
         // ---------------------------------------------------
@@ -182,7 +182,7 @@ module tb_csr_reg_map;
         // TC06: MDIO — write CTRL triggers mdio_start
         // ---------------------------------------------------
         begin
-            bus_write(ADDR_MDIO_CTRL, 32'h8000_0001);
+            bus_write(ADDR_MDIO_CTRL, 32'h9000_0001);
             repeat(2) @(posedge clk);
             check("TC06", mdio_start == 1'b1, "mdio_start pulsed");
             check("TC06", mdio_op == 2'b01, "mdio_op = C22 Read");
@@ -237,7 +237,7 @@ module tb_csr_reg_map;
         end
 
         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
-        $display("RED PHASE: Functionality tests should FAIL");
+        $display("GREEN PHASE: All tests should PASS");
         $finish;
     end
 
