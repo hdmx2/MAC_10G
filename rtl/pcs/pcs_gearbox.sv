@@ -92,4 +92,17 @@ module pcs_gearbox #(
         end
     end
 
+
+`ifdef XSIM
+    // SVA-GB-01: TX valid_o implies recent data inflow (valid_i or buffer active)
+    property p_tx_active;
+        @(posedge clk) disable iff(!rst_n)
+        tx_valid_o |-> $past(tx_valid_i || tx_bits >= 32, 1);
+    endproperty
+    a_tx_active: assert property(p_tx_active) else $error("SVA-GB-01 FAIL: tx_valid_o without prior data");
+
+    // COVER: TX→RX active simultaneously
+    cov_tx_rx_active: cover property(@(posedge clk) disable iff(!rst_n)
+        tx_valid_o && rx_valid_o);
+`endif
 endmodule
