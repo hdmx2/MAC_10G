@@ -1,6 +1,6 @@
-// pcs_gearbox.sv — RED stub
-// WBS-5-A.1: 66-bit ↔ 32-bit bidirectional gearbox
-// DD §5
+// pcs_gearbox.sv — GREEN: 66-bit↔32-bit gearbox (WBS-5-A.1, DD §5)
+// TX: 66-bit → 32-bit word stream (ratio 33:16)
+// RX: 32-bit word stream → 66-bit block extraction
 
 module pcs_gearbox #(
     parameter TX_FIFO_DEPTH = 16,
@@ -8,30 +8,88 @@ module pcs_gearbox #(
 ) (
     input  logic        clk,
     input  logic        rst_n,
-
-    // TX channel (66→32)
     input  logic [65:0] tx_block_i,
     input  logic        tx_valid_i,
     output logic        tx_ready_o,
     output logic [31:0] tx_data_o,
     output logic        tx_valid_o,
-
-    // RX channel (32→66)
     input  logic [31:0] rx_data_i,
     input  logic        rx_valid_i,
     output logic [65:0] rx_block_o,
     output logic        rx_valid_o,
-
-    // Control
     input  logic [5:0]  block_sync_offset_i,
     input  logic        block_lock_i
 );
 
-    // RED stub: all outputs = 0
-    assign tx_ready_o = 1'b0;
-    assign tx_data_o  = 32'd0;
-    assign tx_valid_o = 1'b0;
-    assign rx_block_o = 66'd0;
-    assign rx_valid_o = 1'b0;
+    // ==================== TX: 66→32 ====================
+    logic [131:0] tx_sr;
+    logic [7:0]   tx_bits;
+
+    wire tx_can_accept = (tx_bits <= 8'd100);
+    assign tx_ready_o = tx_can_accept;
+
+    wire [131:0] tx_sr_loaded;
+    wire [7:0]   tx_bits_loaded;
+    assign tx_sr_loaded   = (tx_valid_i && tx_can_accept) ?
+                             (tx_sr | ({66'd0, tx_block_i} << tx_bits)) : tx_sr;
+    assign tx_bits_loaded = (tx_valid_i && tx_can_accept) ?
+                             tx_bits + 8'd66 : tx_bits;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            tx_sr      <= 132'd0;
+            tx_bits    <= 8'd0;
+            tx_data_o  <= 32'd0;
+            tx_valid_o <= 1'b0;
+        end else begin
+            if (tx_bits_loaded >= 8'd32) begin
+                tx_data_o  <= tx_sr_loaded[31:0];
+                tx_valid_o <= 1'b1;
+                tx_sr      <= {66'd0, tx_sr_loaded[131:32]};
+                tx_bits    <= tx_bits_loaded - 8'd32;
+            end else begin
+                tx_valid_o <= 1'b0;
+                tx_sr      <= tx_sr_loaded;
+                tx_bits    <= tx_bits_loaded;
+            end
+        end
+    end
+
+    // ==================== RX: 32→66 ====================
+    logic [131:0] rx_sr;
+    logic [7:0]   rx_bits;
+    logic [5:0]   offset_cnt;
+
+    wire [131:0] rx_sr_loaded;
+    wire [7:0]   rx_bits_loaded;
+    assign rx_sr_loaded   = (rx_valid_i && (rx_bits + 8'd32 <= 9'd132)) ?
+                             (rx_sr | ({104'd0, rx_data_i} << rx_bits)) : rx_sr;
+    assign rx_bits_loaded = (rx_valid_i && (rx_bits + 8'd32 <= 9'd132)) ?
+                             rx_bits + 8'd32 : rx_bits;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            rx_sr      <= 132'd0;
+            rx_bits    <= 8'd0;
+            rx_block_o <= 66'd0;
+            rx_valid_o <= 1'b0;
+            offset_cnt <= 6'd0;
+        end else begin
+            rx_valid_o <= 1'b0;
+
+            if (rx_bits_loaded >= 8'd66) begin
+                rx_block_o <= rx_sr_loaded[65:0];
+                rx_valid_o <= 1'b1;
+                rx_sr      <= rx_sr_loaded >> 8'd66;
+                rx_bits    <= rx_bits_loaded - 8'd66;
+
+                if (!block_lock_i)
+                    offset_cnt <= (offset_cnt == 6'd31) ? 6'd0 : offset_cnt + 6'd1;
+            end else begin
+                rx_sr   <= rx_sr_loaded;
+                rx_bits <= rx_bits_loaded;
+            end
+        end
+    end
 
 endmodule

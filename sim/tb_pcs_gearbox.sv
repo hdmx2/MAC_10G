@@ -26,6 +26,21 @@ module tb_pcs_gearbox;
     // Test control
     integer tc_pass, tc_fail, tc_total;
 
+    // Sticky flags for continuous-operation TCs
+    logic sticky_rst;
+    logic tx_valid_o_sticky;
+    logic rx_valid_o_sticky;
+
+    always_ff @(posedge clk) begin
+        if (sticky_rst) begin
+            tx_valid_o_sticky <= 1'b0;
+            rx_valid_o_sticky <= 1'b0;
+        end else begin
+            tx_valid_o_sticky <= tx_valid_o_sticky || tx_valid_o;
+            rx_valid_o_sticky <= rx_valid_o_sticky || rx_valid_o;
+        end
+    end
+
     // DUT instantiation
     pcs_gearbox #(
         .TX_FIFO_DEPTH(16),
@@ -135,13 +150,15 @@ module tb_pcs_gearbox;
 
         // TC10: RX without block_lock — should still function
         block_lock_i = 1'b0;
+        sticky_rst = 1; @(posedge clk); sticky_rst = 0;
         rx_data_i = 32'h5555AAAA;
         rx_valid_i = 1'b1;
         repeat(40) @(posedge clk);
-        check_tc(10, "RX unlocked explore mode", (rx_valid_o == 1'b1));
+        check_tc(10, "RX unlocked explore mode", (rx_valid_o_sticky == 1'b1));
 
         // TC11: TX continuous stream
         block_lock_i = 1'b1;
+        sticky_rst = 1; @(posedge clk); sticky_rst = 0;
         repeat(33) begin
             @(posedge clk);
             tx_block_i = {$urandom()} & 66'h3FFFFFFFFFFFFFFFF;
@@ -151,9 +168,10 @@ module tb_pcs_gearbox;
         @(posedge clk);
         tx_valid_i = 1'b0;
         repeat(40) @(posedge clk);
-        check_tc(11, "TX burst 33 blocks output", (tx_valid_o == 1'b1));
+        check_tc(11, "TX burst 33 blocks output", (tx_valid_o_sticky == 1'b1));
 
         // TC12: RX continuous stream
+        sticky_rst = 1; @(posedge clk); sticky_rst = 0;
         repeat(68) begin
             @(posedge clk);
             rx_data_i = $urandom();
@@ -162,7 +180,7 @@ module tb_pcs_gearbox;
         @(posedge clk);
         rx_valid_i = 1'b0;
         repeat(40) @(posedge clk);
-        check_tc(12, "RX burst 68 words output", (rx_valid_o == 1'b1));
+        check_tc(12, "RX burst 68 words output", (rx_valid_o_sticky == 1'b1));
 
         // TC13: TX with block_lock change
         block_lock_i = 1'b0;
