@@ -1,9 +1,14 @@
 //==============================================================================
-// pma_loopback_mux — PMA Loopback Multiplexer (RED — stub)
-// WBS-4-B.3  |  Phase 4 Batch 2  |  RED
+// pma_loopback_mux — PMA Loopback Multiplexer (GREEN)
+// WBS-4-B.3  |  Phase 4 Batch 2  |  GREEN
 //
 // Detailed Design §9.3: 4-mode loopback MUX
-//   NORMAL / PCS_NEAR / PCS_FAR / GTY_INT
+//   NORMAL   (00): tx passthrough, rx from external
+//   PCS_NEAR (01): tx passthrough, rx loopback from tx
+//   PCS_FAR  (10): tx passthrough, rx loopback from tx
+//   GTY_INT  (11): tx passthrough, rx from external (GTY handles internal lb)
+//
+// All outputs are registered for timing closure.
 //==============================================================================
 `timescale 1ns / 1ps
 
@@ -28,10 +33,55 @@ module pma_loopback_mux #(
     output logic                   rx_valid_o
 );
 
-    // RED stub: all outputs tied to 0
-    assign tx_data_o  = '0;
-    assign tx_valid_o = 1'b0;
-    assign rx_data_o  = '0;
-    assign rx_valid_o = 1'b0;
+    //--------------------------------------------------------------------------
+    // Mode definitions
+    //--------------------------------------------------------------------------
+    localparam MODE_NORMAL   = 2'b00;
+    localparam MODE_PCS_NEAR = 2'b01;
+    localparam MODE_PCS_FAR  = 2'b10;
+    localparam MODE_GTY_INT  = 2'b11;
+
+    //--------------------------------------------------------------------------
+    // TX path: always passthrough
+    //--------------------------------------------------------------------------
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            tx_data_o  <= '0;
+            tx_valid_o <= 1'b0;
+        end else begin
+            tx_data_o  <= tx_data_i;
+            tx_valid_o <= tx_valid_i;
+        end
+    end
+
+    //--------------------------------------------------------------------------
+    // RX path: mode-dependent selection
+    //   NORMAL / GTY_INT:  from external
+    //   PCS_NEAR / PCS_FAR: loopback from tx
+    //--------------------------------------------------------------------------
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            rx_data_o  <= '0;
+            rx_valid_o <= 1'b0;
+        end else begin
+            case (mode_i)
+                MODE_NORMAL,
+                MODE_GTY_INT: begin
+                    rx_data_o  <= rx_data_ext_i;
+                    rx_valid_o <= rx_valid_ext_i;
+                end
+                MODE_PCS_NEAR,
+                MODE_PCS_FAR: begin
+                    rx_data_o  <= tx_data_i;
+                    rx_valid_o <= tx_valid_i;
+                end
+                default: begin
+                    // Safety fallback: NORMAL behavior
+                    rx_data_o  <= rx_data_ext_i;
+                    rx_valid_o <= rx_valid_ext_i;
+                end
+            endcase
+        end
+    end
 
 endmodule
