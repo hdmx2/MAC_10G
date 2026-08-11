@@ -1,7 +1,7 @@
 //===========================================================================
 // Module:     stats_collector
 // WBS:        WBS-4-C.5
-// Phase:      GREEN — full implementation
+// Phase:      REFACTOR — GREEN + SVA assertions + cover properties
 // Description: PCS/PMA statistics collector with 8 counters and atomic
 //              shadow-latch on CSR read. Counters free-run; shadow registers
 //              capture a consistent snapshot on any CSR read.
@@ -171,5 +171,123 @@ module stats_collector (
                 link_up_duration <= link_up_duration + 1;
         end
     end
+
+`ifdef XSIM
+    //==========================================================================
+    // SVA Assertions & Cover
+    //==========================================================================
+
+    // 1. All counters and shadows cleared during/after reset
+    ASRT_RESET_CLEARS: assert property (@(posedge clk)
+        !rst_n |-> (rx_block_cnt == '0) && (rx_valid_block_cnt == '0) &&
+                   (rx_invalid_block_cnt == '0) && (hi_ber_cnt == '0) &&
+                   (lock_loss_cnt == '0) && (reset_cnt == '0) &&
+                   (link_up_duration == '0) && (rx_total_bytes == '0)
+    ) else $error("counters not zero during reset");
+
+    // 2. Shadow registers cleared during reset
+    ASRT_SHADOW_RESET_CLEAR: assert property (@(posedge clk)
+        !rst_n |-> (sh_rx_block == '0) && (sh_rx_valid == '0) &&
+                   (sh_rx_invalid == '0) && (sh_hi_ber == '0) &&
+                   (sh_lock_loss == '0) && (sh_reset_cnt == '0) &&
+                   (sh_link_up_dur == '0) && (sh_rx_bytes == '0)
+    ) else $error("shadow regs not zero during reset");
+
+    // 3. rx_block_cnt increments strictly on valid_rise OR invalid_rise
+    ASRT_BLOCK_CNT_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        !valid_rise && !invalid_rise |=> $stable(rx_block_cnt)
+    ) else $error("rx_block_cnt changed without valid/invalid rise");
+
+    // 4. rx_valid_block_cnt increments only on valid_rise
+    ASRT_VALID_CNT_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        !valid_rise |=> $stable(rx_valid_block_cnt)
+    ) else $error("rx_valid_block_cnt changed without valid_rise");
+
+    // 5. rx_total_bytes only changes on valid_rise
+    ASRT_BYTES_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        !valid_rise |=> $stable(rx_total_bytes)
+    ) else $error("rx_total_bytes changed without valid_rise");
+
+    // 6. hi_ber_cnt increments only on hi_ber_rise
+    ASRT_HIBER_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        !hi_ber_rise |=> $stable(hi_ber_cnt)
+    ) else $error("hi_ber_cnt changed without hi_ber_rise");
+
+    // 7. lock_loss_cnt increments only on lock_loss_rise
+    ASRT_LOCKLOSS_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        !lock_loss_rise |=> $stable(lock_loss_cnt)
+    ) else $error("lock_loss_cnt changed without lock_loss_rise");
+
+    // 8. reset_cnt increments only on reset_rise
+    ASRT_RESETCNT_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        !reset_rise |=> $stable(reset_cnt)
+    ) else $error("reset_cnt changed without reset_rise");
+
+    // 9. link_up_duration stable when link_up deasserts
+    ASRT_LINKUP_INC: assert property (@(posedge clk) disable iff (!rst_n)
+        $fell(link_up) |=> $stable(link_up_duration)
+    ) else $error("link_up_duration changed after link_up fell");
+
+    // 10. Shadow capture on read — atomic snapshot consistency
+    //     On the cycle after a capture_req, shadows match live counters
+    property p_shadow_consistent;
+        @(posedge clk) disable iff (!rst_n)
+        capture_req |=>
+        (sh_rx_block     == $past(rx_block_cnt))     &&
+        (sh_rx_valid     == $past(rx_valid_block_cnt)) &&
+        (sh_rx_invalid   == $past(rx_invalid_block_cnt)) &&
+        (sh_hi_ber       == $past(hi_ber_cnt))       &&
+        (sh_lock_loss    == $past(lock_loss_cnt))    &&
+        (sh_reset_cnt    == $past(reset_cnt))        &&
+        (sh_link_up_dur  == $past(link_up_duration)) &&
+        (sh_rx_bytes     == $past(rx_total_bytes));
+    endproperty
+
+    ASRT_SHADOW_CONSISTENT: assert property (p_shadow_consistent)
+    else $error("shadow registers inconsistent with live counters");
+
+    // --- Cover Properties ---
+
+    // C1: rx_block_cnt increments (valid block)
+    COV_VALID_BLOCK: cover property (@(posedge clk) disable iff (!rst_n)
+        valid_rise
+    );
+
+    // C2: rx_block_cnt increments (invalid block)
+    COV_INVALID_BLOCK: cover property (@(posedge clk) disable iff (!rst_n)
+        invalid_rise
+    );
+
+    // C3: hi_ber event
+    COV_HI_BER: cover property (@(posedge clk) disable iff (!rst_n)
+        hi_ber_rise
+    );
+
+    // C4: lock_loss event
+    COV_LOCK_LOSS: cover property (@(posedge clk) disable iff (!rst_n)
+        lock_loss_rise
+    );
+
+    // C5: reset event
+    COV_RESET_EVENT: cover property (@(posedge clk) disable iff (!rst_n)
+        reset_rise
+    );
+
+    // C6: link_up_duration running
+    COV_LINK_UP_DUR: cover property (@(posedge clk) disable iff (!rst_n)
+        link_up_duration > 10
+    );
+
+    // C7: shadow capture on CSR read
+    COV_SHADOW_CAPTURE: cover property (@(posedge clk) disable iff (!rst_n)
+        capture_req
+    );
+
+    // C8: Multiple event types in same cycle
+    COV_MULTI_EVENT: cover property (@(posedge clk) disable iff (!rst_n)
+        valid_rise && hi_ber_rise
+    );
+
+`endif
 
 endmodule
