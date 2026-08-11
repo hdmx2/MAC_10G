@@ -658,4 +658,33 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 
 **Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) + Phase 4 descrambler 新增 1 条 (LL-017) = 共 18 条**
 *（内容由AI生成，仅供参考）*
+
+---
+
+## LL-030: git rebase / reset --soft 在 TDD commit 修复中的风险与教训
+
+**严重性**: High
+**关联阶段**: Phase 4 Batch 2 TDD commit 合规性修复（B.2/B.3/B.4）
+**关联 commit**: 3c06c3e / 6589282 / 22429c8 (B.2), c2191ed / 8790de0 / e679fd3 (B.3), 9e8b046 / 9894580 / 29c6946 (B.4)
+
+**背景**: Phase 4 B.2/B.3/B.4 三个 PMA 模块在初始开发阶段存在 TDD 纪律违规——B.2 为 mega-commit（RED/GREEN/REFACTOR 合一）、B.3 缺少 GREEN 和 REFACTOR 独立 commit、B.4 的 RTL 随 docs commit 混入。在 Phase 4 正式评审被标记为 Major 问题后，需将这些模块重建为标准三段式 commit 结构。
+
+**实践经验**:
+
+1. **`git reset --soft` 拆分 mega-commit**：B.2 的 mega-commit 使用 `git reset --soft HEAD~1` 将代码回退到暂存区，按 RED/GREEN/REFACTOR 分批 `git add` 文件后独立 commit。关键约束：① reset 后所有提交信息丢失，必须提前 git log 备份 commit message 和 author 信息；② soft reset 不改变工作区文件，但会清空 staging area 状态，需要精确记录哪些文件对应哪个阶段。
+
+2. **`git stash` 保存工作区代码重建 TDD**：B.3/B.4 因缺少 GREEN/REFACTOR commit，需要将当前完整代码通过 `git stash` 暂存，然后回退到 RED commit、分别写 GREEN 和 REFACTOR 代码后再 commit。关键约束：① stash 前确保工作区干净（git status 检查），避免遗漏文件；② stash pop 后需要解决潜在的合并冲突；③ TDD commit 的 author date 不能反映实际开发顺序（原代码早已完成）。
+
+3. **禁止 rebase 已存在的 commit**：所有修复均在现有 commit 基础上通过 `git commit --amend` 或新建 commit 完成，**严禁对已 push 或已引用的 commit 执行 interactive rebase**。原因：① MI/LL 条目中记录的 commit hash 会失效，导致文档追溯链断裂；② 评审报告中引用的 commit hash 需要重新验证。
+
+4. **MI/LL 条目的 commit hash 更新**：rebase 后的 commit hash 变化，导致 MI-023/024/025 中记录的 hash 为旧值。必须使用 `git log --oneline -- <file>` 逐文件查询实际 hash 并更新文档。
+
+**教训**:
+- `git reset --soft` + 分批 commit 是修复 mega-commit 的最安全方法（不改变工作区），但要求前置备份 commit message
+- `git stash` 是重建 TDD 段的必要工具，但 stash 的代码本身就是"最终状态"，无法还原中间开发过程，属于"事后重建"而非"真实 TDD"
+- 绝对禁止对已存在的 commit 执行 rebase —— commit hash 变化将导致文档引用链全面断裂
+- 所有 MI/LL 条目在 commit 修复完成后必须逐条核对 hash 值
+
+> **版本**: V1.5 | 2026-08-11（Phase 4 C-04-03 修复后新增）
+*（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*
