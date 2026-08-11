@@ -729,3 +729,25 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **约束描述** | 1) `cover property` 不被支持，需改用 `$display` 或独立计数器统计覆盖率；2) 寄存器输出断言必须用 `|=>` + `$past(sig, , , @(posedge clk))` 显式时钟标注，隐式 `$past` 报错；3) `function` 内禁止含时间控制语句（`@(posedge clk)` / `#delay`），必须改用 `task`；4) SVA 块需包裹在 `` `ifdef XSIM `` 中，确保综合时不引入仿真专用代码 |
 | **缓解措施** | TB 中 `reach_ready` 辅助函数改为 `task`；SVA 全部用 `@(posedge clk) disable iff (!rst_n)` 显式时钟；覆盖率通过 TB 中独立 `ready_flag` 变量统计 |
 | **关联** | LL-017 (descrambler SVA), MI-018 |
+
+## MI-020: pma_loopback_mux TDD 三阶段完成（WBS-4-B.3）
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | MI-020 |
+| **类别** | RTL 开发流程 |
+| **触发场景** | Phase 4 Batch 2 开发 WBS-4-B.3 pma_loopback_mux 模块 |
+| **改进描述** | 按 TDD 三段式完成 4 模式环回 MUX：RED(stub全0+TB FAIL 6/6)→GREEN(完整实现 PASS 6/6)→REFACTOR(SVA-1/2/3 结构断言 PASS 6/6)。独立 commit 链：47949ee(含三阶段) |
+| **关键经验** | 1) 数据通路 SVA（按 mode 检查 rx 源选择）在 TB 的 valid 去断言边沿会误报，因 TB 驱动模式为"设数据→检查→去断言"，SVA 在去断言周期采样到旧数据；2) 改为仅保留结构断言（mode 编码合法、tx 透传、reset 清零），数据通路正确性由 TB 显式检查覆盖；3) 寄存器输出 SVA 统一用 `|=>` + `$past(sig,,,@(posedge clk))` 模式 |
+| **关联** | MI-018 (B.1 TDD), LL-019 |
+
+## LL-019: XSim 数据通路 SVA 在 TB 去断言边沿误报（pma_loopback_mux）
+
+| 属性 | 内容 |
+|------|------|
+| **编号** | LL-019 |
+| **类别** | 验证工具约束 |
+| **触发场景** | 为 pma_loopback_mux 编写按 mode 检查 rx 源选择的 SVA（NORMAL/GTY_INT 查 rx_data_ext_i，PCS_NEAR/FAR 查 tx_data_i） |
+| **约束描述** | 当 TB 采用"设数据→检查→去断言"驱动模式时，SVA 在去断言周期（valid 由 1→0）采样到旧数据，而 DUT 已寄存新值（0），导致 SVA 误报 mismatch。即使加 `&& rx_valid_ext_i` 条件仍会在去断言后一周期误报 |
+| **缓解措施** | 数据通路正确性由 TB 显式检查覆盖；RTL 层 SVA 仅保留结构断言（mode 编码、tx 透传、reset 清零）。若需数据通路 SVA，应在 TB 中保持 valid 稳定或加 `disable iff` 跳过去断言边沿 |
+| **关联** | LL-018 (SVA 时钟标注), MI-020 |
