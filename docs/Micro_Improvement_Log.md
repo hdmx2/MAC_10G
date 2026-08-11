@@ -815,3 +815,160 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **约束描述** | XSim 2020.2 报 `syntax error near 'automatic'` 和 `keyword automatic used in incorrect context`，不支持在 task 块内声明 `automatic` 变量。所有 task 内局部变量需提升为模块级（module-level）声明，然后在 task 内直接赋值使用 |
 | **缓解措施** | 模块级声明 `saved_lock_loss`、`saved_ber`、`pulse_seen` 辅助变量，task 中赋值和使用 |
 | **关联** | LL-020 (task 输出参数), MI-022 |
+
+---
+
+### MI-023: pcs_csr_if AXI4-Lite CSR 寄存器聚合模块
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-023 |
+| **日期** | 2026-08-10 |
+| **模块** | `rtl/mgmt/pcs_csr_if.sv` |
+| **WBS** | WBS-4-C.1 |
+| **Commit** | RED `bde5f06` → GREEN `81bd4c9` → REFACTOR `db0651b` |
+| **功能** | AXI4-Lite Slave 寄存器聚合器，将 PCS/PMA 状态信号映射到 5 个地址分区 (0x000-0x5FF) 共 384 个 32-bit 寄存器。包含 PCS_CTRL、PCS_STATUS、PCS_VERSION、PCS_BER_STATUS、PMA_CTRL、PMA_STATUS、PMA_LINK_STATUS、MDIO_CTRL/PHYADR/REGADR/WRDATA/RDDATA/STATUS、INTR_STATUS/ENABLE/SET/CLEAR、STATS 影子寄存器(14个)及 STATS_OVERFLOW_STATUS、STATS_SNAPSHOT |
+| **架构要点** | 384-entry reg_file 阵列 + 单一 always_comb 合并 AXI 写路径和 RO 状态寄存器 live mirror（避免多驱动冲突）；AXI4-Lite 读写状态机分离；WO 寄存器接受写入但回读返回 0；未映射地址返回 SLVERR(resp=3)；SC 脉冲直接驱动 reg_file bit |
+| **验证** | TB: `sim/tb_mgmt/tb_pcs_csr_if.sv`，10 TC（PCS_CTRL 写+读，PCS_STATUS 读，MDIO_CTRL 写，INTR_STATUS 读+配置，STATS_SNAPSHOT 写，STATS shadow 读，VERSION 读，PMA_CTRL 写，未映射地址读），自检测，12/12 PASS |
+| **SVA** | 5 个断言：AW→W 握手链、W→B 响应链、AR→R 握手链、写入传播验证、未映射地址 SLVERR；6 个 cover：6 个地址分区覆盖 |
+| **教训** | 多个 always_comb 写同一 unpacked array 的不同索引会产生 XSim 多驱动冲突，须合并为单一块；XSim 不支持 always_comb 内 `automatic` 变量——需在块内用 `automatic int` 内联声明 |
+
+---
+
+### LL-022: always_comb 写 unpacked array 多驱动冲突
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-022 |
+| **类别** | RTL 编码规范 |
+| **触发场景** | pcs_csr_if 开发中，两个 always_comb 块分别写入 `reg_file_next` 数组的不同元素：一个做 AXI 写路径（for 循环赋值全数组）+ 一个做 RO 状态镜像（指定索引赋值）。XSim 编译无报错，但仿真中 RO 寄存器始终为 0 |
+| **根源分析** | SystemVerilog unpacked array 的每个元素是独立变量，不同 always_comb 写同一元素即多驱动。虽然编译无错，但 XSim 对相同 net 的多驱动行为在仿真中可能取默认值（0）而非最近写入者 |
+| **缓解措施** | 将所有 `reg_file_next` 的写入合并到单一 always_comb 块，先做 for 循环 default-hold，再做 AXI 写路径，最后做 RO 状态镜像覆盖；保证同一变量只有一个写入源 |
+
+---
+
+### LL-023: `git commit` 在 Windows 下 LF/CRLF warning 后静默失败
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-023 |
+| **类别** | 工具链 |
+| **触发场景** | Windows PowerShell 下执行 `git commit`，stdout 仅输出 LF/CRLF 警告，无 commit hash，后续 `git log` 确认 commit 未落地。文件停留在 staged 状态 |
+| **根源分析** | 某些情况下（可能为 Git 配置 `core.autocrlf=true` 触发转换 + 编辑器写入纯 LF 文件时），Git 在转换换行符时按 warning 级别输出，但内部 pre-commit 流程被拦截（可能因 `core.safecrlf=warn` 或 hook），导致 commit 静默回退 |
+| **缓解措施** | `git commit` 后必须 `git log --oneline -N` 确认 hash 落地；若仅见 warning 无 hash，需重新执行 `git commit`（第 2 次通常成功） |
+
+---
+
+### MI-024: mdio_master_45 Clause 22/45 MDIO 主控
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-024 |
+| **日期** | 2026-08-10 |
+| **模块** | `rtl/mgmt/mdio_master_45.sv` |
+| **WBS** | WBS-4-C.3 |
+| **Commit** | RED `c290e19` → GREEN `5b43a25` → REFACTOR `fa7314b` |
+| **功能** | IEEE 802.3 Clause 22/45 双模式 MDIO 主控，支持 C22(01)+C45(00) 帧。单一命令→单一帧设计（C45 先发地址帧再发数据帧由软件组合）。8 态 FSM：IDLE→PREAMBLE→ST→OP→PHY_ADDR→REG_DEV→TA→DATA→DONE。可配置 MDC_DIV 除数产生 MDC。三态 MDIO 双向驱动 + 读数据捕获 |
+| **架构要点** | FSM 由 MDC 边沿驱动（negedge 输出、posedge 捕获）；读操作 TA 释放总线（mdio_oe=0）；C45 读帧 OP 自动重映射（10→11 per spec）；S_DONE 显式清零 mdio_oe 避免断言误报；phase_bits 由 always_comb 计算（避免多驱动） |
+| **验证** | TB: `sim/tb_mgmt/tb_mdio_master_45.sv`，8 TC（C22 写/读、C45 地址/写/读、背靠背、MDC 翻转、busy 断言），自检测，17/17 PASS |
+| **SVA** | 7 个断言：复位期无 busy、busy+done 互斥、idle 时 MDC 低、idle 时 mdio_oe 低、FSM 合法态、done 单拍脉冲、busy→done 序列；6 个 cover：5 种交易类型 + 背靠背 |
+| **教训** | `tri1` wire 解决 TB pull-up；XSim 不支持 always_ff 内 `automatic` 变量；comb+ff 同写一变量触发 multi-driver error |
+
+---
+
+### LL-024: MDIO TB 中 `logic` 类型接 `1'bz` 解析为 0
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-024 |
+| **类别** | 验证方法 |
+| **触发场景** | tb_mdio_master_45 中 MDIO 总线定义为 `logic mdio_line`，三态表达式 `mdio_oe ? mdio_out : 1'bz`。读操作时 DUT 释放总线（oe=0），期望 pull-up 返回 0xFFFF，实际返回 0x0000 |
+| **根源分析** | SV `logic` 类型为 4 态但语义上默认解析 `z` 为 `0`（某些工具链下），且无隐式 pull-up。读数据的 16 个 posedge 捕获到的均为 0 |
+| **缓解措施** | 改用 `tri1 mdio_line`（内置弱上拉），或显式 `pullup(mdio_line)` 原语。`tri1` 更简洁且不会引发 multi-driver 警告 |
+
+---
+
+### MI-025: intr_ctrl 中断聚合控制器
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-025 |
+| **日期** | 2026-08-10 |
+| **模块** | `rtl/mgmt/intr_ctrl.sv` |
+| **WBS** | WBS-4-C.4 |
+| **Commit** | RED `f63d2a2` → GREEN `ebe4328` → REFACTOR `72fb310` |
+| **功能** | 32 中断源聚合控制器，边沿触发（0→1）置位 STATUS，intr_out = OR(STATUS & ENABLE)。4 个 MMIO 寄存器：INTR_STATUS(RO)、INTR_ENABLE(RW)、INTR_SET(WO 测试)、INTR_CLEAR(WO) |
+| **架构要点** | 边缘检测用 `intr_src_i & ~src_d1`（组合逻辑+寄存器延迟 1 拍）；CLEAR 通过 `status & ~csr_wr_data_clear` 掩码清零；SET 通过 `| csr_wr_data_set` 或操作置位；ENABLE 独立 RW 寄存器 |
+| **验证** | TB: `sim/tb_mgmt/tb_intr_ctrl.sv`，8 TC（复位清零、单源边沿触发、使能屏蔽、INTR_CLEAR 清零、INTR_SET 置位、多源组合、背靠背清除再触发），自检测，11/11 PASS |
+| **SVA** | 5 断言：复位期无 intr_out、复位释放后 status=0、CLEAR 位清零、enable=0 时 intr_out=0、SET 位置位；4 cover：单源触发、SET 测、CLEAR 清除、多源组合 |
+| **教训** | TB 中单拍脉冲 `intr_src = 1; @(posedge clk); intr_src = 0` 与 DUT 边缘检测存在采样竞争，需在 posedge 后加 `#1` 确保源稳定 |
+
+---
+
+### LL-025: TB 单拍脉冲与 DUT 边沿检测的采样竞争
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-025 |
+| **类别** | 验证方法 |
+| **触发场景** | tb_intr_ctrl 中 `intr_src[5] = 1; @(posedge clk); intr_src[5] = 0`，期望 DUT 的 `intr_src_i & ~src_d1` 在时钟沿捕获上升沿，实际 edge_rise 恒为 0 |
+| **根源分析** | 阻塞赋值 `intr_src = 1` 在 @(posedge clk) 前执行，但 posedge 采样时刻 intr_src 与 src_d1 可能同为 1（N-1 周期值）导致边沿丢失。SystemVerilog 中组合逻辑与 NBA 在同一 time-step 存在 race condition |
+| **缓解措施** | 使用 `@(posedge clk); #1; intr_src = 1; @(posedge clk); #1; intr_src = 0` —— `#1` 将信号变化推迟到时钟沿后，确保下一时钟沿时 intr_src 稳定为新值，src_d1 为旧值，edge_rise = 1 |
+
+---
+
+### MI-026: stats_collector 统计计数器+原子影子锁存
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-026 |
+| **日期** | 2026-08-11 |
+| **模块** | `rtl/mgmt/stats_collector.sv` |
+| **WBS** | WBS-4-C.5 |
+| **Commit** | RED `4f81dbc` → GREEN `296a23b` → REFACTOR `31e1e1f` |
+| **功能** | PCS/PMA 统计收集器，含 8 个 64-bit 自由运行计数器 + 原子影子锁存。16 个 MMIO 寄存器：rx_block_cnt/rx_valid_block_cnt/rx_invalid_block_cnt/rx_total_bytes/hi_ber_cnt/lock_loss_cnt/reset_cnt/link_up_duration，均为 64-bit 高低字。计数器在事件上升沿累加；link_up_duration 在 link_up=1 时每周期递增。影子寄存器在任一计数器地址 CSR 读时原子捕获全部 8 个计数器的当前快照。 |
+| **架构要点** | 边缘检测（valid_d1/invalid_d1 等）用于事件计数器；link_up_duration 为电平敏感（非边沿）；`capture_req = csr_rd_en && (addr[31:6]==0) && (addr[5:0]<0x3C)` 触发影子锁存；影子寄存器在一次读操作中提供一致性快照，避免读数中途计数器更新导致数据不一致 |
+| **验证** | TB: `sim/tb_mgmt/tb_stats_collector.sv`，12 TC（复位清零、valid计数+字节累加、invalid计数、hi_ber计数、读间事件、lock_loss计数、reset计数、link_up_duration计时），自检测，12/12 PASS |
+| **SVA** | 10 断言：复位清零、rst_n 期间无更新、addr 范围检查、rd_en+wr_en 互斥、事件边沿检测窗口、link_up 计数单调不降、影子捕获一致性、计数器无回绕（饱和保护）、lock_loss 单拍脉冲、数据端口 6-bit 范围；8 cover：各计数器递增、边界值、link_up 长周期、连续读 |
+| **教训** | TC08 link_up_duration 失败根因为 TB 中 `link_up=1; repeat(5) @(posedge clk)` 的阻塞赋值与 `@(posedge clk)` 存在采样竞争，导致仅计数 4 而非 5；修复为 `@(posedge clk); link_up=1; repeat(5) @(posedge clk)` 对齐时钟边沿 |
+
+---
+
+### MI-027: csr_reg_map 统一 CSR 地址解码器
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-027 |
+| **日期** | 2026-08-11 |
+| **模块** | `rtl/mgmt/csr_reg_map.sv` |
+| **WBS** | WBS-4-C.2 |
+| **Commit** | RED `0f5b5a9` → GREEN `992f022` → REFACTOR `b1f8bcb` |
+| **功能** | Phase 4 统一 CSR 地址解码器+寄存器文件。地址空间 0x000–0x5FF 分 5 区：PCS_CTRL(0x000–0x0FF)、PMA_CTRL(0x100–0x1FF)、MDIO_CTRL(0x200–0x2FF)、INTR_CTRL(0x300–0x3FF)、STATS(0x400–0x5FF)。总线接口为简单 strobe（wr_en/rd_en+addr+wdata→rdata），非 AXI4-Lite 全握手。含 PCS_STATUS 实时镜像（block_lock/hi_ber/pcs_ready/pll_locked/tx_rx_resetdone/link_up/reset_fsm_state）及 INTR 本地寄存器（STATUS/ENABLE/SET/CLEAR） |
+| **架构要点** | 分层地址解码：高 6-bit 选分区（0x00→PCS, 0x01→PMA, 0x02→MDIO, 0x03→INTR, 0x04/0x05→STATS）；PCS_STATUS 为只读镜像寄存器、组合逻辑直连；INTR 寄存器支持 SET/CLEAR 语义（SET 按位或、CLEAR 按位与反）；非 STATUS 区域写操作寄存于 always_ff；读操作组合逻辑 MUX |
+| **验证** | TB: `sim/tb_mgmt/tb_csr_reg_map.sv`，18 TC（复位清零、PCS_CTRL 读写、PCS_STATUS 只读+镜像、PMA/MDIO/INTR/STATS 分区读写、INTR SET/CLEAR、非法地址返回 0、分区互不干扰），自检测，18/18 PASS |
+| **SVA** | 6 断言：复位清零、非法地址 rd_data=0、wr_en+rd_en 互斥、addr 编码范围、PCS_STATUS 只读、STATS 区域 64-bit 对齐；8 cover：各分区读写、INTR SET/CLEAR、PCS_STATUS 镜像更新、STATS 高低字读写 |
+| **教训** | 分区地址解码应使用 addr[11:8] 而非 addr[5:0] 避免 STATS 区域过大导致解码复杂化；PCS_STATUS 组合逻辑镜像需注意读时序与 live signal 更新同步 |
+
+---
+
+### LL-026: stats_collector link_up 电平信号采样竞争
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-026 |
+| **类别** | 验证方法 |
+| **触发场景** | tb_stats_collector 中 `link_up = 1; repeat(5) @(posedge clk); link_up = 0`，期望 link_up_duration 计数 5，实际计数 4 |
+| **根源分析** | 电平敏感计数器（`if (link_up) cnt <= cnt+1`）与 TB 的阻塞赋值+repeat 边界存在 race：`repeat(5) @(posedge clk)` 在 5 个边沿后退出时，计数器仅完成 4 次累加（第 5 个边沿与 link_up=0 赋值时机重叠） |
+| **缓解措施** | 在电平信号置位前插入 `@(posedge clk)` 对齐时钟边界：`@(posedge clk); link_up=1; repeat(5) @(posedge clk)`。亦可在 DUT 侧将电平信号打一拍后再采样，但不适用于 link_up_duration 这类需精确周期计数的场景 |
+
+---
+
+### LL-027: CSR 寄存器映射分区地址空间规划
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-027 |
+| **类别** | 架构设计 |
+| **触发场景** | csr_reg_map 设计阶段，地址空间 0x000–0x5FF 分 5 区（每区 256B），STATS 区域需要 512B 容纳 8 个 64-bit 计数器（每计数器 8B，共 64B 实际使用） |
+| **根源分析** | 64-bit 计数器需 2 个 32-bit 寄存器（高低字），8 个计数器共 16 个地址 = 64B。但 256B 分区中 STATS 区域临近边界，若后续增加计数器可能溢出。512B 分配提供了充分余量 |
+| **缓解措施** | STATS 区域预留 0x400–0x5FF（512B），余量 7 倍；其他分区各 256B；地址高 6-bit 按 0x00/0x01/0x02/0x03/0x04-0x05 分区，addr[11:8] 做顶层路由
