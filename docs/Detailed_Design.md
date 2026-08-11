@@ -4388,5 +4388,280 @@ xgmii_rstn: ----------\___________---
 
 ---
 
+## 10. 管理子系统 (Management Subsystem)
+
+> Phase 4 Part C: CSR 寄存器映射、MDIO 管理接口、中断聚合、统计收集。
+> 对应 RTL: `rtl/mgmt/csr_reg_map.sv`, `rtl/mgmt/mdio_master_45.sv`, `rtl/mgmt/intr_ctrl.sv`, `rtl/mgmt/stats_collector.sv`
+
+### 10.1 系统架构
+
+```
+                           ┌─────────────────────────────────┐
+   Host Bus               │        csr_reg_map                │
+   (strobe)               │  ┌─────────────────────────────┐  │
+   bus_wr_en ────────────►│  │  Address Decode + Reg File  │  │
+   bus_rd_en ────────────►│  │  0x000-0x0FF: PCS_CTRL     │  │
+   bus_addr[11:0] ───────►│  │  0x100-0x1FF: PMA_CTRL     │  │
+   bus_wr_data[31:0] ────►│  │  0x200-0x2FF: MDIO_CTRL    │  │
+   bus_rd_data[31:0] ◄────│  │  0x300-0x3FF: INTR_CTRL    │  │
+                           │  │  0x400-0x5FF: STATS        │  │
+                           │  └─────────────────────────────┘  │
+                           │                                   │
+   Live Status ───────────►│  PCS_STATUS Mirror (RO)          │
+   (block_lock,            │  INTR local regs (STATUS/ENABLE/   │
+    link_up, ...)          │  SET/CLEAR)                       │
+                           └─────────────────────────────────┘
+                                     │
+          ┌──────────────────────────┼──────────────────────────┐
+          │                          │                          │
+   ┌──────▼──────┐          ┌───────▼───────┐          ┌───────▼──────┐
+   │ mdio_master │          │   intr_ctrl   │          │   stats      │
+   │     _45     │          │               │          │  collector   │
+   │ Clause 22/45│          │ 32 interrupt  │          │ 8×64b cnt   │
+   │ MDC/MDIO    │          │ edge→status   │          │ shadow latch │
+   │ FSM master  │          │ mask→intr_out │          │ atomic read  │
+   └─────────────┘          └───────────────┘          └──────────────┘
+```
+
+### 10.2 csr_reg_map — CSR 寄存器映射
+
+#### 10.2.1 功能概述
+
+`csr_reg_map` 实现 Phase 4 的统一 CSR 地址解码器和寄存器文件。地址空间 0x000–0x5FF 分为 5 个功能分区，通过简单 strobe 总线接口（wr_en/rd_en + addr + wdata → rdata）访问。
+
+#### 10.2.2 地址分区
+
+| 分区 | 地址范围 | 大小 | 描述 |
+|------|---------|------|------|
+| PCS_CTRL | 0x000 – 0x0FF | 256B | PCS 通用控制/状态寄存器 |
+| PMA_CTRL | 0x100 – 0x1FF | 256B | PMA / GTY 控制/状态寄存器 |
+| MDIO_CTRL | 0x200 – 0x2FF | 256B | MDIO Master 控制寄存器 |
+| INTR_CTRL | 0x300 – 0x3FF | 256B | 中断聚合控制/状态 |
+| STATS | 0x400 – 0x5FF | 512B | 64-bit 统计计数器 |
+
+#### 10.2.3 接口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | 系统时钟 |
+| `rst_n` | in | 1 | 同步复位，低有效 |
+| `bus_wr_en` | in | 1 | 总线写使能 strobe |
+| `bus_rd_en` | in | 1 | 总线读使能 strobe |
+| `bus_addr` | in | 12 | 总线地址 |
+| `bus_wr_data` | in | 32 | 总线写数据 |
+| `bus_rd_data` | out | 32 | 总线读数据 |
+| `block_lock_i` | in | 1 | 块锁定状态（PCS_STATUS 镜像） |
+| `hi_ber_i` | in | 1 | 高误码率告警 |
+| `pcs_ready_i` | in | 1 | PCS 就绪 |
+| `pll_locked_i` | in | 1 | GTY PLL 锁定 |
+| `tx_resetdone_i` | in | 1 | TX 复位完成 |
+| `rx_resetdone_i` | in | 1 | RX 复位完成 |
+| `link_up_i` | in | 1 | 链路建立 |
+| `reset_fsm_state_i` | in | 3 | 复位控制器 FSM 状态 |
+| `rx_valid_i` | in | 1 | RX 数据有效 |
+| `mdio_busy_i` | in | 1 | MDIO 忙碌 |
+| `intr_src_i` | in | 32 | 中断源输入 |
+| `stats_csr_rd_en_o` | out | 1 | STATS 读 strobe |
+| `stats_csr_wr_en_o` | out | 1 | STATS 写 strobe |
+| `stats_csr_addr_o` | out | 12 | STATS 地址 |
+| `stats_csr_wr_data_o` | out | 32 | STATS 写数据 |
+| `stats_csr_rd_data_i` | in | 32 | STATS 读数据 |
+| `intr_status_o` | out | 32 | 中断状态 |
+| `intr_enable_o` | out | 32 | 中断使能 |
+| `intr_clear_o` | out | 32 | 中断清除 |
+| `intr_set_o` | out | 32 | 中断设置 |
+
+#### 10.2.4 寄存器定义
+
+| 地址 | 名称 | 访问 | 描述 |
+|------|------|------|------|
+| 0x000 | PCS_CTRL | RW | PCS 控制：tx_enable[0], bypass_scrambler[1], bypass_descrambler[2], bypass_gearbox[3], force_hi_ber[4], sw_reset_pcs[5], loopback_mode[7:6] |
+| 0x004 | PCS_STATUS | RO | 实时状态镜像：block_lock[0], hi_ber[1], pcs_ready[2], pll_locked[3], tx_resetdone[4], rx_resetdone[5], link_up[6], rx_valid[7], fsm_state[15:8] |
+| 0x008 | PCS_VERSION | RO | 版本号：major[15:8]=0x01, minor[7:0]=0x01 |
+| 0x300 | INTR_STATUS | RO | 中断状态位[31:0] |
+| 0x304 | INTR_ENABLE | RW | 中断使能位[31:0] |
+| 0x308 | INTR_SET | WO | 中断测试置位[31:0] |
+| 0x30C | INTR_CLEAR | WO | 中断清零[31:0] |
+
+#### 10.2.5 设计要点
+
+1. 分层地址解码：`addr[11:8]` 选分区，`addr[7:0]` 选区内寄存器。
+2. PCS_STATUS 为组合逻辑只读镜像，直接连接 live status 输入。
+3. INTR 本地寄存器支持 SET/CLEAR 语义（SET=按位或，CLEAR=按位与反）。
+4. 非法地址读返回 32'h0；非法地址写无副作用。
+5. STATS 区域读请求通过 `stats_csr_rd_en_o` 转发至 `stats_collector` 模块。
+
+---
+
+### 10.3 mdio_master_45 — MDIO 管理接口控制器
+
+#### 10.3.1 功能概述
+
+`mdio_master_45` 实现 IEEE 802.3 Clause 22 和 Clause 45 MDIO 管理接口的主控端。单个命令产生单帧，C45 操作由软件组合地址帧+数据帧。8 态 FSM 覆盖完整帧时序，MDC 频率由可配置分频器产生。
+
+#### 10.3.2 协议支持
+
+| 模式 | OP 码 | 帧格式 |
+|------|------|--------|
+| **Clause 22** | 01 (Write), 10 (Read) | PRE(32×1)+ST(01)+OP(2)+PHYAD(5)+REGAD(5)+TA(2)+DATA(16) |
+| **Clause 45 Address** | 00 | PRE+ST(00)+OP(00)+PRTAD(5)+DEVAD(5)+TA(2)+ADDR/DATA(16) |
+| **Clause 45 Write** | 01 | PRE+ST(00)+OP(01)+PRTAD(5)+DEVAD(5)+TA(10)+DATA(16) |
+| **Clause 45 Read** | 11 | PRE+ST(00)+OP(11)+PRTAD(5)+DEVAD(5)+TA(Z0→slave)+(DATA)16 |
+
+#### 10.3.3 FSM 状态
+
+```
+IDLE ─→ PREAMBLE ─→ ST ─→ OP ─→ PHY_ADDR ─→ REG_DEV ─→ TA ─→ DATA ─→ DONE ─→ IDLE
+```
+
+| 状态 | 功能 | bit 计数 |
+|------|------|----------|
+| IDLE | 等待命令，MDC=0, mdio_oe=0 | — |
+| PREAMBLE | 发送 32 位前导码（1） | 32 |
+| ST | 发送帧起始（C22:01, C45:00） | 2 |
+| OP | 发送操作码 | 2 |
+| PHY_ADDR | C22: PHYAD[4:0]; C45: PRTAD[4:0] | 5 |
+| REG_DEV | C22: REGAD[4:0]; C45: DEVAD[4:0] | 5 |
+| TA | C22 write:10; C22 read:Z0; C45: addr 00/data 10 | 2 |
+| DATA | 写:输出 16b; 读:16 个 posedge 捕获 mdio_line | 16 |
+| DONE | busy_o=0, 清除 mdio_oe，返回 IDLE | 1 |
+
+#### 10.3.4 接口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | 系统时钟 |
+| `rst_n` | in | 1 | 同步复位 |
+| `start_i` | in | 1 | 启动交易脉冲 |
+| `op_i` | in | 2 | 操作码：01=C22, 00=C45 addr, 01=C45 wr, 11=C45 rd |
+| `phy_addr_i` | in | 5 | PHY/PRT 地址 |
+| `reg_addr_i` | in | 5 | REG/DEV 地址 |
+| `wr_data_i` | in | 16 | 写数据 |
+| `rd_data_o` | out | 16 | 读数据 |
+| `busy_o` | out | 1 | 交易进行中 |
+| `mdc_o` | out | 1 | 管理数据时钟 |
+| `mdio_oe` | out | 1 | MDIO 输出使能 |
+| `mdio_o` | out | 1 | MDIO 输出数据 |
+| `mdio_i` | in | 1 | MDIO 输入数据 |
+
+#### 10.3.5 设计要点
+
+1. FSM 由 MDC 边沿驱动：negedge 输出、posedge 捕获。
+2. MDC 频率 = clk / (MDC_DIV × 2)，默认 MDC_DIV=8 产生 ~2.5MHz @ 40MHz。
+3. 读操作 TA 阶段释放 MDIO 总线（mdio_oe=0），等待 PHY 驱动。
+4. C45 读帧 OP 码按 IEEE 802.3 规范自动重映射（10→11）。
+5. `tri1 mdio_line` 实现弱上拉，读操作未应答时返回 0xFFFF。
+
+---
+
+### 10.4 intr_ctrl — 中断聚合控制器
+
+#### 10.4.1 功能概述
+
+`intr_ctrl` 实现 32 路中断源的边沿检测、状态锁存、使能掩码和全局中断输出。支持 SET（测试置位）和 CLEAR（清零）操作。
+
+#### 10.4.2 中断处理流程
+
+```
+intr_src[31:0] ─► [边沿检测 0→1] ─► [STATUS latch] ─┐
+                                                      ├─► intr_out = OR(STATUS & ENABLE)
+                              [ENABLE mask] ──────────┘
+                              [CLEAR mask] ─► STATUS & ~CLEAR
+                              [SET mask]   ─► STATUS | SET
+```
+
+#### 10.4.3 寄存器
+
+| 名称 | 偏移 | 访问 | 描述 |
+|------|------|------|------|
+| INTR_STATUS | 0x00 | RO | 32-bit 中断状态（边沿触发锁存） |
+| INTR_ENABLE | 0x04 | RW | 32-bit 中断使能掩码 |
+| INTR_SET | 0x08 | WO | 32-bit 测试置位 |
+| INTR_CLEAR | 0x0C | WO | 32-bit 清零 |
+
+#### 10.4.4 接口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | 系统时钟 |
+| `rst_n` | in | 1 | 同步复位 |
+| `intr_src_i` | in | 32 | 中断源输入 |
+| `intr_status_o` | out | 32 | 中断状态 |
+| `intr_enable_o` | out | 32 | 中断使能 |
+| `intr_clear_o` | out | 32 | 中断清除 |
+| `intr_set_o` | out | 32 | 中断置位 |
+| `intr_out_o` | out | 1 | 全局中断输出 |
+
+#### 10.4.5 设计要点
+
+1. 边缘检测：`intr_src_i & ~src_d1`，`src_d1` 为上一拍的 `intr_src_i`。
+2. STATUS 在边沿触发后锁存为 1，由 CLEAR 写入清零。
+3. SET 写入提供测试能力，可用于验证中断通路而不依赖实际事件。
+4. `intr_out_o = |(INTR_STATUS & INTR_ENABLE)`。
+
+---
+
+### 10.5 stats_collector — 统计计数器收集器
+
+#### 10.5.1 功能概述
+
+`stats_collector` 收集 PCS/PMA 层 8 个 64-bit 统计计数器。计数器自由运行，CSR 读操作触发原子影子锁存，确保读出的多计数器快照时间一致。
+
+#### 10.5.2 计数器定义
+
+| 编号 | 计数器 | 位宽 | 触发条件 | 地址 |
+|------|--------|------|----------|------|
+| 0 | rx_block_cnt | 64 | rx_block_valid↑ 或 rx_block_invalid↑ | 0x00–0x04 |
+| 1 | rx_valid_block_cnt | 64 | rx_block_valid↑ | 0x08–0x0C |
+| 2 | rx_invalid_block_cnt | 64 | rx_block_invalid↑ | 0x10–0x14 |
+| 3 | hi_ber_cnt | 64 | hi_ber_event↑ | 0x18–0x1C |
+| 4 | lock_loss_cnt | 64 | lock_loss_event↑ | 0x20–0x24 |
+| 5 | reset_cnt | 32 | reset_event↑ | 0x28 |
+| 6 | link_up_duration | 64 | link_up=1 每周期 | 0x2C–0x30 |
+| 7 | rx_total_bytes | 64 | rx_block_valid↑ 累计 rx_block_bytes | 0x34–0x38 |
+
+#### 10.5.3 原子影子锁存
+
+```
+capture_req = csr_rd_en && (addr[31:6]==0) && (addr[5:0] < 6'h3C)
+
+if (capture_req):
+    sh_rx_block     <= rx_block_cnt
+    sh_rx_valid     <= rx_valid_block_cnt
+    ...
+    sh_link_up_dur  <= link_up_duration
+    sh_rx_bytes     <= rx_total_bytes
+```
+
+所有影子寄存器在同一个 `capture_req` 周期内锁存，后续 CSR 读取从影子寄存器返回数据，保证一致性。
+
+#### 10.5.4 接口信号
+
+| 信号名 | 方向 | 位宽 | 描述 |
+|--------|------|------|------|
+| `clk` | in | 1 | 系统时钟 |
+| `rst_n` | in | 1 | 同步复位 |
+| `rx_block_valid` | in | 1 | 有效块指示 |
+| `rx_block_invalid` | in | 1 | 无效块指示 |
+| `hi_ber_event` | in | 1 | 高误码率事件 |
+| `lock_loss_event` | in | 1 | 块锁定丢失事件 |
+| `reset_event` | in | 1 | 复位事件 |
+| `link_up` | in | 1 | 链路建立 |
+| `rx_block_bytes` | in | 6 | 有效块字节数 |
+| `csr_wr_en` | in | 1 | CSR 写使能 |
+| `csr_rd_en` | in | 1 | CSR 读使能 |
+| `csr_addr` | in | 32 | CSR 地址 |
+| `csr_wr_data` | in | 32 | CSR 写数据 |
+| `csr_rd_data` | out | 32 | CSR 读数据 |
+
+#### 10.5.5 设计要点
+
+1. 事件计数器使用边沿检测（信号↑），link_up_duration 使用电平检测（link_up=1）。
+2. 影子锁存由任一计数器区域的 CSR 读触发，实现原子快照。
+3. 所有计数器在复位后清零，运行时永不自动清零。
+4. 64-bit 计数器以高低 32-bit 字方式分两次 CSR 读取（lo→hi）。
+
+---
+
 *文档结束 — 10G MAC IP 详细设计文档（全篇）*
 *（内容由AI生成，仅供参考）*
