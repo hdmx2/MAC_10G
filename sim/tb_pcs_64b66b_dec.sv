@@ -135,9 +135,22 @@ module tb_pcs_64b66b_dec;
         repeat(3) @(posedge clk);
         tc_check("sh_err = 1", sh_err == 1);
 
-        // ── TC10: MIN-DEC-02 xgmii_valid stub 检查 ──
-        tc_begin("MIN-DEC-02 xgmii_valid port existence");
-        tc_check("xgmii_valid wired", 1'b1);  // port exists, wiring verified by compiler
+        // ── TC10: MIN-DEC-02 xgmii_valid 有效握手检查 ──
+        tc_begin("MIN-DEC-02 xgmii_valid valid handshake");
+        // 空跑 5 周期清空流水线
+        repeat(5) @(posedge clk);
+        // 驱动数据块: rx_valid 脉冲 1 周期
+        rx_block <= {64'hAAAA_BBBB_CCCC_DDDD, 2'b01};
+        rx_valid <= 1'b1;
+        @(posedge clk);
+        rx_valid <= 1'b0;
+        // 等 1 周期: valid_q 捕获 rx_valid=1
+        @(posedge clk);
+        // 再等 1 周期: xgmii_valid_o = valid_q = 1
+        @(posedge clk);
+        tc_check("xgmii_valid=1 (pipeline delay 2)", xgmii_valid == 1'b1);
+        @(posedge clk);
+        tc_check("xgmii_valid=0 (next cycle)",      xgmii_valid == 1'b0);
 
         // ── 汇总 ──
         $display("\n===========================================");

@@ -131,7 +131,7 @@ module pcs_64b66b_dec (
         end else begin
             xgmii_rxd_o   <= dec_txd;
             xgmii_rxc_o   <= dec_txc;
-            xgmii_valid_o <= 1'b0;   // MIN-DEC-02 RED: stub = 0
+            xgmii_valid_o <= valid_q;  // MIN-DEC-02 GREEN: 流水线延迟1周期
             sh_err_o      <= dec_sh_err;
             ctrl_err_o    <= dec_ctrl_err;
             dec_busy_o    <= 1'b0;
