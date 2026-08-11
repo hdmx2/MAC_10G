@@ -82,11 +82,12 @@ module wdt_hb_monitor_tb;
 
         // Send 5 heartbeat pulses at normal rate
         repeat(5) begin
-            @(posedge clk); heartbeat_i = 1'b1;
-            @(posedge clk); heartbeat_i = 1'b0;
+            @(negedge clk); heartbeat_i = 1'b1;
+            @(negedge clk); heartbeat_i = 1'b0;
             repeat(5) @(posedge clk);  // gap < HB_THRESH
         end
         repeat(10) @(posedge clk);
+        #1;  // avoid race with registered outputs
 
         // Should NOT timeout
         if (wdt_timeout_o !== 1'b0) begin
@@ -112,8 +113,8 @@ module wdt_hb_monitor_tb;
         repeat(2) @(posedge clk);
 
         // Send one heartbeat, then stop
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
 
         // Wait longer than timeout
         repeat(TIMEOUT_VAL + 50) @(posedge clk);
@@ -138,8 +139,8 @@ module wdt_hb_monitor_tb;
         repeat(2) @(posedge clk);
 
         // Send first heartbeat
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
 
         // Wait longer than hb_thresh but shorter than timeout
         repeat(HB_THRESH_VAL + 5) @(posedge clk);
@@ -150,9 +151,9 @@ module wdt_hb_monitor_tb;
             err_cnt = err_cnt + 1;
         end
 
-        // Send second heartbeat – warning should stay until next heartbeat
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        // Send second heartbeat
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
 
         // After heartbeat arrives, warning should clear (but might take a cycle)
         repeat(2) @(posedge clk);
@@ -174,8 +175,8 @@ module wdt_hb_monitor_tb;
         repeat(2) @(posedge clk);
 
         // Send one heartbeat then wait to trigger timeout
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
         repeat(TIMEOUT_VAL + 20) @(posedge clk);
 
         // Verify timeout active
@@ -185,8 +186,8 @@ module wdt_hb_monitor_tb;
         end
 
         // Now send heartbeat to recover
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
         repeat(10) @(posedge clk);
 
         // Timeout should clear
@@ -210,11 +211,12 @@ module wdt_hb_monitor_tb;
 
         // Send exactly 10 heartbeats
         repeat(10) begin
-            @(posedge clk); heartbeat_i = 1'b1;
-            @(posedge clk); heartbeat_i = 1'b0;
+            @(negedge clk); heartbeat_i = 1'b1;
+            @(negedge clk); heartbeat_i = 1'b0;
             repeat(3) @(posedge clk);
         end
         repeat(5) @(posedge clk);
+        #1;  // avoid race with registered outputs
 
         if (hb_count_o != 32'd10) begin
             $error("[TC%0d FAIL] hb_count_o=%0d, expected 10", tc, hb_count_o);
@@ -236,8 +238,8 @@ module wdt_hb_monitor_tb;
         repeat(2) @(posedge clk);
 
         // Trigger timeout
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
         repeat(TIMEOUT_VAL + 20) @(posedge clk);
 
         // Timeout should be asserted
@@ -261,8 +263,8 @@ module wdt_hb_monitor_tb;
         repeat(2) @(posedge clk);
 
         // Trigger timeout, but reset_en=0
-        @(posedge clk); heartbeat_i = 1'b1;
-        @(posedge clk); heartbeat_i = 1'b0;
+        @(negedge clk); heartbeat_i = 1'b1;
+        @(negedge clk); heartbeat_i = 1'b0;
         repeat(TIMEOUT_VAL + 20) @(posedge clk);
 
         // Timeout should still assert (detection independent of reset_en)
