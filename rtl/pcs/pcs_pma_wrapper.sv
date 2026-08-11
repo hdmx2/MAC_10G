@@ -341,4 +341,86 @@ module pcs_pma_wrapper #(
     assign xgmii_rxc_o      = {6'd0, eb_rd_data[65:64]};
     assign xgmii_rx_valid_o = eb_rd_valid;
 
+    // ===================================================================
+    // SVA — Wrapper-level Assertions (XSim 2020.2 compatible)
+    //   - All clocked with @(posedge pcs_clk) except cross-domain
+    //   - disable iff(!rst_n) for reset-safe checking
+    // ===================================================================
+    `ifdef XSIM
+
+    // SVA-W1: gty_tx_data_o not X after reset release + PLL locked
+    property p_gty_tx_not_x;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        gty_pll_locked |=> !$isunknown(gty_tx_data_o);
+    endproperty
+    assert property (p_gty_tx_not_x) else $error("SVA-W1: gty_tx_data_o is X after PLL lock");
+
+    // SVA-W2: xgmii_rxd_o not X after reset release + PLL locked
+    property p_xgmii_rx_not_x;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        gty_pll_locked |=> !$isunknown(xgmii_rxd_o);
+    endproperty
+    assert property (p_xgmii_rx_not_x) else $error("SVA-W2: xgmii_rxd_o is X after PLL lock");
+
+    // SVA-W3: txreset_o / rxreset_o mutually consistent (both asserted or both deasserted)
+    property p_reset_consistent;
+        @(posedge pcs_clk)
+        (txreset_o == rxreset_o);
+    endproperty
+    assert property (p_reset_consistent) else $error("SVA-W3: txreset_o != rxreset_o (should be consistent)");
+
+    // SVA-W4: txuserrdy_o / rxuserrdy_o mutually consistent
+    property p_userrdy_consistent;
+        @(posedge pcs_clk)
+        (txuserrdy_o == rxuserrdy_o);
+    endproperty
+    assert property (p_userrdy_consistent) else $error("SVA-W4: txuserrdy_o != rxuserrdy_o");
+
+    // SVA-W5: pcs_ready implies block_lock and PLL locked
+    property p_pcs_ready_implies_lock;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        pcs_ready_o |-> (block_lock_o && gty_pll_locked);
+    endproperty
+    assert property (p_pcs_ready_implies_lock) else $error("SVA-W5: pcs_ready without block_lock/PLL");
+
+    // SVA-W6: hi_ber implies block_lock (BER only meaningful when locked)
+    property p_hi_ber_implies_lock;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        hi_ber_o |-> block_lock_o;
+    endproperty
+    assert property (p_hi_ber_implies_lock) else $error("SVA-W6: hi_ber asserted without block_lock");
+
+    // SVA-W7: txreset_o deassertion implies txuserrdy_o assertion within bounded cycles
+    property p_tx_reset_to_userrdy;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        $fell(txreset_o) |-> ##[1:20] txuserrdy_o;
+    endproperty
+    assert property (p_tx_reset_to_userrdy) else $error("SVA-W7: txuserrdy not asserted after txreset deassert");
+
+    // ===================================================================
+    // COVER — Wrapper-level cover properties
+    // ===================================================================
+
+    // COV-W1: Full reset sequence completion (pcs_ready asserted)
+    cover property (@(posedge pcs_clk) disable iff(!rst_n)
+        $rose(pcs_ready_o));
+
+    // COV-W2: TX data path active (gty_tx_data non-zero after PLL lock)
+    cover property (@(posedge pcs_clk) disable iff(!rst_n)
+        gty_pll_locked ##1 gty_tx_data_o != 32'd0);
+
+    // COV-W3: RX block_lock achieved
+    cover property (@(posedge pcs_clk) disable iff(!rst_n)
+        $rose(block_lock_o));
+
+    // COV-W4: hi_ber alarm triggered
+    cover property (@(posedge pcs_clk) disable iff(!rst_n)
+        $rose(hi_ber_o));
+
+    // COV-W5: Loopback mode exercised (non-normal mode selected)
+    cover property (@(posedge pcs_clk) disable iff(!rst_n)
+        loopback_i != 2'd0);
+
+    `endif
+
 endmodule
