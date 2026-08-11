@@ -12,6 +12,7 @@ module pcs_64b66b_dec (
     input  wire        block_lock_i,
     output reg  [63:0] xgmii_rxd_o,
     output reg  [7:0]  xgmii_rxc_o,
+    output reg         xgmii_valid_o,  // MIN-DEC-02: 解码器输出数据有效标志
     output reg         sh_err_o,
     output reg         ctrl_err_o,
     output reg         dec_busy_o
@@ -121,17 +122,19 @@ module pcs_64b66b_dec (
     // ── 输出寄存器 ──
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            xgmii_rxd_o <= 64'h0;
-            xgmii_rxc_o <= 8'h0;
-            sh_err_o    <= 1'b0;
-            ctrl_err_o  <= 1'b0;
-            dec_busy_o  <= 1'b0;
+            xgmii_rxd_o   <= 64'h0;
+            xgmii_rxc_o   <= 8'h0;
+            xgmii_valid_o <= 1'b0;   // MIN-DEC-02 RED: stub = 0
+            sh_err_o      <= 1'b0;
+            ctrl_err_o    <= 1'b0;
+            dec_busy_o    <= 1'b0;
         end else begin
-            xgmii_rxd_o <= dec_txd;
-            xgmii_rxc_o <= dec_txc;
-            sh_err_o    <= dec_sh_err;
-            ctrl_err_o  <= dec_ctrl_err;
-            dec_busy_o  <= 1'b0;
+            xgmii_rxd_o   <= dec_txd;
+            xgmii_rxc_o   <= dec_txc;
+            xgmii_valid_o <= 1'b0;   // MIN-DEC-02 RED: stub = 0
+            sh_err_o      <= dec_sh_err;
+            ctrl_err_o    <= dec_ctrl_err;
+            dec_busy_o    <= 1'b0;
         end
     end
 

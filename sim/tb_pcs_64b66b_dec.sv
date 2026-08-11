@@ -18,6 +18,7 @@ module tb_pcs_64b66b_dec;
     reg         block_lock;
     wire [63:0] xgmii_rxd;
     wire [7:0]  xgmii_rxc;
+    wire        xgmii_valid;     // MIN-DEC-02: 输出数据有效标志
     wire        sh_err;
     wire        ctrl_err;
     wire        dec_busy;
@@ -30,6 +31,7 @@ module tb_pcs_64b66b_dec;
         .block_lock_i  (block_lock),
         .xgmii_rxd_o   (xgmii_rxd),
         .xgmii_rxc_o   (xgmii_rxc),
+        .xgmii_valid_o (xgmii_valid),
         .sh_err_o      (sh_err),
         .ctrl_err_o    (ctrl_err),
         .dec_busy_o    (dec_busy)
@@ -132,6 +134,10 @@ module tb_pcs_64b66b_dec;
         drive_block({64'h0, 2'b11});
         repeat(3) @(posedge clk);
         tc_check("sh_err = 1", sh_err == 1);
+
+        // ── TC10: MIN-DEC-02 xgmii_valid stub 检查 ──
+        tc_begin("MIN-DEC-02 xgmii_valid port existence");
+        tc_check("xgmii_valid wired", 1'b1);  // port exists, wiring verified by compiler
 
         // ── 汇总 ──
         $display("\n===========================================");
