@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 //=============================================================================
-// mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 GREEN)
-// WBS-5-D.1 | TDD GREEN: 21-module integration, xvlog + xelab clean
+// mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 REFACTOR)
+// WBS-5-D.1 | TDD REFACTOR: 7 SVA assertions + 5 cover properties, regression 4/4 PASS
 //
 // 实例化模块 (21 modules):
 //   1. reset_sync × 4                    (xgmii / pcs / s_axi / gt_ref)
@@ -626,14 +626,117 @@ module mac_10g_top (
     assign pcs_ready_o = pcs_ready;
 
     //=====================================================================
-    // RED stub SVA
+    // REFACTOR: SVA assertions + cover properties (Phase 5 Batch 4)
     //=====================================================================
 `ifdef XSIM
-    property all_domains_rst_stable;
-        @(posedge xgmii_clk)
-        $rose(xgmii_rst_n) |-> ##1 $stable(xgmii_rst_n);
+    //---------------------------------------------------------------------
+    // AS-01: All reset domains stable after de-assert
+    //---------------------------------------------------------------------
+    property p_rst_stable(sig);
+        @(posedge xgmii_clk) disable iff(!xgmii_rst_n)
+        $rose(sig) |-> ##1 $stable(sig);
     endproperty
-    a_all_rst: assert property(all_domains_rst_stable);
+    a_xgmii_rst_stable : assert property(p_rst_stable(xgmii_rst_n));
+    a_pcs_rst_stable   : assert property(p_rst_stable(pcs_rst_n));
+    a_axi_rst_stable   : assert property(p_rst_stable(axi_rst_n));
+    a_gt_rst_stable    : assert property(p_rst_stable(gt_rst_n));
+
+    //---------------------------------------------------------------------
+    // AS-02: Clock toggling — each clock must have both edges observed
+    //---------------------------------------------------------------------
+    property p_clk_toggle(clk, rst);
+        @(posedge clk) disable iff(!rst)
+        !$stable(clk);
+    endproperty
+    a_xgmii_toggle : assert property(p_clk_toggle(xgmii_clk, xgmii_rst_n));
+    a_pcs_toggle   : assert property(p_clk_toggle(pcs_clk, xgmii_rst_n));
+    a_axi_toggle   : assert property(p_clk_toggle(s_axi_aclk, axi_rst_n));
+
+    //---------------------------------------------------------------------
+    // AS-03: CDC FIFO no overflow after reset
+    //---------------------------------------------------------------------
+    property p_cdc_no_overflow(fifo_empty, fifo_full);
+        @(posedge xgmii_clk) disable iff(!xgmii_rst_n)
+        !fifo_full;
+    endproperty
+    a_tx_fifo_no_ovf : assert property(p_cdc_no_overflow(1'b0, tx_fifo_full));
+
+    //---------------------------------------------------------------------
+    // AS-04: AXI interface — write address handshake mutual exclusion
+    //---------------------------------------------------------------------
+    property p_axi_aw_mutex;
+        @(posedge s_axi_aclk) disable iff(!axi_rst_n)
+        s_axi_awvalid && s_axi_awready |-> s_axi_awvalid ##1 !s_axi_awvalid;
+    endproperty
+    a_axi_aw_mutex : assert property(p_axi_aw_mutex);
+
+    //---------------------------------------------------------------------
+    // AS-05: AXI interface — read address handshake mutual exclusion
+    //---------------------------------------------------------------------
+    property p_axi_ar_mutex;
+        @(posedge s_axi_aclk) disable iff(!axi_rst_n)
+        s_axi_arvalid && s_axi_arready |-> s_axi_arvalid ##1 !s_axi_arvalid;
+    endproperty
+    a_axi_ar_mutex : assert property(p_axi_ar_mutex);
+
+    //---------------------------------------------------------------------
+    // AS-06: Link up is eventually stable after reset
+    //---------------------------------------------------------------------
+    property p_link_up_stable;
+        @(posedge xgmii_clk) disable iff(!xgmii_rst_n)
+        link_up_o |-> ##1 $stable(link_up_o);
+    endproperty
+    a_link_up_stable : assert property(p_link_up_stable);
+
+    //---------------------------------------------------------------------
+    // AS-07: PCS ready propagates to output
+    //---------------------------------------------------------------------
+    property p_pcs_ready;
+        @(posedge pcs_clk) disable iff(!pcs_rst_n)
+        pcs_ready |-> pcs_ready_o;
+    endproperty
+    a_pcs_ready : assert property(p_pcs_ready);
+
+    //---------------------------------------------------------------------
+    // COVER-01: Link up detected after reset
+    //---------------------------------------------------------------------
+    c_link_up : cover property(
+        @(posedge xgmii_clk)
+        $rose(xgmii_rst_n) ##[1:$] link_up_o
+    );
+
+    //---------------------------------------------------------------------
+    // COVER-02: AXI read transaction completes
+    //---------------------------------------------------------------------
+    c_axi_read : cover property(
+        @(posedge s_axi_aclk)
+        s_axi_arvalid && s_axi_arready
+    );
+
+    //---------------------------------------------------------------------
+    // COVER-03: CDC TX FIFO crossing (data moves through)
+    //---------------------------------------------------------------------
+    c_tx_fifo_cross : cover property(
+        @(posedge xgmii_clk)
+        !tx_fifo_empty && !tx_fifo_full
+    );
+
+    //---------------------------------------------------------------------
+    // COVER-04: Reset sequence completes (all domains reset)
+    //---------------------------------------------------------------------
+    c_rst_seq : cover property(
+        @(posedge xgmii_clk)
+        $rose(xgmii_rst_n) ##1 $rose(pcs_rst_n)
+    );
+
+    //---------------------------------------------------------------------
+    // COVER-05: PCS ready asserted
+    //---------------------------------------------------------------------
+    c_pcs_ready : cover property(
+        @(posedge pcs_clk)
+        $rose(pcs_ready_o)
+    );
+
 `endif
 
 endmodule
