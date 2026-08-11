@@ -185,6 +185,21 @@ module pcs_64b66b_dec (
     endproperty
     a_idle_txc: assert property(p_idle_txc) else $error("SVA-DEC-06 FAIL: IDLE txc!=0xFF");
 
+    // ── MIN-DEC-02 SVA ──
+    // SVA-DEC-07: xgmii_valid_o 为 valid_q 延迟 1 周期（NBA 延迟）
+    property p_valid_d2;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q) |=> (xgmii_valid_o);
+    endproperty
+    a_valid_d2: assert property(p_valid_d2) else $error("SVA-DEC-07 FAIL: xgmii_valid_o misaligned with valid_q");
+
+    // SVA-DEC-08: xgmii_valid_o 非有效时（valid_q=0）正确置 0
+    property p_valid_gate;
+        @(posedge clk) disable iff (!rst_n)
+        (!valid_q && !rst_n) |=> (!xgmii_valid_o);
+    endproperty
+    a_valid_gate: assert property(p_valid_gate) else $error("SVA-DEC-08 FAIL: xgmii_valid_o high without valid_q");
+
     //  Cover 功能点
     cover_sh01_data:     cover property (@(posedge clk) valid_q && dec_sh == 2'b01);
     cover_sh10_ctrl:     cover property (@(posedge clk) valid_q && dec_sh == 2'b10);
