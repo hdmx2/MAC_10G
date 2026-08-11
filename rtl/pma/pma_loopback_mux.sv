@@ -1,6 +1,6 @@
 //==============================================================================
-// pma_loopback_mux — PMA Loopback Multiplexer (GREEN)
-// WBS-4-B.3  |  Phase 4 Batch 2  |  GREEN
+// pma_loopback_mux — PMA Loopback Multiplexer (REFACTOR)
+// WBS-4-B.3  |  Phase 4 Batch 2  |  REFACTOR
 //
 // Detailed Design §9.3: 4-mode loopback MUX
 //   NORMAL   (00): tx passthrough, rx from external
@@ -83,5 +83,35 @@ module pma_loopback_mux #(
             endcase
         end
     end
+
+    //--------------------------------------------------------------------------
+    // SVA — Formal/Simulation Assertions (XSim 2020.2 compatible)
+    //--------------------------------------------------------------------------
+    `ifdef XSIM
+    // SVA-1: Valid mode_i encoding (no illegal values beyond 2'b11)
+    property p_mode_valid_encoding;
+        @(posedge clk)
+        (mode_i inside {MODE_NORMAL, MODE_PCS_NEAR, MODE_PCS_FAR, MODE_GTY_INT});
+    endproperty
+    assert property (p_mode_valid_encoding) else $error("SVA-1: invalid mode_i encoding");
+
+    // SVA-2: TX passthrough — tx_data_o follows tx_data_i (1-cycle latency)
+    property p_tx_data_passthrough;
+        @(posedge clk) disable iff (!rst_n)
+        tx_valid_i |=>
+        (tx_data_o == $past(tx_data_i,,,@(posedge clk)) &&
+         tx_valid_o == $past(tx_valid_i,,,@(posedge clk)));
+    endproperty
+    assert property (p_tx_data_passthrough) else $error("SVA-2: tx_data_o mismatch");
+
+    // SVA-3: Reset clears all outputs on next cycle
+    property p_reset_clears_outputs;
+        @(posedge clk)
+        !rst_n |=> (tx_data_o == '0 && tx_valid_o == 1'b0 &&
+                    rx_data_o == '0 && rx_valid_o == 1'b0);
+    endproperty
+    assert property (p_reset_clears_outputs) else $error("SVA-3: reset did not clear outputs");
+
+    `endif
 
 endmodule
