@@ -114,4 +114,18 @@ module pcs_rx_elastic_buffer #(
     assign overflow_o  = (settle_cnt > 8'd20) && (rd_level_wire > OVERFLOW_THRESHOLD);
     assign fifo_level_o = rd_level_wire[5:0];
 
+`ifdef XSIM
+    // SVA-EB-01: overflow_o and underflow_o are mutually exclusive
+    property p_overflow_underflow_mutex;
+        @(posedge rd_clk) disable iff(!rst_n)
+        !(overflow_o && underflow_o);
+    endproperty
+    a_overflow_underflow_mutex: assert property(p_overflow_underflow_mutex)
+        else $error("SVA-EB-01 FAIL: overflow_o and underflow_o asserted simultaneously");
+
+    // COVER: overflow detected
+    cover_overflow: cover property(@(posedge rd_clk) disable iff(!rst_n)
+        overflow_o);
+`endif
+
 endmodule
