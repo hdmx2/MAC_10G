@@ -2,12 +2,16 @@
 AIGC:
     Label: "1"
     ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_856d402192cc11f1bcfc525400e6dd8f
-    ReservedCode1: fdNh+Po03zsTp8QPswlKUX3zXZM5r2gIkCLsx3xBv0ZTIN+8Wug9I7zvX9kPGIZLOOhHRRlFOeZ89x4KepXRfSyzeOL9GMyp8HD7nL4+lD1Qhx93ZDBan/brnG9HHNdCgKDn0Lf0DxW2p2FY1JR5wQkmARjvzi2YdPbMiZAZ1BbMsHdxPFrws16vR8U=
+    ProduceID: 6a1e3309750f109eb8339dada8fda70b_5c347dc3954d11f195a2525400e6dd8f
+    ReservedCode1: QMkt5T3Sfs4iwnTP60HkfTMfkfNyWujaZxUofjlva/ln0S/R9m1MtCp00eJfX7Qo4daP4HqOUVi3Cp0UMLFMHDOLycfLNw5efLk9GRfNsfCk5LN+1mORW7yTUhXd4vL5NFX/aJyUAlyAbgtkxWHzDwXp4R/Y1DSuWuI+ts5Qy3Rb0IaThJG+yYjAbA0=
     ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_856d402192cc11f1bcfc525400e6dd8f
-    ReservedCode2: fdNh+Po03zsTp8QPswlKUX3zXZM5r2gIkCLsx3xBv0ZTIN+8Wug9I7zvX9kPGIZLOOhHRRlFOeZ89x4KepXRfSyzeOL9GMyp8HD7nL4+lD1Qhx93ZDBan/brnG9HHNdCgKDn0Lf0DxW2p2FY1JR5wQkmARjvzi2YdPbMiZAZ1BbMsHdxPFrws16vR8U=
+    PropagateID: 6a1e3309750f109eb8339dada8fda70b_5c347dc3954d11f195a2525400e6dd8f
+    ReservedCode2: QMkt5T3Sfs4iwnTP60HkfTMfkfNyWujaZxUofjlva/ln0S/R9m1MtCp00eJfX7Qo4daP4HqOUVi3Cp0UMLFMHDOLycfLNw5efLk9GRfNsfCk5LN+1mORW7yTUhXd4vL5NFX/aJyUAlyAbgtkxWHzDwXp4R/Y1DSuWuI+ts5Qy3Rb0IaThJG+yYjAbA0=
 ---
+
+
+
+
 
 # 10G MAC IP 项目 — Issue Log（问题跟踪日志）
 
@@ -69,7 +73,7 @@ AIGC:
 | **ISS-023** | **Bug** | **Phase1终审** | **2026-08-07** | **评审组** | **CDC/约束** | **Minor** | **N-04: SDC 约束未落地**。AS-02 修复增加了 SDC 约束注释（`set_max_delay -datapath_only 3.0`）但约束以注释形式存在于 RTL 中，Vivado 综合/实现时不会读取。 | AS-02 修复优先解决 CDC 路径识别问题，约束落地需配合 .xdc 文件创建（另路处理）。 | 将约束迁移至 `constraints/cdc_timing.xdc` 文件，验证 source 约束后综合通过。 | **DEV-02** | **Open** | V2.0 | RISK-002 | QA-01 |
 | **ISS-024** | **改进** | **Phase1终审** | **2026-08-07** | **评审组** | **CDC/MTBF** | **Minor** | **N-05: MTBF 分析形式化不足**。AS-01 的 MTBF 分析以代码注释形式存在，引用 τ=50ps 和 MTBF≈10^8 小时但未给出计算过程和参数来源。GJB 7400 要求正式的 MTBF 计算文档。 | Phase 1 审计修复优先完成 RTL 级 CDC 同步器升级（3-FF + ASYNC_REG），MTBF 正式文档化作为 Phase 2 改进建议。 | 编写独立 MTBF 计算文档 `docs/MTBF_Analysis_Report.md`，含 τ 值来源、计算公式、器件型号、温度范围、Xilinx UG949/XAPP 引用。 | **SEC-01** | **Resolved** | V2.0 | — | SA-01 |
 | **MIN-DEC-01** | **文档** | **Phase3评审** | **2026-08-10** | **评审组** | **PCS/decoder** | **Minor** | DD §2.4 为 decoder 定义了完整的 6 态 FSM（IDLE→PARSE_SH→DATA_BLK/CTRL_BLK/ERR_FLAG→OUTPUT），但 RTL 实现为流水线式组合逻辑（无显式状态寄存器）。功能等价但 DD 描述与实际实现方式有偏差。 | 设计决策：decoder 采用流水线式组合逻辑而非显式 FSM 是出于时序考虑（322MHz 下减少状态解码延迟）。DD 未及时更新。 | 已确认设计决策合理，DD 将在 Phase 5 最终文档封版时更新 §2.4 说明实际实现方式。Phase 4 评审前置条件 C-04-04 确认关闭。 | **DOC-01** | **Closed** | V2.0 | — | QA-01 |
-| **MIN-DEC-02** | **Bug** | **Phase3评审** | **2026-08-10** | **评审组** | **PCS/decoder** | **Minor** | DD §2.2 定义 xgmii_valid_o 端口但 RTL 中不存在；输入信号 DD 命名 block_valid_i，RTL 命名 rx_valid_i。decoder RTL 输出端口仅含 xgmii_rxd_o[63:0] / xgmii_rxc_o[7:0] / sh_err_o / ctrl_err_o / dec_busy_o，缺少 xgmii_valid_o。 | DD 接口表在 Phase 3 编写时预留了 xgmii_valid_o 端口用于上游模块的 valid 门控，但 Phase 4 开发中未将此需求回溯到 decoder RTL。 | xgmii_valid_o 端口补充及 block_valid_i→rx_valid_i 命名统一化纳入 Phase 5 联调阶段处理。Phase 4 评审前置条件 C-04-04 确认关闭。 | **DEV-02** | **Closed** | V2.0 | — | QA-01 |
+| **MIN-DEC-02** | **Bug** | **Phase3评审** | **2026-08-10** | **评审组** | **PCS/decoder** | **Minor** | DD §2.2 定义 xgmii_valid_o 端口但 RTL 中不存在；输入信号 DD 命名 block_valid_i，RTL 命名 rx_valid_i。decoder RTL 输出端口仅含 xgmii_rxd_o[63:0] / xgmii_rxc_o[7:0] / sh_err_o / ctrl_err_o / dec_busy_o，缺少 xgmii_valid_o。 | DD 接口表在 Phase 3 编写时预留了 xgmii_valid_o 端口用于上游模块的 valid 门控，但 Phase 4 开发中未将此需求回溯到 decoder RTL。 | **Phase 5 TDD 修复（cfcf550）：** 1) 新增 `xgmii_valid_o` 输出端口（= `valid_q` 即 `rx_valid_i` 延迟 1 周期）；2) 新增 SVA-DEC-07/08 断言（`valid_q |=> xgmii_valid_o` / `!valid_q |=> !xgmii_valid_o`）；3) TB TC10 验证握手时序（17 PASS 0 FAIL, SVA 0-failure）；4) RTL 命名 `rx_valid_i` 保持不变（DD 需同步）。 | **DEV-02** | **Closed** | V2.0 | cfcf550 | QA-01 |
 | **ISS-025** | **改进** | **Phase1终审** | **2026-08-07** | **评审组** | **仿真验证** | **Minor** | **N-06: 仿真日志未归档**。全量回归的仿真日志（`.log` 文件）未归档至固定目录，缺乏可追溯的证据链。 | `run_xsim_tdd.py` 初始版本聚焦功能实现，未考虑日志归档。 | 修改 `run_xsim_tdd.py`：创建 `sim/logs/` 目录，每次仿真运行的 xsim.log 输出到 `sim/logs/{module}_sim.log`，添加 `.gitignore` 例外规则（`logs/*.log` 纳入版本控制）。 | **VER-01** | **Resolved** | V2.0 | — | QA-01 |
 | **ISS-026** | **改进** | **Phase1终审** | **2026-08-07** | **评审组** | **文档一致性** | **Minor** | **N-07: PRD 器件选型缺失。**PRD 中仅提"Zynq UltraScale+"，未指定具体器件型号（xczu15eg-ffvb1156-2-i）。Dev_Plan §1.2 已锁定器件型号但 PRD 缺少显式引用。 | PRD 初版基于 MAC_1G 基线编写，器件选型在 Dev_Plan 中决策后未回溯更新 PRD 引用链。 | PRD §10.2 补充对 Dev_Plan §1.2 的显式引用。 | **DOC-01** | **Resolved** | V2.0 | — | SA-01 |
 | **ISS-027** | **改进** | **Phase2审计** | **2026-08-08** | **QA审计组** | **MAC/tx_engine** | **Minor** | **QA-8023-01 修复: tx_underrun_o 占位。** DD §11 定义 tx_underrun_o 用于检测 STALL 超时，当前 RTL 将 tx_underrun_o 固定为 1'b0，未实现 STALL 超时检测逻辑。若下游长时间反压（axis_tready_o=0），上游数据可能在 AXI-Stream 接口丢失且无标志位上报。 | STALL 超时检测需要额外的超时计数器与阈值参数，应在 Phase 2 后续批次或 Phase 3 中与 flow control 模块一并实现。 | 1) Phase 2 Batch 2 或 Phase 3 实现 STALL 超时检测；2) 定义 STALL_TIMEOUT 参数（建议 64~256 cycles）；3) 超时后置 tx_underrun_o=1 并跳转 ST_IFG 丢弃当前帧。 | **DEV-01** | **Open** | V2.0 | — | QA-01 |
@@ -133,4 +137,6 @@ AIGC:
 ---
 
 *（Issue Log 是动态文档，随项目迭代持续更新。建议每周评审一次Open/In Progress条目。）*
+*（内容由AI生成，仅供参考）*
+*（内容由AI生成，仅供参考）*
 *（内容由AI生成，仅供参考）*
