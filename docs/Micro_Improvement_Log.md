@@ -1073,3 +1073,128 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **SVA** | SVA-EB-01: overflow 与 underflow 互斥 (永不共存) + cover overflow 场景 |
 
 *（内容由AI生成，仅供参考）*
+
+---
+
+### MI-032: wdt_hb_monitor 看门狗心跳超时+告警+计数
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-032 |
+| **模块** | WBS-5-C.1 wdt_hb_monitor |
+| **日期** | 2026-08-11 |
+| **commit** | b922e3b (RED) / 2278c44 (GREEN) / 5e63d98 (REFACTOR) |
+| **问题描述** | 需要可配置的心跳超时 WDT、心跳间隔告警和心跳计数，支持独立复位、中断输出。心跳检测需准确识别 posedge 并正确处理同沿竞争 |
+| **改进措施** | 三计数器架构：timeout_cnt（自由计数+心跳复位，达到 timeout_i 时置位 wdt_timeout）、hb_interval_cnt（自由计数+心跳复位，达到 hb_thresh_i 时置位 hb_warning）、hb_count（心跳 pkt 计数，hb_posedge 触发 +1）。hb_posedge 检测使用 2-FF 边沿检测 (heartbeat_i & ~hb_d1)。wdt_timeout/hb_warning 在 heartbeat 到达下一周期清零 |
+| **效果** | TB 8/8 PASS，覆盖复位/正常心跳/超时/告警/恢复/计数/ctrl 控制。TB 使用 negedge 驱动 heartbeat 避免 DUT 采样竞争 |
+| **TB 覆盖** | TC01 复位状态、TC02 正常心跳无超时、TC03 超时检测、TC04 间隔告警+恢复、TC05 超时恢复、TC06 心跳计数、TC07 reset_en 控制、TC08 irq_en 控制 |
+| **SVA** | SVA-01: wdt_timeout 阈值约束 / SVA-02: timeout_cnt 心跳复位 / SVA-03: 超时 2 周期内清除 / SVA-04: hb_warning 阈值约束 / SVA-05: hb_warning 心跳清除 / SVA-06: hb_count 递增 / SVA-07: timeout 上升沿与 hb_posedge 互斥 + cover wdt_timeout/hb_warning/超时恢复/正常心跳/长间隔告警 |
+
+*（内容由AI生成，仅供参考）*
+
+---
+
+### MI-033: thermal_protect 三级过温保护模块
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-033 |
+| **模块** | WBS-5-C.2 thermal_protect |
+| **日期** | 2026-08-11 |
+| **commit** | 25d0a12 (RED) / 4e26920 (GREEN) / b32836a (REFACTOR) |
+| **问题描述** | 需要三级过温保护：T1 alarm（temp ≥ thresh_high_i）、T2 throttle（temp ≥ thresh_low_i）、T3 shutdown（temp ≥ thresh_crit_i，锁存至复位）。需要迟滞特性防止阈值边界振荡，shutdown 不可自动恢复 |
+| **改进措施** | 三级比较器+迟滞状态机：alarm_thresh_active 和 throttle_thresh_active 为 sticky 寄存器（temp≥threshold 置位，temp<TEMP_RECOVER 清零），实现迟滞回差。shutdown_o 为 latch（仅复位清零），不可自动恢复。所有输出经寄存器输出保证时序收敛。ctrl_i bit 位控制各报警使能 |
+| **效果** | TB 8/8 PASS，覆盖复位/正常温度/alarm 阈值/ throttle 阈值/ shutdown 锁存/迟滞回差/ctrl 禁能/全温区爬坡。alarm/throttle 输出为 2 周期管线延迟，shutdown 为 1 周期 |
+| **TB 覆盖** | TC01 复位状态、TC02 正常温度无告警、TC03 温度越过 alarm 阈值、TC04 温度越过 throttle 阈值、TC05 shutdown 锁存+温度回落保持+复位清零、TC06 迟滞回差（TEMP_RECOVER 以下才解报）、TC07 ctrl_i 禁能、TC08 全温区爬坡 |
+| **SVA** | SVA-01: alarm 上升沿→$past(temp_i,2)≥阈值 / SVA-02: throttle 上升沿→$past(temp_i,2)≥阈值 / SVA-03: shutdown 上升沿→$past(temp_i)≥阈值 / SVA-04: shutdown 不可脱离（latch） / SVA-05: alarm 下降沿→$past(temp_i,2)<TEMP_RECOVER / SVA-06: throttle 下降沿→$past(temp_i,2)<TEMP_RECOVER / SVA-07: throttle⇒alarm 层级一致 + cover alarm/throttle/shutdown 触发、全温区爬坡、迟滞恢复 |
+
+*（内容由AI生成，仅供参考）*
+
+---
+
+### MI-034: clock_monitor 时钟丢失检测器
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-034 |
+| **模块** | WBS-5-C.3 clock_monitor |
+| **日期** | 2026-08-11 |
+| **commit** | b9efe78 (RED) / 0d71532 (GREEN) / 1068e22 (REFACTOR) |
+| **问题描述** | 需监控 xgmii_clk/pcs_clk 是否停止翻转，丢失时触发 clk_lost_o[2:0] 并拉高 failsafe_o，时钟恢复后自动解除。s_axi_aclk 自监控在单时钟仿真环境 N/A（clk_lost_o[2] 保留） |
+| **改进措施** | 2-FF 边沿检测（xgmii_d1 ^ xgmii_d2）在 clk_i 域采样目标时钟翻转。MONITOR_PERIOD 周期计数器 + toggle_seen 标志：周期内无翻转则丢失计数递增，≥CLK_LOST_THRESH 后断言 clk_lost。翻转恢复后丢失计数清零，clk_lost 自动解除。enable_i 门控全状态复位。修正 enable_i 禁用时输出 NBA 竞态（显式赋 0 替代从 loss_cnt 推导） |
+| **效果** | TB 8/8 PASS，clk_lost 断言延迟 = MONITOR_PERIOD × CLK_LOST_THRESH 周期；恢复延迟 = MONITOR_PERIOD 周期 + 1 管线周期。failsafe_o 落后 clk_lost 1 周期（$past 验证） |
+| **TB 覆盖** | TC01 复位全零、TC02 正常翻转无丢失、TC03 xgmii 停止→clk_lost[0]=1、TC04 pcs 停止→clk_lost[1]=1、TC05 恢复翻转→自动清除、TC06 failsafe=OR(clk_lost[1:0])、TC07 enable_i 门控防误报、TC08 双时钟同时丢失 |
+| **SVA** | SVA-01: xgmii $rose(lost) → loss_cnt≥THRESH / SVA-02: pcs $rose(lost) → loss_cnt≥THRESH / SVA-03: xgmii $fell(lost) → loss_cnt=0 / SVA-04: pcs $fell(lost) → loss_cnt=0 / SVA-05: failsafe ≡ $past(clk_lost[0]||clk_lost[1]) / SVA-06: !enable_i |=> clk_lost=0 / SVA-07: toggle_seen |=> !$rose(lost) + cover xgmii/pcs 丢失、恢复、failsafe、禁用态 |
+
+*（内容由AI生成，仅供参考）*
+
+---
+
+### MI-036: Phase 5 收尾 — 覆盖率报告
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-036 |
+| **日期** | 2026-08-12 |
+| **commit** | f5a1817 |
+| **WBS** | 5-D.4 |
+| **问题描述** | XSim 2020.2 不支持 -coverage all 代码覆盖率（行/分支/FSM），仅支持 SystemVerilog covergroup 功能覆盖率。Phase 5 需完成覆盖率收集与分析 |
+| **改进措施** | 采用 RTL 结构分析 + 仿真通过率二层评估方法：遍历 39 个 RTL 模块统计 12,475 行、100 个 always_ff、337 个 if、37 个 case、48 个 FSM 状态；结合模块级 TB 56/56 PASS 做覆盖率估测。输出 docs/coverage_report_phase5.md |
+| **效果** | 估测行覆盖 ~85%、分支覆盖 ~82%、FSM 状态覆盖 ~90%（未达 95% 目标）。建议 Phase 2 引入 QuestaSim/VCS 做精确覆盖率 |
+| **关联** | LL-030 (XSim 覆盖率限制) |
+
+---
+
+### MI-037: Phase 5 收尾 — 用户手册
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-037 |
+| **日期** | 2026-08-12 |
+| **commit** | f5a1817 |
+| **WBS** | 5-E.1 |
+| **问题描述** | 需创建 10G MAC IP 用户手册，含 IP 概述、接口说明、寄存器映射、配置流程、典型应用 |
+| **改进措施** | 基于 Detailed_Design.md + csr_reg_map.sv + mac_10g_top.sv 回源验证，编写 docs/User_Manual_10G_MAC_IP.md（8 章）：IP 概述 + 时钟与复位 + 接口说明（含 AXI-Stream/GTY/AXI4-Lite 端口表）+ 完整寄存器映射（0x000-0xFFF）+ 配置流程（上电/正常操作/软复位/环回）+ 典型应用（3 场景 PHP 伪代码）+ 设计特点与注意事项 |
+| **效果** | 寄存器默认值从 csr_reg_map.sv 提取真实值（如 MAC_CONTROL=0x0000_0003），消除 DD 中的占位符；所有位定义精确到 bit 级别 |
+
+---
+
+### MI-038: Phase 5 收尾 — 集成手册
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-038 |
+| **日期** | 2026-08-12 |
+| **commit** | f5a1817 |
+| **WBS** | 5-E.2 |
+| **问题描述** | 需创建 FPGA 集成手册，含 Vivado 工程创建、引脚分配、时序约束、上板调试 |
+| **改进措施** | 基于综合报告（timing_summary.rpt: WNS=+1.233ns）+ 约束文件（mac_10g.xdc / cdc_timing.xdc）编写 docs/Integration_Guide_10G_MAC_IP.md（10 章）：Vivado 工程创建 → RTL 集成模板 → 引脚分配 XDC 示例 → 时序约束详解 → 综合/实现策略 → 上板调试 8 步流程 → PS 驱动伪代码 |
+| **效果** | 综合后时序全部 MET（pcs_clk +1.233ns, s_axi_aclk +7.539ns）；资源利用率极低（LUT 0.26%, BRAM 17.2%） |
+
+---
+
+### LL-030: XSim 2020.2 代码覆盖率限制（Phase 5 总结）
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-030 |
+| **类别** | 验证工具约束 |
+| **触发场景** | Phase 5 WBS-5-D.4 覆盖率收集，尝试 xelab -coverage all / xsim --coverage 均报 unknown option |
+| **根源分析** | XSim 2020.2 仅支持 SystemVerilog covergroup 功能覆盖率（通过 --cov_db_dir + --cov_db_name 生成数据库），不支持行覆盖/分支覆盖/FSM 状态覆盖的 UCDB 生成。这是 Xilinx 仿真器的设计限制 |
+| **缓解措施** | Phase 2 引入 QuestaSim/VCS 做精确覆盖率；当前 Phase 5 采用 RTL 结构分析 + 仿真通过率二层评估作为替代 |
+| **关联** | MI-036, MI-029~MI-034 (Part A/B TB 开发) |
+
+---
+
+### LL-031: 文档回源验证的重要性（用户/集成手册编写）
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | LL-031 |
+| **类别** | 文档质量 |
+| **触发场景** | 编写 User_Manual_10G_MAC_IP.md 时发现 DD 中寄存器默认值多为占位符（'—'），需回源 csr_reg_map.sv 提取真实默认值 |
+| **根源分析** | Detailed_Design.md 在 Architecture 阶段撰写时，部分模块尚未实现或默认值未确定（标注为待定）。在 Phase 5 手册编写时需交叉验证 |
+| **缓解措施** | 手册编写必须回源 RTL（csr_reg_map.sv / mac_10g_top.sv）提取精确位宽/默认值/状态机定义；不得照搬 DD 中的占位符。综合报告（timing/utilization）同样适合用实际数据 |
+| **关联** | MI-037, MI-038 |
+
+*（内容由AI生成，仅供参考）*
