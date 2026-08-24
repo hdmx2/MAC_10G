@@ -10,31 +10,33 @@
 //   C45 Write: op=01  →  ST00+OP01+PHY+DEV+TA10+DATA
 //   C45 Read:  op=10  →  ST00+OP11+PHY+DEV+TAZ0+DATA(slave)
 //==============================================================================
-`timescale 1ns / 1ps
-
-module mdio_master_45 #(
-    parameter int MDC_DIV = 50
-) (
-    input  logic            clk,
-    input  logic            rst_n,
-
-    input  logic            cmd_valid,
-    input  logic [1:0]      op,
-    input  logic [4:0]      phy_addr,
-    input  logic [4:0]      devad,
-    input  logic [15:0]     reg_addr,
-    input  logic [15:0]     wr_data,
-    input  logic            clause45_en,
-
-    output logic            busy,
-    output logic            done,
-    output logic [15:0]     rd_data,
-    output logic            err,
-
-    output logic            mdc,
-    output logic            mdio_oe,
-    output logic            mdio_out,
-    input  logic            mdio_in
+module mdio_master_45 #(
+    parameter int MDC_DIV = 50
+) (
+    input  logic            clk,
+    input  logic            rst_n,
+
+    input  logic            cmd_valid,
+    input  logic [1:0]      op,
+    input  logic [4:0]      phy_addr,
+    input  logic [4:0]      devad,
+    input  logic [15:0]     reg_addr,
+    input  logic [15:0]     wr_data,
+    input  logic            clause45_en,
+
+    // MI-048-C: MDIO 访问控制
+    input  logic            wr_protect_en_i,   // 写保护使能 (高=禁止写操作)
+    output logic            wr_denied_o,        // 写操作被拒指示 (审计用)
+
+    output logic            busy,
+    output logic            done,
+    output logic [15:0]     rd_data,
+    output logic            err,
+
+    output logic            mdc,
+    output logic            mdio_oe,
+    output logic            mdio_out,
+    input  logic            mdio_in
 );
 
     localparam int MDC_CNT_W = $clog2(MDC_DIV);
@@ -99,50 +101,67 @@ module mdio_master_45 #(
     logic [15:0] rd_shift;
     logic [3:0]  rd_bit_cnt;  // 0..15 for read capture
 
-    //==========================================================================
-    // FSM
-    //==========================================================================
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            state      <= S_IDLE;
-            bit_cnt    <= '0;
-            s_op       <= '0;
-            s_phy      <= '0;
-            s_dev      <= '0;
-            s_reg      <= '0;
-            s_wdata    <= '0;
-            s_c45      <= 1'b0;
-            is_read    <= 1'b0;
-            rd_shift   <= 16'd0;
-            rd_bit_cnt <= 4'd0;
-            rd_data    <= 16'd0;
-            busy       <= 1'b0;
-            done       <= 1'b0;
-            err        <= 1'b0;
-            mdio_oe    <= 1'b0;
-            mdio_out   <= 1'b0;
-        end else begin
-            done  <= 1'b0;
-            err   <= 1'b0;
-
-            // Accept command
-            if (state == S_IDLE && cmd_valid && !busy) begin
-                s_op    <= op;
-                s_phy   <= phy_addr;
-                s_dev   <= devad;
-                s_reg   <= reg_addr;
-                s_wdata <= wr_data;
-                s_c45   <= clause45_en;
-                is_read <= (op == 2'b10) || (op == 2'b11) ||
-                           (clause45_en && op == 2'b00);  // addr frame: need TA=Z for C45
-                // Actually addr frame: master drives TA=10, then DATA with reg_addr
-                // Only read ops have Z turnaround
-                is_read <= (op == 2'b10 || op == 2'b11);
-                state   <= S_PREAMBLE;
-                bit_cnt <= '0;
-                busy    <= 1'b1;
-                rd_shift <= 16'd0;
-                rd_bit_cnt <= 4'd0;
+    //==========================================================================
+    // MI-048-C: MDIO 写保护逻辑
+    //==========================================================================
+    // C22 Write: op=01, C45 Write: op=01, C45 Addr: op=00 (设置寄存器地址)
+    wire is_write_op  = (op == 2'b01) || (clause45_en && op == 2'b00);
+    wire write_blocked = wr_protect_en_i && is_write_op;
+
+    assign wr_denied_o = write_blocked && cmd_valid && !busy && (state == S_IDLE);
+
+    //==========================================================================
+    // FSM
+    //==========================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            state      <= S_IDLE;
+            bit_cnt    <= '0;
+            s_op       <= '0;
+            s_phy      <= '0;
+            s_dev      <= '0;
+            s_reg      <= '0;
+            s_wdata    <= '0;
+            s_c45      <= 1'b0;
+            is_read    <= 1'b0;
+            rd_shift   <= 16'd0;
+            rd_bit_cnt <= 4'd0;
+            rd_data    <= 16'd0;
+            busy       <= 1'b0;
+            done       <= 1'b0;
+            err        <= 1'b0;
+            mdio_oe    <= 1'b0;
+            mdio_out   <= 1'b0;
+        end else begin
+            done  <= 1'b0;
+            err   <= 1'b0;
+
+            // Accept command
+            if (state == S_IDLE && cmd_valid && !busy) begin
+                if (write_blocked) begin
+                    // MI-048-C: 写保护拒绝 — 不启动传输, 返回错误
+                    err   <= 1'b1;
+                    done  <= 1'b1;
+                    busy  <= 1'b0;
+                    state <= S_IDLE;
+                end else begin
+                    s_op    <= op;
+                    s_phy   <= phy_addr;
+                    s_dev   <= devad;
+                    s_reg   <= reg_addr;
+                    s_wdata <= wr_data;
+                    s_c45   <= clause45_en;
+                    // MI-058-C4 / P1-028: 修复 is_read 重复赋值
+                    //   C22 read: op=10
+                    //   C45 read: op=10 或 op=11 (spec 允许两种)
+                    //   C45 addr (op=00) 是写操作 (设置寄存器地址), 不是读
+                    is_read <= (op == 2'b10) || (op == 2'b11);
+                    state   <= S_PREAMBLE;
+                    bit_cnt <= '0;
+                    busy    <= 1'b1;
+                    rd_shift <= 16'd0;
+                    rd_bit_cnt <= 4'd0;
+                end
             end
 
             // MDC-driven phase advance

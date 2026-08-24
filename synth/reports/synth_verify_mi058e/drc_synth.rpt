@@ -1,0 +1,61 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date         : Thu Aug 13 01:20:34 2026
+| Host         : SmartBoy running 64-bit major release  (build 9200)
+| Command      : report_drc -file C:/work/MAC_10G/synth/reports/synth_verify_mi058e/drc_synth.rpt
+| Design       : mac_10g_top
+| Device       : xczu15eg-ffvb1156-2-i
+| Speed File   : -2
+| Design State : Synthesized
+--------------------------------------------------------------------------------------------------
+
+Report DRC
+
+Table of Contents
+-----------------
+1. REPORT SUMMARY
+2. REPORT DETAILS
+
+1. REPORT SUMMARY
+-----------------
+            Netlist: netlist
+          Floorplan: design_1
+      Design limits: <entire design considered>
+           Ruledeck: default
+             Max violations: <unlimited>
+             Violations found: 3
++--------+------------------+---------------------------------+------------+
+| Rule   | Severity         | Description                     | Violations |
++--------+------------------+---------------------------------+------------+
+| NSTD-1 | Critical Warning | Unspecified I/O Standard        | 1          |
+| UCIO-1 | Critical Warning | Unconstrained Logical Port      | 1          |
+| RPBF-3 | Warning          | IO port buffering is incomplete | 1          |
++--------+------------------+---------------------------------+------------+
+
+2. REPORT DETAILS
+-----------------
+NSTD-1#1 Critical Warning
+Unspecified I/O Standard  
+244 out of 250 logical ports use I/O standard (IOSTANDARD) value 'DEFAULT', instead of a user assigned specific value. This may cause I/O contention or incompatibility with the board power or connectivity affecting performance, signal integrity or in extreme cases cause damage to the device or the components to which it is connected. To correct this violation, specify all I/O standards. This design will fail to generate a bitstream unless all logical ports have a user specified I/O standard value defined. To allow bitstream creation with unspecified I/O standard values (not recommended), use this command: set_property SEVERITY {Warning} [get_drc_checks NSTD-1].  NOTE: When using the Vivado Runs infrastructure (e.g. launch_runs Tcl command), add this command to a .tcl file and add that file as a pre-hook for write_bitstream step for the implementation run. Problem ports: boot_locked_o, cfg_done_i, clk_lost_o, failsafe_o, glitch_alarm_o,
+hb_warning_o, m_axis_rx_tdata[63:0], m_axis_rx_tkeep[7:0],
+s_axi_araddr[11:0], s_axi_awaddr[11:0], s_axi_bresp[1:0],
+s_axi_rdata[31:0], s_axi_rresp[1:0], s_axis_tx_tdata[63:0],
+s_axis_tx_tkeep[7:0] (the first 15 of 49 listed).
+Related violations: <none>
+
+UCIO-1#1 Critical Warning
+Unconstrained Logical Port  
+250 out of 250 logical ports have no user assigned specific location constraint (LOC). This may cause I/O contention or incompatibility with the board power or connectivity affecting performance, signal integrity or in extreme cases cause damage to the device or the components to which it is connected. To correct this violation, specify all pin locations. This design will fail to generate a bitstream unless all logical ports have a user specified site LOC constraint defined.  To allow bitstream creation with unspecified pin locations (not recommended), use this command: set_property SEVERITY {Warning} [get_drc_checks UCIO-1].  NOTE: When using the Vivado Runs infrastructure (e.g. launch_runs Tcl command), add this command to a .tcl file and add that file as a pre-hook for write_bitstream step for the implementation run.  Problem ports: boot_locked_o, cfg_done_i, clk_lost_o, failsafe_o, glitch_alarm_o,
+gt_refclk_n, m_axis_rx_tdata[63:0], m_axis_rx_tkeep[7:0],
+s_axi_araddr[11:0], s_axi_awaddr[11:0], s_axi_bresp[1:0],
+s_axi_rdata[31:0], s_axi_rresp[1:0], s_axis_tx_tdata[63:0],
+s_axis_tx_tkeep[7:0] (the first 15 of 55 listed).
+Related violations: <none>
+
+RPBF-3#1 Warning
+IO port buffering is incomplete  
+Device port mdio expects both input and output buffering but the buffers are incomplete.
+Related violations: <none>
+
+

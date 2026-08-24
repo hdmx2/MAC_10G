@@ -1,0 +1,1 @@
+-debug "typical" -timescale "1ns/1ps" -snapshot "tb_intr_ctrl" "xil_defaultlib.tb_intr_ctrl" 

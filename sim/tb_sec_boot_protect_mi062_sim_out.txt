@@ -1,0 +1,44 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_sec_boot_protect_mi062_snap/xsim_script.tcl
+# xsim {tb_sec_boot_protect_mi062_snap} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+
+=== SC-1: Initial boot locked ===
+[PASS] SC-1: boot_locked initially HIGH
+
+=== SC-2: Normal boot sequence ===
+[PASS] SC-2: boot_locked released after cfg_done + sec_boot_ok
+
+=== SC-3: Tamper detection ===
+[PASS] SC-3: tamper alarm triggered
+[PASS] SC-3: boot_locked re-asserted (TAMPER_LOCK)
+[PASS] SC-3: sec_fault triggered
+
+=== SC-4: Tamper lock sticky ===
+[PASS] SC-4: boot_locked remains (sticky lock)
+[PASS] SC-4: tamper alarm remains (sticky)
+
+=== SC-5: Reset clears tamper lock ===
+[PASS] SC-5: tamper alarm cleared after reset
+[PASS] SC-5: boot_locked re-initialized (BOOT_LOCK)
+
+=== SC-6: Voltage glitch detection ===
+[PASS] SC-6: glitch alarm on vccint alarm
+
+========================================
+  MI-062-F tb_sec_boot_protect SUMMARY
+  PASS: 10 / FAIL: 0
+========================================
+  RESULT: PASS
+========================================
+$finish called at time : 1295 ns : File "C:/work/MAC_10G/sim/tb_sec_boot_protect_mi062.sv" Line 131
+exit
+INFO: [Common 17-206] Exiting xsim at Mon Aug 24 10:51:56 2026...
+

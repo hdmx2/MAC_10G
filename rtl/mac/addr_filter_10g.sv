@@ -26,8 +26,6 @@
 // Filter priority: broadcast > unicast/multicast > promiscuous bypass
 //=============================================================================
 
-`timescale 1ns / 1ps
-
 module addr_filter_10g (
     input  logic        clk,
     input  logic        rst_n,

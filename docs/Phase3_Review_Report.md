@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_fab65385944711f18e22525400f8a581
-    ReservedCode1: c4DgQAlFWCnCKDLvJ2bnRh2IPTj7OyKXUz4YTHcOsn3+d0X/y4d5qerEI9j5deiwg115G0Pdbx5IbJRUgmNyhG4DD9M+xq2WuDozayNJ6OpQQrPOZrxsh7s0OQwiiuW8jQsCC9nQundvx4HgIu4ne9f6mkEfAy9gwk26sQgR+/PlI2c/14jD/hUnD5w=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_fab65385944711f18e22525400f8a581
-    ReservedCode2: c4DgQAlFWCnCKDLvJ2bnRh2IPTj7OyKXUz4YTHcOsn3+d0X/y4d5qerEI9j5deiwg115G0Pdbx5IbJRUgmNyhG4DD9M+xq2WuDozayNJ6OpQQrPOZrxsh7s0OQwiiuW8jQsCC9nQundvx4HgIu4ne9f6mkEfAy9gwk26sQgR+/PlI2c/14jD/hUnD5w=
----
-
 # Phase 3 PCS 层正式评审报告
 
 > **项目名称**: MAC_10G — 10G 以太网 MAC IP 核开发
@@ -517,5 +506,3 @@ Error: [SVA-SC-01 FAIL] bypass mode: block_o != block_i  (TC2/TC8/TC9)
 > **文档版本**: V1.0 | 2026-08-10
 > **关联 Issue**: 新增 Issue_Log 条目 CRT-3.4-01 / MAJ-3.5-01 / MAJ-FSM-01 / MIN-SVA-01 / MIN-3.4-02 / MIN-3.5-02 / MIN-DEC-01 / MIN-DEC-02
 > **下次评审**: Phase 4 CSR 管理子系统代码评审（R4-2）
-> *（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*

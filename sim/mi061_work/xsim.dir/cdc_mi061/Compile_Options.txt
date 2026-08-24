@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.tb_cdc_async_fifo_mi054" -snapshot "cdc_mi061" -debug "typical" -timescale "1ns/1ps" 

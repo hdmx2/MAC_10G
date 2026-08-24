@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.tb_pma_cdc_mi058c2" -snapshot "pmacdc_mi061" -debug "typical" -timescale "1ns/1ps" 

@@ -1,0 +1,12 @@
+#-----------------------------------------------------------
+# Webtalk v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 07:25:57 2026
+# Process ID: 4992
+# Current directory: C:/work/MAC_10G/sim/pcs_ber_monitor_tb
+# Command line: wbtcv.exe -mode batch -source C:/work/MAC_10G/sim/pcs_ber_monitor_tb/xsim.dir/pcs_ber_monitor_tb/webtalk/xsim_webtalk.tcl -notrace
+# Log file: C:/work/MAC_10G/sim/pcs_ber_monitor_tb/webtalk.log
+# Journal file: C:/work/MAC_10G/sim/pcs_ber_monitor_tb\webtalk.jou
+#-----------------------------------------------------------
+source C:/work/MAC_10G/sim/pcs_ber_monitor_tb/xsim.dir/pcs_ber_monitor_tb/webtalk/xsim_webtalk.tcl -notrace

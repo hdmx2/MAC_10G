@@ -34,7 +34,8 @@ module tb_pcs_pma_wrapper;
     reg  [GTY_CHARISK_WIDTH-1:0] gty_rx_charisk;
 
     // GTY control
-    reg  gt_pll_locked, tx_resetdone, rx_resetdone;
+    // MI-061-B1 / CRT-209 同步: 状态信号已改为 DUT output, TB 仅监视
+    wire gt_pll_locked, tx_resetdone, rx_resetdone;
     wire txreset, rxreset, txuserrdy, rxuserrdy;
 
     // PCS status
@@ -61,8 +62,8 @@ module tb_pcs_pma_wrapper;
         .xgmii_rx_valid_o(xgmii_rx_valid),
         .gty_tx_data_o(gty_tx_data), .gty_tx_charisk_o(gty_tx_charisk),
         .gty_rx_data_i(gty_rx_data), .gty_rx_charisk_i(gty_rx_charisk),
-        .gt_pll_locked_i(gt_pll_locked),
-        .tx_resetdone_i(tx_resetdone), .rx_resetdone_i(rx_resetdone),
+        .pll_locked_o(gt_pll_locked),
+        .tx_resetdone_o(tx_resetdone), .rx_resetdone_o(rx_resetdone),
         .txreset_o(txreset), .rxreset_o(rxreset),
         .txuserrdy_o(txuserrdy), .rxuserrdy_o(rxuserrdy),
         .pcs_ready_o(pcs_ready), .block_lock_o(block_lock),
@@ -111,9 +112,6 @@ module tb_pcs_pma_wrapper;
         xgmii_tx_valid = 1'b0;
         gty_rx_data    = 32'd0;
         gty_rx_charisk = 4'd0;
-        gt_pll_locked  = 1'b0;
-        tx_resetdone   = 1'b0;
-        rx_resetdone   = 1'b0;
         loopback       = 2'd0;
 
         repeat(30) @(posedge pcs_clk);
@@ -141,7 +139,7 @@ module tb_pcs_pma_wrapper;
         // ========================================================
         // TC-3: Loopback control writable
         // ========================================================
-        loopback = 2'b01;
+        loopback <= 2'b01;
         repeat(5) @(posedge pcs_clk);
         `TC_CHECK(dut.loopback_i == 2'b01,
                   "loopback_i control register writable");
@@ -164,13 +162,15 @@ module tb_pcs_pma_wrapper;
 
         // ========================================================
         // TC-6: TX data path — drive XGMII, verify gty_tx_data non-zero
+        //   MI-061-B1 / LL-R-017: 激励改 NBA — blocking 赋值在 posedge 返回点
+        //   与 DUT always_ff 竞争, 曾致 cdc_async_fifo gray 断言误报
         // ========================================================
         @(posedge xgmii_clk);
-        xgmii_txd      = 64'hAAAA_BBBB_CCCC_DDDD;
-        xgmii_txc      = 8'hFF;
-        xgmii_tx_valid = 1'b1;
+        xgmii_txd      <= 64'hAAAA_BBBB_CCCC_DDDD;
+        xgmii_txc      <= 8'hFF;
+        xgmii_tx_valid <= 1'b1;
         repeat(50) @(posedge xgmii_clk);
-        xgmii_tx_valid = 1'b0;
+        xgmii_tx_valid <= 1'b0;
 
         repeat(100) @(posedge pcs_clk);
         // After pipeline delay, gty_tx_data should have transitioned
@@ -188,11 +188,11 @@ module tb_pcs_pma_wrapper;
         // TC-8: TX valid flow control
         // ========================================================
         @(posedge xgmii_clk);
-        xgmii_txd      = 64'hDEAD_BEEF_CAFE_BABE;
-        xgmii_txc      = 8'h01;
-        xgmii_tx_valid = 1'b1;
+        xgmii_txd      <= 64'hDEAD_BEEF_CAFE_BABE;
+        xgmii_txc      <= 8'h01;
+        xgmii_tx_valid <= 1'b1;
         repeat(20) @(posedge xgmii_clk);
-        xgmii_tx_valid = 1'b0;
+        xgmii_tx_valid <= 1'b0;
         @(posedge xgmii_clk);
         `TC_CHECK(1'b1,
                   "TX valid deasserts cleanly (no time-out)");

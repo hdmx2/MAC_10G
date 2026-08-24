@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_36f5a70091fe11f1bcfc525400e6dd8f
-    ReservedCode1: NoXIbi1z3EhaVicZ9TfvYCblE9Sp1hpNLAIxBPPXW0YytjVuPYA2AgeNwtlRNo3oxj9TYnnObTdx7Wqp+BDVUvO5/kp3sdnSdz8zSOpNv6RL7Hzm1V0osvgEOQJKug02qkeZdLZGfMyhMO4joxj6rwHH0zSMZZJEBpfLrCKeMFDTIchFD/Yv+tT6MM0=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_36f5a70091fe11f1bcfc525400e6dd8f
-    ReservedCode2: NoXIbi1z3EhaVicZ9TfvYCblE9Sp1hpNLAIxBPPXW0YytjVuPYA2AgeNwtlRNo3oxj9TYnnObTdx7Wqp+BDVUvO5/kp3sdnSdz8zSOpNv6RL7Hzm1V0osvgEOQJKug02qkeZdLZGfMyhMO4joxj6rwHH0zSMZZJEBpfLrCKeMFDTIchFD/Yv+tT6MM0=
----
-
 # MAC_10G 项目 — 技术评审复盘报告
 
 > **复盘日期**：2026-08-07
@@ -222,5 +211,3 @@ AIGC:
 ---
 
 *每项改进措施的状态和完成情况将在项目周会中跟踪更新。*
-*（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*

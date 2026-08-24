@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_bb71e1b9954011f1b6b5525400287e28
-    ReservedCode1: XJ0dNuUNj4cRAhlxVZmPDdL7ob5AEO+u9IA45Snzx99VokewQ51aJxfdm87FrbMICQlm5yghm2FJWZF34vV6CRGuJuLS6Ic5iZT7UzVGwOcJuFRRlzsP07x1ZBPMzEArPuK0l+FJ5jkec3sOUzpsZgEIPEg+zBLqH2KL85qiiVYadyy4/yNp80s3v+M=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_bb71e1b9954011f1b6b5525400287e28
-    ReservedCode2: XJ0dNuUNj4cRAhlxVZmPDdL7ob5AEO+u9IA45Snzx99VokewQ51aJxfdm87FrbMICQlm5yghm2FJWZF34vV6CRGuJuLS6Ic5iZT7UzVGwOcJuFRRlzsP07x1ZBPMzEArPuK0l+FJ5jkec3sOUzpsZgEIPEg+zBLqH2KL85qiiVYadyy4/yNp80s3v+M=
----
-
 # Phase 4 正式评审报告 (Phase 4 Formal Review Report)
 
 > **项目名称**: MAC_10G — 10G 以太网 MAC IP 核开发
@@ -603,4 +592,3 @@ e9b5294 WBS-3.3 pcs_descrambler GREEN: self-sync descrambler, 24/24 PASS
 > **评审声明**: 本报告基于 Phase 4 全部产出物（RTL × 11、TB × 12、文档 × 7、Git 提交 × 40）的事实核查编写。评审组 11 人一致同意：Phase 4 核心功能验证通过、TDD 合规达标，有条件批准进入 Phase 5，前置条件列于 §5.3。建议 Phase 5 重点推进 GTY 原语实例化、XDC 约束创建、代码覆盖率量化验证。
 
 > **依据标准**: GJB 2786A-2009 / GJB 438C-2021 / GJB 5000A-2008 ML3 / GJB 546A-2020 / GJB 7400-2011 / IEEE 802.3-2022 / Development_Plan V1.1 / Phase4_Development_Plan V1.0
-*（内容由AI生成，仅供参考）*

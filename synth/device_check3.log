@@ -1,0 +1,60 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 22:57:12 2026
+# Process ID: 24292
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source C:\work\MAC_10G\synth\check_device.tcl -log C:\work\MAC_10G\synth\device_check3.log -journal C:\work\MAC_10G\synth\device_check3.jou
+# Log file: C:/work/MAC_10G/synth/device_check3.log
+# Journal file: C:\work\MAC_10G\synth\device_check3.jou
+#-----------------------------------------------------------
+source {C:\work\MAC_10G\synth\check_device.tcl}
+# set part "xczu15eg-ffvb1156-2-i"
+# create_project -in_memory -part $part
+# set all_sites [get_sites -quiet]
+# puts "TOTAL SITES: [llength $all_sites]"
+TOTAL SITES: 0
+# set gth_ch [get_sites -quiet -pattern "*GTHE4_CHANNEL*"]
+# set gth_cm [get_sites -quiet -pattern "*GTHE4_COMMON*"]
+# set gty_ch [get_sites -quiet -pattern "*GTYE4_CHANNEL*"]
+# set gty_cm [get_sites -quiet -pattern "*GTYE4_COMMON*"]
+# puts "GTHE4_CHANNEL (pattern): [llength $gth_ch]"
+GTHE4_CHANNEL (pattern): 0
+# puts "GTHE4_COMMON (pattern): [llength $gth_cm]"
+GTHE4_COMMON (pattern): 0
+# puts "GTYE4_CHANNEL (pattern): [llength $gty_ch]"
+GTYE4_CHANNEL (pattern): 0
+# puts "GTYE4_COMMON (pattern): [llength $gty_cm]"
+GTYE4_COMMON (pattern): 0
+# set gth_ch2 [get_sites -quiet -filter "NAME =~ *GTHE4_CHANNEL*"]
+# puts "GTHE4_CHANNEL (filter NAME): [llength $gth_ch2]"
+GTHE4_CHANNEL (filter NAME): 0
+# set gth_ch3 [get_sites -quiet -filter {NAME =~ GTHE4_CHANNEL_X*Y*}]
+# puts "GTHE4_CHANNEL (filter regexp): [llength $gth_ch3]"
+GTHE4_CHANNEL (filter regexp): 0
+# puts "FIRST 10 SITES:"
+FIRST 10 SITES:
+# foreach s [lrange $all_sites 0 9] {
+#     puts "  $s: TYPE=[get_property SITE_TYPE $s]"
+# }
+# puts ""
+
+# puts "SITES WITH 'GTH' IN NAME:"
+SITES WITH 'GTH' IN NAME:
+# set gth_sites [get_sites -quiet -filter "NAME =~ *GTH*"]
+# puts "  Count: [llength $gth_sites]"
+  Count: 0
+# if {[llength $gth_sites] > 0} {
+#     puts "  First 5: [lrange $gth_sites 0 4]"
+# }
+# puts "SITES WITH 'GTY' IN NAME:"
+SITES WITH 'GTY' IN NAME:
+# set gty_sites [get_sites -quiet -filter "NAME =~ *GTY*"]
+# puts "  Count: [llength $gty_sites]"
+  Count: 0
+# if {[llength $gty_sites] > 0} {
+#     puts "  First 5: [lrange $gty_sites 0 4]"
+# }
+# close_project
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 22:57:18 2026...

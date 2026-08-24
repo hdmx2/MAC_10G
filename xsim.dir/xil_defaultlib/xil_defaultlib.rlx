@@ -1,0 +1,11 @@
+0.7
+2020.2
+Nov 18 2020
+09:47:47
+C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv,1786518350,systemVerilog,,C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv,,cdc_async_fifo,,,,,,,,
+C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv,1786517485,systemVerilog,,C:/work/MAC_10G/rtl/cdc/reset_sync.sv,,cdc_sync_2ff,,,,,,,,
+C:/work/MAC_10G/rtl/cdc/reset_sync.sv,1786518177,systemVerilog,,C:/work/MAC_10G/rtl/pcs/pcs_ber_monitor.sv,,reset_sync,,,,,,,,
+C:/work/MAC_10G/rtl/mgmt/csr_reg_map.sv,1786518341,systemVerilog,,,,csr_reg_map,,,,,,,,
+C:/work/MAC_10G/rtl/pcs/pcs_ber_monitor.sv,1786518333,systemVerilog,,C:/work/MAC_10G/rtl/mgmt/csr_reg_map.sv,,pcs_ber_monitor,,,,,,,,
+c:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv,1786484226,systemVerilog,,c:/work/MAC_10G/rtl/mac/mac_core_10g.sv,,mac_10g_pkg,,,,,,,,
+c:/work/MAC_10G/rtl/mac/mac_core_10g.sv,1786519109,systemVerilog,,,,mac_core_10g,,,,,,,,

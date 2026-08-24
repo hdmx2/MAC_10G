@@ -1,0 +1,4 @@
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/thermal_protect.sv" into library work
+INFO: [VRFC 10-311] analyzing module thermal_protect
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/tb/thermal_protect_tb/thermal_protect_tb.sv" into library work
+INFO: [VRFC 10-311] analyzing module thermal_protect_tb

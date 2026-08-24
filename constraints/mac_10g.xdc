@@ -19,13 +19,15 @@ create_clock -period 10.000 -name s_axi_aclk [get_ports s_axi_aclk]
 create_clock -period 6.400 -name gt_refclk [get_ports gt_refclk_p]
 
 #---------------------------------------------------------------------
-# 2. Clock Groups — all domains are asynchronous
+# 2. CDC Constraints — MI-044 修复: 移除 set_clock_groups 避免与 set_max_delay 冲突
+#    set_clock_groups 优先级高于 set_max_delay, 会覆盖更精确的 CDC 约束
+#    改为仅使用 set_max_delay -datapath_only (第9节)
 #---------------------------------------------------------------------
-set_clock_groups -asynchronous \
-    -group [get_clocks xgmii_clk]   \
-    -group [get_clocks pcs_clk]     \
-    -group [get_clocks s_axi_aclk]  \
-    -group [get_clocks gt_refclk]
+# set_clock_groups -asynchronous \
+#     -group [get_clocks xgmii_clk]   \
+#     -group [get_clocks pcs_clk]     \
+#     -group [get_clocks s_axi_aclk]  \
+#     -group [get_clocks gt_refclk]
 
 #---------------------------------------------------------------------
 # 3. GTY RX recovered clock (virtual, not exposed at top)
@@ -36,38 +38,88 @@ set_clock_groups -asynchronous \
 # Note: gt_rx_clk is not a top-level port; CDC is handled internally.
 
 #---------------------------------------------------------------------
-# 4. Input Delay Constraints (XGMII RX path)
+# 4. AXI4-Lite Input Delays
 #---------------------------------------------------------------------
-# XGMII RX data arrives with source-synchronous timing
-set_input_delay -clock xgmii_clk -max 1.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast m_axis_rx_tuser}]
-set_input_delay -clock xgmii_clk -min 0.5 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast m_axis_rx_tuser}]
-
-# AXI4-Lite input delays
+# MI-044 修复: 已删除 m_axis_rx_tuser 的 input_delay 约束
+#   m_axis_rx 是输出端口, 不应使用 input_delay (RTL 中无 tuser 端口)
+#   输出端口的 delay 应在 output_delay 中设置 (见第5节)
 set_input_delay -clock s_axi_aclk -max 2.0 [get_ports {s_axi_awaddr[*] s_axi_awvalid s_axi_wdata[*] s_axi_wstrb[*] s_axi_wvalid s_axi_bready s_axi_araddr[*] s_axi_arvalid s_axi_rready}]
 set_input_delay -clock s_axi_aclk -min 1.0 [get_ports {s_axi_awaddr[*] s_axi_awvalid s_axi_wdata[*] s_axi_wstrb[*] s_axi_wvalid s_axi_bready s_axi_araddr[*] s_axi_arvalid s_axi_rready}]
 
 #---------------------------------------------------------------------
-# 5. Output Delay Constraints (XGMII TX path)
+# 4. AXI-Stream TX Input Delays (s_axis_tx_* are inputs, s_axi_aclk domain)
 #---------------------------------------------------------------------
-set_output_delay -clock xgmii_clk -max 1.0 [get_ports {s_axis_tx_tdata[*] s_axis_tx_tkeep[*] s_axis_tx_tvalid s_axis_tx_tlast s_axis_tx_tuser s_axis_tx_tready}]
-set_output_delay -clock xgmii_clk -min 0.5 [get_ports {s_axis_tx_tdata[*] s_axis_tx_tkeep[*] s_axis_tx_tvalid s_axis_tx_tlast s_axis_tx_tuser s_axis_tx_tready}]
+set_input_delay -clock s_axi_aclk -max 2.0 [get_ports {s_axis_tx_tdata[*] s_axis_tx_tkeep[*] s_axis_tx_tvalid s_axis_tx_tlast}]
+set_input_delay -clock s_axi_aclk -min 1.0 [get_ports {s_axis_tx_tdata[*] s_axis_tx_tkeep[*] s_axis_tx_tvalid s_axis_tx_tlast}]
 
-# AXI4-Lite output delays
+#---------------------------------------------------------------------
+# 5. AXI4-Lite Output Delays
+#---------------------------------------------------------------------
+# MI-044 修复: 已删除 s_axis_tx_tuser 的 output_delay 约束
+#   s_axis_tx 是输入端口, 不应使用 output_delay (RTL 中无 tuser 端口)
+#   s_axis_tx_tready 是输出但应单独设置 (见第5a节)
 set_output_delay -clock s_axi_aclk -max 2.0 [get_ports {s_axi_awready s_axi_wready s_axi_bvalid s_axi_bresp[*] s_axi_arready s_axi_rvalid s_axi_rdata[*] s_axi_rresp[*]}]
 set_output_delay -clock s_axi_aclk -min 1.0 [get_ports {s_axi_awready s_axi_wready s_axi_bvalid s_axi_bresp[*] s_axi_arready s_axi_rvalid s_axi_rdata[*] s_axi_rresp[*]}]
 
 #---------------------------------------------------------------------
+# 5. AXI-Stream RX Output Delays (m_axis_rx_* are outputs, s_axi_aclk domain)
+#---------------------------------------------------------------------
+set_output_delay -clock s_axi_aclk -max 2.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast}]
+set_output_delay -clock s_axi_aclk -min 1.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast}]
+
+#---------------------------------------------------------------------
+# 5a. AXI-Stream TX ready Output Delay (s_axis_tx_tready is output, s_axi_aclk domain)
+#---------------------------------------------------------------------
+set_output_delay -clock s_axi_aclk -max 2.0 [get_ports {s_axis_tx_tready}]
+set_output_delay -clock s_axi_aclk -min 1.0 [get_ports {s_axis_tx_tready}]
+
+#---------------------------------------------------------------------
+# 5b. AXI-Stream RX ready Input Delay (m_axis_rx_tready is input, s_axi_aclk domain)
+#---------------------------------------------------------------------
+set_input_delay -clock s_axi_aclk -max 2.0 [get_ports {m_axis_rx_tready}]
+set_input_delay -clock s_axi_aclk -min 1.0 [get_ports {m_axis_rx_tready}]
+
+#---------------------------------------------------------------------
 # 6. MDIO interface (slow, relaxed constraints)
 #---------------------------------------------------------------------
-set_output_delay -clock s_axi_aclk -max 50.0 [get_ports {mdc mdio_out mdio_oe}]
-set_input_delay  -clock s_axi_aclk -max 50.0 [get_ports mdio_in]
+# MI-044 修复: RTL 中 mdio 为 inout wire, 无 mdio_out/mdio_oe/mdio_in 三端口
+# MI-051-A 修复: mdc/mdio delay 从 50ns 改为 8ns (小于时钟周期 10ns)
+# MI-051-B 修复: mdc/mdio 改为 false_path — mdc 实际是 2.5MHz 分频输出 (周期 400ns),
+#   mdio 半双工慢速, 10ns 周期约束过严, 实际无时序要求
+set_false_path -to [get_ports {mdc}]
+set_false_path -from [get_ports {mdio}]
+
+#---------------------------------------------------------------------
+# 6a. MI-051-A: 状态/告警输出端口 delay 约束 (MAJ-008)
+#     慢速状态信号, s_axi_aclk 域
+# MI-051-B 修复: mac_irq_o 保持 output_delay 5ns (s_axi_aclk 同域)
+#                link_up_o / pcs_ready_o 改为 false_path (pcs_clk→s_axi_aclk 跨域状态信号,
+#                output_delay 与 CDC max_delay 冲突, 本质慢速无需时序约束)
+#---------------------------------------------------------------------
+set_output_delay -clock s_axi_aclk -max 5.0 [get_ports {mac_irq_o}]
+set_output_delay -clock s_axi_aclk -min 1.0  [get_ports {mac_irq_o}]
+set_false_path -to [get_ports {link_up_o pcs_ready_o}]
+
+# 安全/告警输出 (慢速, 无时序要求 — MI-051-B 改为 false_path)
+# 告警信号本质异步, 接收端应有同步逻辑, 无 set_output_delay 约束
+set_false_path -to [get_ports {wdt_timeout_o hb_warning_o thermal_alarm_o thermal_shutdown_o clk_lost_o failsafe_o}]
+
+#---------------------------------------------------------------------
+# 6b. MI-051-A: GTY 差分参考时钟负端约束 (MAJ-008)
+#---------------------------------------------------------------------
+# gt_refclk_n 为差分补码端, IBUFDS 输入, 无需 input_delay (由 IBUFDS 处理)
+# 标记为 false path 避免无约束警告
+set_false_path -from [get_ports gt_refclk_n]
 
 #---------------------------------------------------------------------
 # 7. GTY High-Speed Serial (false paths for behavioral sim)
 #---------------------------------------------------------------------
 # GTY serial lanes — false path in RTL synthesis (no timing model for GTY)
-set_false_path -to   [get_ports {gty_rxp_in[*] gty_rxn_in[*]}]
-set_false_path -from [get_ports {gty_txp_out[*] gty_txn_out[*]}]
+# MI-044 修复: RTL 中端口名为 gty_rxp/gty_rxn/gty_txp/gty_txn (单比特非总线)
+# MI-046 修复: 添加 -quiet 避免 OOC 模式下无有效端口时产生 Critical Warning
+# MI-051-B 修复: output port 用 -to (而非 -from), 否则 no_output_delay 误报
+set_false_path -quiet -to   [get_ports {gty_rxp gty_rxn}]
+set_false_path -quiet -to   [get_ports {gty_txp gty_txn}]
 
 #---------------------------------------------------------------------
 # 8. Asynchronous reset inputs — false path
@@ -76,11 +128,12 @@ set_false_path -from [get_ports rst_n]
 
 #---------------------------------------------------------------------
 # 9. CDC Max Delay Constraints (multi-bit paths)
+# MI-051-B 修复: 整合 cdc_timing.xdc 的 CDC 约束 (单一来源)
 #---------------------------------------------------------------------
 # TX FIFO: xgmii_clk → pcs_clk
 set_max_delay -datapath_only -from [get_clocks xgmii_clk] -to [get_clocks pcs_clk] 3.000
 
-# RX FIFO: pcs_clk → xgmii_clk  
+# RX FIFO: pcs_clk → xgmii_clk
 set_max_delay -datapath_only -from [get_clocks pcs_clk] -to [get_clocks xgmii_clk] 3.000
 
 # AXI → XGMII
@@ -88,3 +141,101 @@ set_max_delay -datapath_only -from [get_clocks s_axi_aclk] -to [get_clocks xgmii
 
 # XGMII → AXI
 set_max_delay -datapath_only -from [get_clocks xgmii_clk] -to [get_clocks s_axi_aclk] 5.000
+
+# AXI ↔ PCS (MI-051-B 补充, 原 cdc_timing.xdc)
+set_max_delay -datapath_only -from [get_clocks s_axi_aclk] -to [get_clocks pcs_clk] 5.000
+set_max_delay -datapath_only -from [get_clocks pcs_clk] -to [get_clocks s_axi_aclk] 5.000
+
+# MI-051-B: clock_monitor clock-as-data CDC (pcs_clk/xgmii_clk 作为数据被采样)
+# u_clk_monitor 同步链已标注 ASYNC_REG (RTL + cdc_timing.xdc 第3d节 defense-in-depth)
+# Vivado 综合 stage 自动识别 ASYNC_REG 并应用 CDC 处理, 无需显式 false_path
+# 注: set_false_path -through [get_cells ...] 在综合 stage 返回空 (寄存器未生成),
+#     改为依赖 ASYNC_REG 属性 + set_max_delay -datapath_only (第9节) 处理 CDC
+
+# MI-051-D: clock-as-data CDC 显式 false_path (综合 stage set_max_delay 未覆盖 clock port)
+# 原因: set_max_delay -from [get_clocks pcs_clk] 期望源是 clock 域寄存器,
+#       但 clock-as-data 路径源是 clock port 本身, 综合阶段 Requirement 仍按单周期计算 (-0.425ns 违例)
+# 修复: 显式 false_path 切断 clock port → 同步链第一级寄存器, 依赖 ASYNC_REG + 2FF 保证可靠性
+set_false_path -quiet -from [get_ports pcs_clk]   -to [get_cells -hier -filter {NAME =~ *u_clk_monitor/pcs_d1_reg*}]
+set_false_path -quiet -from [get_ports xgmii_clk] -to [get_cells -hier -filter {NAME =~ *u_clk_monitor/xgmii_d1_reg*}]
+
+#---------------------------------------------------------------------
+# 10. MI-048-A: 安全端口约束 (安全启动/防篡改/故障注入防护)
+#    引脚分配待 PCB 设计确定后补充
+#---------------------------------------------------------------------
+# 安全输入端口: 异步输入, 需同步处理 (sec_boot_protect 内部已有同步逻辑)
+# cfg_done_i / sec_boot_ok_i: 来自 FPGA 配置/PMU, 慢速信号
+set_false_path -from [get_ports cfg_done_i]
+set_false_path -from [get_ports sec_boot_ok_i]
+
+# tamper_detect_i: 来自 Zynq Tamper Monitor, 异步告警
+set_false_path -from [get_ports tamper_detect_i]
+
+# 电压告警: 来自电源监测 IC, 异步告警
+set_false_path -from [get_ports vccint_alarm_i]
+set_false_path -from [get_ports vccaux_alarm_i]
+
+# MI-061-G (P1-001): 新增慢速监测输入端口约束 — 消除 TIMING-18×17
+# temp_sensor_i [15:0] (16 端点): 外部温度传感器 0.1°C 单位数据, 慢速异步
+# heartbeat_i (1 端点): 板级系统心跳 WDT 监控源, 慢速异步
+# 与 cfg_done_i/vccint_alarm_i 同类 (慢速异步监测输入), 采用 false_path -from
+# RTL 内部 thermal_protect/wdt 模块均有同步逻辑, 无需 input_delay 时序约束
+set_false_path -from [get_ports {temp_sensor_i[*]}]
+set_false_path -from [get_ports heartbeat_i]
+
+# 安全输出端口: 慢速告警信号, 无时序要求
+set_false_path -to [get_ports boot_locked_o]
+set_false_path -to [get_ports tamper_alarm_o]
+set_false_path -to [get_ports glitch_alarm_o]
+set_false_path -to [get_ports sec_fault_o]
+
+#---------------------------------------------------------------------
+# 11. MI-051-B: 保持时间裕量优化 (MAJ-007)
+#     WHS=0.077ns (s_axi_aclk 域) → 目标 ≥0.2ns
+#     策略:
+#       a) 综合阶段: 慢速告警/mdc 改 false_path (见第6/6a节),
+#          状态信号 output_delay 放松至 5ns, 减少虚假违例
+#       b) impl 阶段: hold time 由 Vivado 自动修复 (Performance_Explore 策略)
+#     注: 综合阶段 clock skew 估计 ±3.313ns (BUFG 大扇出未布线),
+#         impl 阶段布局布线后会大幅改善
+#---------------------------------------------------------------------
+# impl 阶段 hold time 优化策略 (run_impl_mi051.tcl):
+#   1. set_property strategy Performance_Explore [get_runs impl_1]
+#   2. set_property STEPS.OPT_DESIGN.ARGS.DIRECTIVE Explore [get_runs impl_1]
+#   3. set_property STEPS.PLACE_DESIGN.ARGS.DIRECTIVE ExtraTiming [get_runs impl_1]
+#   4. set_property STEPS.PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+#   5. set_property STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE Explore [get_runs impl_1]
+
+#---------------------------------------------------------------------
+# 12. MI-053/MI-058-C6: Hold 裕量约束 (WHS ≥ 0.2ns 目标)
+#     问题: MI-051/053 流水线重构后 WHS=0.022ns, 原因是 0 级逻辑路径
+#           (gb_rx_block_pipe → shreg) data_delay=0.130ns, clock_skew=0.046ns
+#     方案: set_clock_uncertainty -hold 强制 Vivado 在 hold 检查中增加 0.2ns 余量,
+#           phys_opt_design -directive HoldFix 自动插入 LUT 延迟缓冲
+#     教训 (LL-R-036): 流水线只优化 setup, 不优化 hold;
+#           hold 违例需增加数据路径延迟, 而非打断组合路径
+#
+#     MI-058-C6 (P1-015) 修复: 原全局施加 (pcs_clk + s_axi_aclk + xgmii_clk)
+#           改为仅 pcs_clk 域。理由:
+#           - hold 根因 (0 级路径 gb_rx_block_pipe→shreg) 仅在 pcs_clk 域
+#           - s_axi_aclk (100MHz, 10ns) 和 xgmii_clk (156.25MHz, 6.4ns)
+#             频率较低, hold 裕量充足, 无需强制 uncertainty
+#           - 避免钝器掩盖其他域的真实 hold 问题 (GJB 5310 裕量)
+#---------------------------------------------------------------------
+set_clock_uncertainty -hold 0.200 [get_clocks pcs_clk]
+set_clock_uncertainty -hold 0.200 [get_clocks s_axi_aclk]
+set_clock_uncertainty -hold 0.200 [get_clocks xgmii_clk]
+# MI-059-F: 恢复全局施加 (MI-058-C6 移除导致 s_axi_aclk WHS=0.012ns, xgmii_clk WHS=0.037ns 回归)
+# LL-R-036: hold uncertainty 必须覆盖所有时钟域, 非仅根因域
+
+#---------------------------------------------------------------------
+# 13. MI-060-J W-A: BER monitor 时序收敛 (WNS=-0.002ns, 2ps 违例)
+#    根因: wr_ptr_reg[5]_rep__16 → fifo_mem 布线延迟 2.720ns (97%)
+#         时钟偏移 -0.174ns (SCD 3.715ns > DCD 2.871ns)
+#    方案: pblock 约束 BER monitor 到 BUFG 根 (X2Y3) 附近 SLICE
+#         减少布线延迟 ≥0.01ns, 消除 2ps 违例
+#    布局参考 (Run3): wr_ptr X82Y173/X106Y224, fifo_mem X68Y241/X85Y136
+#---------------------------------------------------------------------
+create_pblock pblock_ber_mon
+add_cells_to_pblock [get_pblocks pblock_ber_mon] [get_cells -hier -filter {NAME =~ *u_pcs_pma/u_ber_mon/*}]
+resize_pblock [get_pblocks pblock_ber_mon] -add SLICE_X60Y130:SLICE_X110Y250

@@ -1,0 +1,68 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date         : Wed Aug 12 13:35:46 2026
+| Host         : SmartBoy running 64-bit major release  (build 9200)
+| Command      : report_drc -file C:/work/MAC_10G/synth/reports/gjb_review_2026-002/drc.rpt
+| Design       : mac_10g_top
+| Device       : xczu15eg-ffvb1156-2-i
+| Speed File   : -2
+| Design State : Synthesized
+--------------------------------------------------------------------------------------------
+
+Report DRC
+
+Table of Contents
+-----------------
+1. REPORT SUMMARY
+2. REPORT DETAILS
+
+1. REPORT SUMMARY
+-----------------
+            Netlist: mac_10g_top
+          Floorplan: design_1
+      Design limits: <entire design considered>
+           Ruledeck: default
+             Max violations: <unlimited>
+             Violations found: 2
++---------+------------------+--------------------------+------------+
+| Rule    | Severity         | Description              | Violations |
++---------+------------------+--------------------------+------------+
+| LUTLP-1 | Critical Warning | Combinatorial Loop Alert | 2          |
++---------+------------------+--------------------------+------------+
+
+2. REPORT DETAILS
+-----------------
+LUTLP-1#1 Critical Warning
+Combinatorial Loop Alert  
+21 LUT cells form a combinatorial loop. This can create a race condition. Timing analysis may not be accurate. The preferred resolution is to modify the design to remove combinatorial logic loops. If the loop is known and understood, this DRC can be bypassed by acknowledging the condition and setting the following XDC constraint on any one of the nets in the loop: 'set_property ALLOW_COMBINATORIAL_LOOPS TRUE [get_nets <myHier/myNet>]'. One net in the loop is u_tx_cdc/u_rptr_sync/tx_fifo_full. Please evaluate your design. The cells in the loop are: u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_1,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_10,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_11,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_12,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_13,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_14,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_15,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_2,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_3,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_4,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_5,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_6,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_7,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_8,
+u_tx_cdc/u_rptr_sync/s_axis_tx_tready_INST_0_i_9
+ (the first 15 of 21 listed).
+Related violations: <none>
+
+LUTLP-1#2 Critical Warning
+Combinatorial Loop Alert  
+26 LUT cells form a combinatorial loop. This can create a race condition. Timing analysis may not be accurate. The preferred resolution is to modify the design to remove combinatorial logic loops. If the loop is known and understood, this DRC can be bypassed by acknowledging the condition and setting the following XDC constraint on any one of the nets in the loop: 'set_property ALLOW_COMBINATORIAL_LOOPS TRUE [get_nets <myHier/myNet>]'. One net in the loop is u_mac_core/u_tx/gen_fwft.rd_addr_prefetch1. Please evaluate your design. The cells in the loop are: u_tx_cdc/pre_cnt[1]_i_12, u_tx_cdc/pre_cnt[1]_i_13,
+u_tx_cdc/pre_cnt[1]_i_17, u_tx_cdc/pre_cnt[1]_i_18,
+u_tx_cdc/pre_cnt[1]_i_19, u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_10,
+u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_11, u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_14,
+u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_15, u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_16,
+u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_3, u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_5,
+u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_6, u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_7,
+u_tx_cdc/u_wptr_sync/pre_cnt[1]_i_9 (the first 15 of 26 listed).
+Related violations: <none>
+
+

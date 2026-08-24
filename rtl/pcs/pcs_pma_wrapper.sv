@@ -4,8 +4,6 @@
 // TX: xgmii_clk CDC → enc → scram(block0→block1 seq) → gearbox → loopback_mux → gtys
 // RX: gtys → loopback_mux → gearbox → block_sync → ber_mon → descram → dec → elastic_buf → xgmii_clk CDC
 
-`timescale 1ns / 1ps
-
 module pcs_pma_wrapper #(
     parameter XGMII_DATA_WIDTH  = 64,
     parameter CTRL_WIDTH        = 8,
@@ -37,10 +35,12 @@ module pcs_pma_wrapper #(
     input  wire [GTY_DATA_WIDTH-1:0]    gty_rx_data_i,
     input  wire [GTY_CHARISK_WIDTH-1:0] gty_rx_charisk_i,
 
-    // GTY control and status
-    input  wire gt_pll_locked_i,
-    input  wire tx_resetdone_i,
-    input  wire rx_resetdone_i,
+    // MI-060-C / CRT-209: GTY status outputs (原 input 端口内部未用, 改为 output 回传顶层)
+    //   原 gt_pll_locked_i/tx_resetdone_i/rx_resetdone_i 为输入但内部未引用,
+    //   顶层 gty_pll_locked 无驱动源 (pma_link_monitor/CSR 全接收 0)
+    output wire pll_locked_o,
+    output wire tx_resetdone_o,
+    output wire rx_resetdone_o,
     output wire txreset_o,
     output wire rxreset_o,
     output wire txuserrdy_o,
@@ -51,32 +51,67 @@ module pcs_pma_wrapper #(
     output wire block_lock_o,
     output wire hi_ber_o,
     output wire rx_lol_o,
+    // MI-056 (CRT-107 P0-019): RX block 统计输出 (供 stats_collector)
+    output wire rx_block_valid_o,
+    output wire rx_block_invalid_o,
 
     // Loopback control
-    input  wire [1:0] loopback_i
+    input  wire [1:0] loopback_i,
+
+    // MI-052-E: GTY Serial 端口 (真实 GTYE4 primitive 模式使用)
+    // BEHAVIORAL 模式下这些端口被 pma_gtys_wrapper 忽略
+    output wire gty_txp_o,
+    output wire gty_txn_o,
+    input  wire gty_rxp_i,
+    input  wire gty_rxn_i,
+    input  wire gt_refclk_p_i,
+    input  wire gt_refclk_n_i,
+    input  wire txusrclk2_i,
+    input  wire rxusrclk2_i
 );
 
     // ===================================================================
-    // 1. TX CDC: xgmii_clk → pcs_clk (2-stage synchroniser on valid)
+    // 1. TX CDC: xgmii_clk → pcs_clk (cdc_async_fifo, Gray 码指针, 消除 bit-skew)
+    //    MI-058-C1 (LL-R-040): 替换 2 级同步器为异步 FIFO
+    //      OLD: 73 位总线 2 级同步器 (xgmii_txd_s1/s2, ...) — bit-skew 风险 (LL-R-040)
+    //      NEW: cdc_async_fifo (DATA_WIDTH=72, FWFT=1) — Gray 码指针保护多位总线
+    //    写侧 (xgmii_clk): wr_en = xgmii_tx_valid_i, wr_data = {xgmii_txc_i, xgmii_txd_i}
+    //    读侧 (pcs_clk): rd_en = !empty (FWFT), valid = !empty
     // ===================================================================
-    reg [XGMII_DATA_WIDTH-1:0] xgmii_txd_s1, xgmii_txd_s2;
-    reg [  CTRL_WIDTH-1:0]     xgmii_txc_s1, xgmii_txc_s2;
-    reg                        xgmii_valid_s1, xgmii_valid_s2;
+    localparam TX_CDC_WIDTH = XGMII_DATA_WIDTH + CTRL_WIDTH;  // 72-bit (64 txd + 8 txc)
 
-    always @(posedge pcs_clk or negedge rst_n) begin
-        if (!rst_n) begin
-            xgmii_txd_s1   <= 64'd0;   xgmii_txd_s2   <= 64'd0;
-            xgmii_txc_s1   <= 8'd0;    xgmii_txc_s2   <= 8'd0;
-            xgmii_valid_s1 <= 1'b0;    xgmii_valid_s2 <= 1'b0;
-        end else begin
-            xgmii_txd_s1   <= xgmii_txd_i;
-            xgmii_txd_s2   <= xgmii_txd_s1;
-            xgmii_txc_s1   <= xgmii_txc_i;
-            xgmii_txc_s2   <= xgmii_txc_s1;
-            xgmii_valid_s1 <= xgmii_tx_valid_i;
-            xgmii_valid_s2 <= xgmii_valid_s1;
-        end
-    end
+    wire                    tx_cdc_full;
+    wire                    tx_cdc_empty;
+    wire [TX_CDC_WIDTH-1:0] tx_cdc_rd_data;
+    wire                    tx_cdc_rd_en;
+
+    cdc_async_fifo #(
+        .DATA_WIDTH          (TX_CDC_WIDTH),
+        .FIFO_DEPTH          (16),
+        .ALMOST_FULL_THRESH  (2),
+        .ALMOST_EMPTY_THRESH (2),
+        .FWFT                (1)
+    ) u_tx_cdc (
+        .wr_clk        (xgmii_clk),
+        .wr_rst_n      (rst_n),
+        .wr_en         (xgmii_tx_valid_i),
+        .wr_data       ({xgmii_txc_i, xgmii_txd_i}),
+        .full          (tx_cdc_full),
+        .almost_full   (),
+        .prog_full     (),
+        .rd_clk        (pcs_clk),
+        .rd_rst_n      (rst_n),
+        .rd_en         (tx_cdc_rd_en),
+        .rd_data       (tx_cdc_rd_data),
+        .empty         (tx_cdc_empty),
+        .almost_empty  (),
+        .prog_empty    (),
+        .rd_count      (),
+        .wr_count      ()
+    );
+
+    // FWFT: 读使能 = !empty (FIFO 非空时持续读取, 数据已在 rd_data)
+    assign tx_cdc_rd_en = !tx_cdc_empty;
 
     // ===================================================================
     // 2. pcs_64b66b_enc ── 64-bit XGMII → dual 66-bit encoding blocks
@@ -87,9 +122,9 @@ module pcs_pma_wrapper #(
     pcs_64b66b_enc u_enc (
         .clk           (pcs_clk),
         .rst_n         (rst_n),
-        .xgmii_txd_i   (xgmii_txd_s2),
-        .xgmii_txc_i   (xgmii_txc_s2),
-        .xgmii_valid_i (xgmii_valid_s2),
+        .xgmii_txd_i   (tx_cdc_rd_data[XGMII_DATA_WIDTH-1:0]),
+        .xgmii_txc_i   (tx_cdc_rd_data[TX_CDC_WIDTH-1:XGMII_DATA_WIDTH]),
+        .xgmii_valid_i (!tx_cdc_empty),
         .tx_block0_o   (enc_block0),
         .tx_block1_o   (enc_block1),
         .tx_valid_o    (enc_valid),
@@ -152,6 +187,9 @@ module pcs_pma_wrapper #(
     wire                        mux_rx_valid;
     wire [GTY_DATA_WIDTH-1:0]   gty_rx_data_int;
     wire                        gty_rx_valid_int;
+    // MI-059-B: 前置声明 (gearbox 使用, block_sync 驱动)
+    wire                       bs_block_lock;
+    wire [6:0]                 bs_sync_offset;
 
     pcs_gearbox u_gearbox (
         .clk                 (pcs_clk),
@@ -165,8 +203,8 @@ module pcs_pma_wrapper #(
         .rx_valid_i          (mux_rx_valid),
         .rx_block_o          (gb_rx_block),
         .rx_valid_o          (gb_rx_valid),
-        .block_sync_offset_i (6'd0),
-        .block_lock_i        (1'b0)
+        .block_sync_offset_i (bs_sync_offset),  // MI-059-C3/P2-011: 原硬连 7'd0, 现连接 block_sync 输出
+        .block_lock_i        (bs_block_lock)    // MI-059-C3/P2-011: 原硬连 1'b0, 现连接 block_sync 锁定信号
     );
 
     // ===================================================================
@@ -191,6 +229,11 @@ module pcs_pma_wrapper #(
     // ===================================================================
     wire gty_pll_locked, gty_tx_resetdone, gty_rx_resetdone;
 
+    // MI-060-C / CRT-209: 输出端口回传 (原输入端口未用, 顶层 gty_pll_locked 无驱动源)
+    assign pll_locked_o   = gty_pll_locked;
+    assign tx_resetdone_o = gty_tx_resetdone;
+    assign rx_resetdone_o = gty_rx_resetdone;
+
     pma_gtys_wrapper u_gtys (
         .clk            (pcs_clk),
         .rst_n          (rst_n),
@@ -205,7 +248,26 @@ module pcs_pma_wrapper #(
         .rx_valid_o     (gty_rx_valid_int),
         .tx_resetdone_o (gty_tx_resetdone),
         .rx_resetdone_o (gty_rx_resetdone),
-        .pll_locked_o   (gty_pll_locked)
+        .pll_locked_o   (gty_pll_locked),
+
+        // MI-052-E: GTY serial 端口连接 (BEHAVIORAL 模式忽略)
+        .gty_txp_o              (gty_txp_o),
+        .gty_txn_o              (gty_txn_o),
+        .gty_rxp_i              (gty_rxp_i),
+        .gty_rxn_i              (gty_rxn_i),
+        .gt_refclk_p_i          (gt_refclk_p_i),
+        .gt_refclk_n_i          (gt_refclk_n_i),
+        .txusrclk2_i            (txusrclk2_i),
+        .rxusrclk2_i            (rxusrclk2_i),
+        .loopback_i             ({1'b0, loopback_i}),
+        .tx_charisk_i           (4'b0),
+        .rx_charisk_o           (),
+        .rx_disperr_o           (),
+        .rx_notintable_o        (),
+        .rx_byte_is_aligned_o   (),
+        .rx_byte_realign_o      (),
+        .rx_commadet_o          (),
+        .rx_data_valid_o        ()
     );
 
     assign gty_tx_data_o    = mux_tx_data;
@@ -241,24 +303,41 @@ module pcs_pma_wrapper #(
 
     // ===================================================================
     // 8. pcs_block_sync ── 66-bit block alignment FSM
+    //    MI-053: 增加 gb_rx_block 流水线寄存器, 打断 gearbox→block_sync hold 路径
     // ===================================================================
     wire [PCS_BLOCK_WIDTH-1:0] bs_aligned_block;
     wire                       bs_block_valid;
-    wire                       bs_block_lock;
     wire                       bs_sh_invalid;
+
+    // MI-053: 流水线寄存器 — 打断 gearbox rx_block_o → block_sync shreg 0 级 hold 路径
+    reg [PCS_BLOCK_WIDTH-1:0]  gb_rx_block_pipe;
+    reg                        gb_rx_valid_pipe;
+    always @(posedge pcs_clk or negedge rst_n) begin
+        if (!rst_n) begin
+            gb_rx_block_pipe <= 66'd0;
+            gb_rx_valid_pipe <= 1'b0;
+        end else begin
+            gb_rx_block_pipe <= gb_rx_block;
+            gb_rx_valid_pipe <= gb_rx_valid;
+        end
+    end
 
     pcs_block_sync u_block_sync (
         .clk             (pcs_clk),
         .rst_n           (rst_n),
-        .rx_block_i      (gb_rx_block),
-        .block_valid_i   (gb_rx_valid),
+        .rx_block_i      (gb_rx_block_pipe),   // MI-053: 使用流水线寄存器
+        .block_valid_i   (gb_rx_valid_pipe),   // MI-053: 使用流水线寄存器
         .block_lock_o    (bs_block_lock),
         .aligned_block_o (bs_aligned_block),
+        .aligned_valid_o (bs_block_valid),     // MI-055: CRT-104 修复 — 原悬空, RX 通路切断
         .sh_invalid_o    (bs_sh_invalid),
-        .sync_offset_o   ()
+        .sync_offset_o   (bs_sync_offset)  // MI-059-C3/P2-011: 原悬空, 现连接 gearbox
     );
 
     assign block_lock_o = bs_block_lock;
+    // MI-056 (CRT-107 P0-019): RX block 统计输出 (替代 stats_collector 接常数)
+    assign rx_block_valid_o   = bs_block_valid;
+    assign rx_block_invalid_o = bs_sh_invalid;
 
     // ===================================================================
     // 9. pcs_ber_monitor ── BER monitoring with sliding window

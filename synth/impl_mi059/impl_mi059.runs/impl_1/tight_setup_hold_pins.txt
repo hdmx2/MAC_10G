@@ -1,0 +1,33 @@
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+|       Launch Clock       |      Capture Clock       |                                                 Pin                                                      |
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[35]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[33]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[34]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[31]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[29]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[30]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[32]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[25]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[23]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[26]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[21]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[22]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[17]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[24]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[19]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[18]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[27]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[28]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[20]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[15]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[16]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/window_sum_reg[9]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[13]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[11]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[14]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[10]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[12]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/window_sum_reg[7]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/window_sum_reg[8]/D|
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+

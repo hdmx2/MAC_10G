@@ -3,8 +3,6 @@
 // REFACTOR: SVA assertions + cover properties for data integrity, txc mapping,
 //           valid/ready handshake, and rx_ready timing
 
-`timescale 1ns / 1ps
-
 module phy_adapt_10g #(
     parameter DDR_DATA_WIDTH  = 32,
     parameter SDR_DATA_WIDTH  = 64,
@@ -124,29 +122,33 @@ module phy_adapt_10g #(
     end
 
     // Delay pos_cap by 1 to align {pos_N, neg_N} on posedge N+1.
-    // Use blocking assignment for pos_dly within the combine block so it updates
-    // in active region before the NBA read, avoiding stale pos_dly.
-    reg [DDR_DATA_WIDTH-1:0] xgmii_rx_pos_dly;
-    reg [CTRL_WIDTH-1:0]     xgmii_rxc_pos_dly;
+    // MI-059-C3 / P2-012: 原代码在同一时序块内混用 blocking (pos_dly) + NBA (combined),
+    //   依赖求值顺序, 存在仿真/综合语义不一致风险。修复: 将 pos_dly 提取为连续赋值 (wire),
+    //   时序块仅保留 NBA 赋值, 分离组合/时序逻辑 (GJB 7400 编码规范)。
+    wire [DDR_DATA_WIDTH-1:0] xgmii_rx_pos_dly  = xgmii_rx_pos_cap;
+    wire [CTRL_WIDTH-1:0]     xgmii_rxc_pos_dly = xgmii_rxc_pos_cap;
 
     // Combine pos+neg into 64-bit SDR on xgmii_clk posedge
     reg [SDR_DATA_WIDTH-1:0] xgmii_rx_combined;
     reg [CTRL_SDR_WIDTH-1:0] xgmii_rxc_combined;
     reg                      xgmii_rx_captured;
 
+    // MI-061-B7 / CRT-201: captured 按"非 idle beat"门控
+    //   原实现 <= 1'b1 粘滞置位, tx_valid_o 首拍后永不清零 (idle 仍为 1)
+    //   XGMII idle 判据: 该 DDR 半拍 rxc=4'hF (全控制/idle 字符);
+    //   组合 SDR beat 两个半拍均 idle 时 captured=0 → tx_valid_o 撤销
+    wire xgmii_rx_beat_active = (xgmii_rxc_pos_dly != CTRL_WIDTH'(4'hF))
+                             || (xgmii_rxc_neg_cap != CTRL_WIDTH'(4'hF));
+
     always @(posedge xgmii_clk or negedge rst_n) begin
         if (!rst_n) begin
-            xgmii_rx_pos_dly  <= 0;
-            xgmii_rxc_pos_dly <= 0;
-            xgmii_rx_combined <= 0;
+            xgmii_rx_combined  <= 0;
             xgmii_rxc_combined <= 0;
             xgmii_rx_captured  <= 0;
         end else begin
-            xgmii_rx_pos_dly  = xgmii_rx_pos_cap;   // blocking: update in active region
-            xgmii_rxc_pos_dly = xgmii_rxc_pos_cap;
-            xgmii_rx_combined  <= {xgmii_rx_pos_dly, xgmii_rx_neg_cap};   // NBA reads updated pos_dly
+            xgmii_rx_combined  <= {xgmii_rx_pos_dly, xgmii_rx_neg_cap};   // NBA reads wire (同周期 pos_cap)
             xgmii_rxc_combined <= {xgmii_rxc_pos_dly, xgmii_rxc_neg_cap};
-            xgmii_rx_captured  <= 1'b1;
+            xgmii_rx_captured  <= xgmii_rx_beat_active;
         end
     end
 

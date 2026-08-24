@@ -57,8 +57,10 @@ module pcs_scrambler (
 
 endmodule
 
-`ifdef XSIM
-// ── SVA 断言与功能覆盖 (REFACTOR) ──
+`ifdef XSIM
+// ── SVA 断言与功能覆盖 (REFACTOR) ──
+// MI-059-C / P2-006: SVA 模块定义在 endmodule 后, 非死代码 — 在 tb_pcs_scrambler.sv 中实例化。
+// 设计决策: 仿真专用断言与 RTL 分离, 避免综合时引入额外逻辑 (XSIM 宏保护)。
 module pcs_scrambler_sva (
     input wire clk, rst_n, bypass_i, valid_i, valid_o,
     input wire [65:0] block_i, block_o,

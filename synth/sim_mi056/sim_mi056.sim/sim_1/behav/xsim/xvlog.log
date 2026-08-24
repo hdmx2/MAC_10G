@@ -1,0 +1,7 @@
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv" into library xil_defaultlib
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/interface/axi_lite_if.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module axi_lite_if
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module tb_axi_lite_mi056
+INFO: [VRFC 10-2263] Analyzing Verilog file "C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim/glbl.v" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module glbl

@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_c2d9ea6f92bb11f18e22525400f8a581
-    ReservedCode1: VOtWdfRU2jOBvZP7GSNkDbMa/I841WAOu5T1TX28yMFOyv2VRO45155YZxuOqil7BpzSWgF432l/Hfis/LmJDz2yOkIiL+2hifpsPpr5SQjk4srKZPPdUMH7veJoykTOIgXCELucYfwFGpE8MvtXfk+namm5n4vFnJrukaViyV7hw25gVxvmKrxoGG0=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_c2d9ea6f92bb11f18e22525400f8a581
-    ReservedCode2: VOtWdfRU2jOBvZP7GSNkDbMa/I841WAOu5T1TX28yMFOyv2VRO45155YZxuOqil7BpzSWgF432l/Hfis/LmJDz2yOkIiL+2hifpsPpr5SQjk4srKZPPdUMH7veJoykTOIgXCELucYfwFGpE8MvtXfk+namm5n4vFnJrukaViyV7hw25gVxvmKrxoGG0=
----
-
 # Phase 2 Batch 1 阶段性审计报告
 
 > **审计对象**: Phase 2 Batch 1 — WBS-2.1 tx_engine_10g + WBS-2.2 rx_engine_10g
@@ -438,4 +427,3 @@ Phase 2 Batch 1 在以下四个维度存在不可接受的缺陷：
 > - PM: [ ] 通过 [x] 不通过 — 配置管理崩溃、进度不可评估
 
 **审计结论: 不通过。要求全部 Critical 和 Major 问题修复后重新提交审计。**
-*（内容由AI生成，仅供参考）*

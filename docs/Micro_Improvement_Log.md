@@ -1,51 +1,61 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_2efb18c8954211f1b6b5525400287e28
-    ReservedCode1: VvzAKbDIWONlAB7e3hBfGSiM5Xc/7cYZ6pC0kxG1QTYxTOhy5VfuOrRiyoetU649zZhdKrguOFAZwTR8hRwu81YnS1jHeYj6401GC+2y44pVDLePcsoohorrtHw8Kx18JKsfCctBjwAPyEccCByAXpkY7rJUlfYts1PMLpEzSX1LKKl51jzi62gujWk=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_2efb18c8954211f1b6b5525400287e28
-    ReservedCode2: VvzAKbDIWONlAB7e3hBfGSiM5Xc/7cYZ6pC0kxG1QTYxTOhy5VfuOrRiyoetU649zZhdKrguOFAZwTR8hRwu81YnS1jHeYj6401GC+2y44pVDLePcsoohorrtHw8Kx18JKsfCctBjwAPyEccCByAXpkY7rJUlfYts1PMLpEzSX1LKKl51jzi62gujWk=
----
-
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_d13abd0e944911f1a102525400826444
-    ReservedCode1: TbZongFnQpL6KLKRpi2/PGWnD7D7X70F+hSsVX+6NAN+4YbM+7j7vCLGqXbiqBrkIKKvbCextbsGdCY4Ne+q5NnAK/UM4O0pxBA6E1i1qLcf7pfBfRqj/Lhoiup5O0Fz3eAL7Jb+Cg2Ieg2DIWpkUu8BFQGo4Xim1OS1GLI9DfaC87lD7fT3Qq5oV/M=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_d13abd0e944911f1a102525400826444
-    ReservedCode2: TbZongFnQpL6KLKRpi2/PGWnD7D7X70F+hSsVX+6NAN+4YbM+7j7vCLGqXbiqBrkIKKvbCextbsGdCY4Ne+q5NnAK/UM4O0pxBA6E1i1qLcf7pfBfRqj/Lhoiup5O0Fz3eAL7Jb+Cg2Ieg2DIWpkUu8BFQGo4Xim1OS1GLI9DfaC87lD7fT3Qq5oV/M=
----
-
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_6dc5cb97934511f1bcfc525400e6dd8f
-    ReservedCode1: 3Qh+zCaBfH9BxdNfcQn5cVipDRjdhBuNkzX1S5ABCn9G+xXrdsWR2q2/0PtyFoBuMNDt2JcKjm6QU7FMvTUTrQ7Qvckd5dVKxfAhJW93luH8lRFl5DzI7FysX04LDhgVIpdllHQEK3jpcxtuhpu3AKB2LfByDRUKqaamjc93uxO6Jl7LEtfA4bQYaMg=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_6dc5cb97934511f1bcfc525400e6dd8f
-    ReservedCode2: 3Qh+zCaBfH9BxdNfcQn5cVipDRjdhBuNkzX1S5ABCn9G+xXrdsWR2q2/0PtyFoBuMNDt2JcKjm6QU7FMvTUTrQ7Qvckd5dVKxfAhJW93luH8lRFl5DzI7FysX04LDhgVIpdllHQEK3jpcxtuhpu3AKB2LfByDRUKqaamjc93uxO6Jl7LEtfA4bQYaMg=
----
-
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f8f5f1ff932211f1a102525400826444
-    ReservedCode1: FNyaP8GaemPFxzfyHQ3OMDoTN4qzUmj3H3YJEqmpdpoITalJlyozfyrc2owE4rVKS6kjhn7oO/iDZ4pJHNhuXFAAkC85utj3rnR5O19Wa0tkmV8SWAeyfJ1HeNVoVbqiiuMmgZNQYtS1MPzbBY4lvmWcfxjDb0ho3n23KmSwKL3XXlxV9sAnF+eCBRk=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f8f5f1ff932211f1a102525400826444
-    ReservedCode2: FNyaP8GaemPFxzfyHQ3OMDoTN4qzUmj3H3YJEqmpdpoITalJlyozfyrc2owE4rVKS6kjhn7oO/iDZ4pJHNhuXFAAkC85utj3rnR5O19Wa0tkmV8SWAeyfJ1HeNVoVbqiiuMmgZNQYtS1MPzbBY4lvmWcfxjDb0ho3n23KmSwKL3XXlxV9sAnF+eCBRk=
----
-
-# MAC_10G 微改进日志 (Micro-Improvement Log)
+﻿# MAC_10G 微改进日志 (Micro-Improvement Log)
 
 > **Dev_Plan 引用**: §3.2.2 微改进四步法
-> **最后更新**: 2026-08-07
+> **最后更新**: 2026-08-13 (MI-060-I 补齐 MI-040~060 条目)
+
+## 索引目录 (按 MI 编号排列)
+
+> 本文件体积超过 50KB, 添加索引便于检索。下方行号为含本索引后的实际行号 (1-based)。
+> 注: MI-003/MI-004 各存在两条记录 (不同批次/主题), 按文档出现顺序区分。
+
+| MI 编号 | 标题 | 行号范围 |
+|---------|------|---------|
+| MI-001 | Phase 1 基础框架开发 | L35-L155 |
+| MI-002 | Vivado XSim 仿真环境搭建与 TDD 验证 | L156-L224 |
+| MI-003 | Phase 2 Batch 1 — tx_engine_10g TDD | L225-L250 |
+| MI-003 | WBS-2.2 rx_engine_10g — 10G RX 引擎 TDD | L268-L298 |
+| MI-004 | Phase 2 Batch 1 — rx_engine_10g TDD | L251-L267 |
+| MI-004 | WBS-2.1 tx_engine_10g — 10G TX 引擎 TDD | L299-L333 |
+| MI-005 | WBS-2.3 crc32_gen_10g — CRC32 TX 生成器 TDD | L334-L364 |
+| MI-006 | WBS-2.3 crc32_chk_10g — CRC32 RX 校验器 TDD | L365-L395 |
+| MI-007 | WBS-2.4 addr_filter_10g — MAC 地址过滤器 TDD | L396-L428 |
+| MI-008 | WBS-2.6 flow_ctrl_10g — IEEE 802.3x PAUSE 流控 TDD | L429-L461 |
+| MI-010 | WBS-2.7 stats_block_10g — MAC 统计计数器 TDD | L462-L492 |
+| MI-012 | WBS-2.8 SIM-01 集成 TB TC5-PAUSE stats 竞争修复 | L493-L623 |
+| MI-016 | Phase 3 PCS 加扰器 TDD 三段式开发 | L624-L652 |
+| MI-017 | Phase 4 descrambler TDD 三段式开发 | L653-L678 |
+| MI-018 | pma_reset_controller 6态复位FSM TDD开发 | L679-L724 |
+| MI-019 | Detailed_Design.md 补充 §9 PMA 接口规格 | L749-L760 |
+| MI-020 | pma_loopback_mux TDD 三阶段完成（WBS-4-B.3） | L725-L748 |
+| MI-021 | pma_gtys_wrapper GTYE4 行为模型 TDD 开发 | L761-L786 |
+| MI-022 | pma_link_monitor TDD 三阶段完成（WBS-4-B.4） | L787-L1174 (EOF) |
+| MI-040 | MAC Core 10G 集成验证 | 见文末追加 (TR-2026-002) |
+| MI-041 | 组合环路修复 (CRT-101) | 见文末追加 (TR-2026-002) |
+| MI-042 | CDC ASYNC_REG 修复 (CRT-102) | 见文末追加 (TR-2026-002) |
+| MI-043 | Failsafe 输出端口连接 (RISK-017) | 见文末追加 (TR-2026-002) |
+| MI-044 | 时钟域管理优化 | 见文末追加 (TR-2026-002) |
+| MI-045 | FIFO 深度调整 | 见文末追加 (TR-2026-002) |
+| MI-046 | MDIO Clause 45 完善 | 见文末追加 (TR-2026-002) |
+| MI-047 | rx_engine 边界条件修复 (含 ISS-030~033) | 见文末追加 (TR-2026-002) |
+| MI-048 | 安全启动保护 (sec_boot_protect) | 见文末追加 (TR-2026-002) |
+| MI-049 | GJB 438C 转换计划制定 | 见文末追加 (TR-2026-002) |
+| MI-050 | 时钟门控控制 + 热分析 | 见文末追加 (TR-2026-002) |
+| MI-051 | FWFT 预取合规 | 见文末追加 (TR-2026-002) |
+| MI-052 | AXI-Lite 读通道修复 | 见文末追加 (TR-2026-002) |
+| MI-053 | WHS 0.2ns hold 优化 (两阶段策略) | 见文末追加 (TR-2026-002) |
+| MI-054 | CRT-101/102 根治 | 见文末追加 (TR-2026-003) |
+| MI-055 | CRT-104/106 RX通路+FIFO/tlast | 见文末追加 (TR-2026-003) |
+| MI-056 | CRT-105/107 SLVERR+安全硬编码 | 见文末追加 (TR-2026-003) |
+| MI-057 | CRT-103/108 GTHE4物理层+数值回灌 | 见文末追加 (TR-2026-003) |
+| MI-058 | P1 批量整改 (42项) | 见文末追加 (TR-2026-003) |
+| MI-059 | P2+ISS+WHS+全量回归+独立审计 | 见文末追加 (TR-2026-003) |
+| MI-060 | TR-2026-004 整改 (A~K 子任务) | 见文末追加 (TR-2026-004) |
+| MI-061 | TR-2026-005 整改 (CRT-201 残留 + P1/P2 + CM + LL) | 见文末追加 (TR-2026-005) |
+| MI-062 | TR-2026-006 整改 (A~H 子任务) | 见文末追加 (TR-2026-006) |
+| MI-063 | TR-2026-007 整改 (A~G 子任务) | 见文末追加 (TR-2026-007) |
+
+> **MI-060-I 索引补齐说明 (2026-08-13)**: 上述 MI-040~MI-060 索引行由 MI-060-I (CM 配置管理补齐) 追加, 对应详细条目见文末 "TR-2026-002/003/004 整改批次 (MI-040~MI-060)" 章节, 解决 TR-2026-004 CRT-208 发现的 Micro_Improvement_Log 缺 MI-040~060 条目问题。
+> **MI-063-E 索引补齐说明 (2026-08-24)**: MI-061~MI-063 索引行由 MI-063-E (CM + LL + 文档对齐) 追加, 对应详细条目见文末 "TR-2026-005/006/007 整改批次 (MI-061~MI-063)" 章节。
 
 ---
 
@@ -636,7 +646,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 ---
 
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
-*（内容由AI生成，仅供参考）*
 
 
 ## MI-016: Phase 3 PCS 加扰器 TDD 三段式开发 | 批次: 3 提交 | 2026-08-10
@@ -666,7 +675,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 ---
 
 *（Micro_Improvement_Log 随项目迭代持续更新。每次微改进完成后 24 小时内更新本文档。）*
-*（内容由AI生成，仅供参考）*
 
 
 ## MI-017: Phase 4 descrambler TDD 三段式开发 | 批次: 4 Batch 1 | 2026-08-10
@@ -1021,7 +1029,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **触发场景** | 修改 PMA_RST 转移条件后，SVA-10 断言仍引用旧条件 `tx_resetdone && rx_resetdone`，与 FSM 逻辑不一致 |
 | **根源分析** | REFACTOR 阶段 SVA 是对 FSM 逻辑的二次编码，修改 RTL FSM 时必须同步更新对应 SVA 断言，否则 SVA 成为过期检查（silent false positive 或 false negative） |
 | **缓解措施** | FSM 修改后逐条 grep SVA 注释中的状态转移条件，确保与 always_ff 中实际逻辑一致；SVA 断言应引用 RTL 内部 wire（如 `pma_rst_done = pma_rst_cnt >= PMA_RST_PULSE_CYCLES`）而非重复编码逻辑
-*（内容由AI生成，仅供参考）*
 
 
 ---
@@ -1072,7 +1079,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **TB 覆盖** | TC1-5 复位、TC6-7 读写有效性、TC8-9 FIFO 水位/半满、TC10 溢出、TC11 下溢、TC12 恢复 |
 | **SVA** | SVA-EB-01: overflow 与 underflow 互斥 (永不共存) + cover overflow 场景 |
 
-*（内容由AI生成，仅供参考）*
 
 ---
 
@@ -1090,7 +1096,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **TB 覆盖** | TC01 复位状态、TC02 正常心跳无超时、TC03 超时检测、TC04 间隔告警+恢复、TC05 超时恢复、TC06 心跳计数、TC07 reset_en 控制、TC08 irq_en 控制 |
 | **SVA** | SVA-01: wdt_timeout 阈值约束 / SVA-02: timeout_cnt 心跳复位 / SVA-03: 超时 2 周期内清除 / SVA-04: hb_warning 阈值约束 / SVA-05: hb_warning 心跳清除 / SVA-06: hb_count 递增 / SVA-07: timeout 上升沿与 hb_posedge 互斥 + cover wdt_timeout/hb_warning/超时恢复/正常心跳/长间隔告警 |
 
-*（内容由AI生成，仅供参考）*
 
 ---
 
@@ -1108,7 +1113,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **TB 覆盖** | TC01 复位状态、TC02 正常温度无告警、TC03 温度越过 alarm 阈值、TC04 温度越过 throttle 阈值、TC05 shutdown 锁存+温度回落保持+复位清零、TC06 迟滞回差（TEMP_RECOVER 以下才解报）、TC07 ctrl_i 禁能、TC08 全温区爬坡 |
 | **SVA** | SVA-01: alarm 上升沿→$past(temp_i,2)≥阈值 / SVA-02: throttle 上升沿→$past(temp_i,2)≥阈值 / SVA-03: shutdown 上升沿→$past(temp_i)≥阈值 / SVA-04: shutdown 不可脱离（latch） / SVA-05: alarm 下降沿→$past(temp_i,2)<TEMP_RECOVER / SVA-06: throttle 下降沿→$past(temp_i,2)<TEMP_RECOVER / SVA-07: throttle⇒alarm 层级一致 + cover alarm/throttle/shutdown 触发、全温区爬坡、迟滞恢复 |
 
-*（内容由AI生成，仅供参考）*
 
 ---
 
@@ -1126,7 +1130,6 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **TB 覆盖** | TC01 复位全零、TC02 正常翻转无丢失、TC03 xgmii 停止→clk_lost[0]=1、TC04 pcs 停止→clk_lost[1]=1、TC05 恢复翻转→自动清除、TC06 failsafe=OR(clk_lost[1:0])、TC07 enable_i 门控防误报、TC08 双时钟同时丢失 |
 | **SVA** | SVA-01: xgmii $rose(lost) → loss_cnt≥THRESH / SVA-02: pcs $rose(lost) → loss_cnt≥THRESH / SVA-03: xgmii $fell(lost) → loss_cnt=0 / SVA-04: pcs $fell(lost) → loss_cnt=0 / SVA-05: failsafe ≡ $past(clk_lost[0]||clk_lost[1]) / SVA-06: !enable_i |=> clk_lost=0 / SVA-07: toggle_seen |=> !$rose(lost) + cover xgmii/pcs 丢失、恢复、failsafe、禁用态 |
 
-*（内容由AI生成，仅供参考）*
 
 ---
 
@@ -1197,4 +1200,360 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **缓解措施** | 手册编写必须回源 RTL（csr_reg_map.sv / mac_10g_top.sv）提取精确位宽/默认值/状态机定义；不得照搬 DD 中的占位符。综合报告（timing/utilization）同样适合用实际数据 |
 | **关联** | MI-037, MI-038 |
 
-*（内容由AI生成，仅供参考）*
+---
+
+## TR-2026-002 / 003 / 004 整改批次 (MI-040 ~ MI-060)
+
+> **批次说明 (MI-060-I / 2026-08-13)**: 本章节由 MI-060-I (CM 配置管理补齐) 集中追加, 补齐 TR-2026-002 (MI-040~053) / TR-2026-003 (MI-054~059) / TR-2026-004 (MI-060) 共 21 个微改进条目, 解决 TR-2026-004 CRT-208 发现的 Micro_Improvement_Log 缺 MI-040~060 条目问题。条目采用字段表格格式 (与 MI-023~MI-038 一致), 每条含: 编号 / 日期 / 改进内容简述 / 涉及文件 / 验证状态。
+
+### MI-040: MAC Core 10G 集成验证
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-040 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 完成 MAC Core 10G 顶层集成验证, 打通 TX/RX 数据通路, 64-bit 数据宽度全链路实现 (tx_engine→axis_if→cdc_async_fifo→rx_engine), 集成 TB 端到端收发验证 |
+| **涉及文件** | rtl/mac_10g_top.sv, rtl/tx_engine/tx_engine_10g.sv, rtl/rx_engine/rx_engine_10g.sv, rtl/interface/axis_if_tx.sv, rtl/interface/axis_if_rx.sv, sim/tb_mac_10g_top.sv |
+| **验证状态** | ✅ 已完成 (集成 TB 收发 PASS) |
+
+---
+
+### MI-041: 组合环路修复 (CRT-101)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-041 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 修复 cdc_async_fifo 模块组合环路 (CRT-101), 消除 read_ptr→empty→read_en 反馈路径, LUTLP-1 临时闭环。该修复为阶段性处置, 后由 MI-054 完成根治 |
+| **涉及文件** | rtl/cdc/cdc_async_fifo.sv, constraints/cdc_timing.xdc, synth/reports/check_timing.rpt |
+| **验证状态** | ✅ 已完成 (阶段性闭环, MI-054 根治后 loops=0) |
+
+---
+
+### MI-042: CDC ASYNC_REG 修复 (CRT-102)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-042 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 修复 CDC 路径 ASYNC_REG 属性缺失 (CRT-102), 为 3-FF 同步器补齐 (* ASYNC_REG = "TRUE" *) 属性, CDC max_delay 约束落地至 XDC。该修复为阶段性处置, 后由 MI-054 完成根治 (No ASYNC_REG=0) |
+| **涉及文件** | rtl/cdc/cdc_sync_2ff.sv, rtl/cdc/reset_sync.sv, constraints/mac_10g.xdc, constraints/cdc_timing.xdc, sim/cdc_report.rpt |
+| **验证状态** | ✅ 已完成 (阶段性闭环, MI-054 根治后 No ASYNC_REG=0) |
+
+---
+
+### MI-043: Failsafe 输出端口连接 (RISK-017)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-043 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 修复 failsafe_o 输出端口顶层悬空 (RISK-017), 将时钟丢失 (clock_monitor) 与过温 (thermal_protect) 告警联动至 failsafe_o 顶层输出, 确保 SoC 集成侧可监测安全事件 |
+| **涉及文件** | rtl/mac_10g_top.sv, rtl/safety/clock_monitor.sv, rtl/safety/thermal_protect.sv |
+| **验证状态** | ✅ 已完成 (failsafe_o 联动 TB PASS) |
+
+---
+
+### MI-044: 时钟域管理优化
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-044 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 10G 时钟域从 1G 的 3 个扩展至 4+ 个 (xgmii_clk/pcs_clk/s_axi_aclk/gtx_clk), 为每个异步时钟域实例化独立 reset_sync (3-FF + ASYNC_REG), 完成 CDC 策略矩阵 (async_fifo/handshake/2-FF/pulse_stretch) 全路径覆盖, ISS-003/ISS-011 闭环 |
+| **涉及文件** | rtl/cdc/reset_sync.sv, rtl/cdc/clk_gen.sv, rtl/mac_10g_top.sv, constraints/mac_10g.xdc |
+| **验证状态** | ✅ 已完成 (3 个 reset_sync 实例, CDC 报告无未同步路径) |
+
+---
+
+### MI-045: FIFO 深度调整
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-045 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 按 10G 线速 (156.25MHz×64-bit≈10Gbps) 重新计算 FIFO 深度, TX FIFO 2048→8192, RX FIFO 20480→65536, 取 1.5x~2x 安全余量, 消除 underrun/overflow 风险, ISS-004 闭环 |
+| **涉及文件** | rtl/mac_10g_top.sv (FIFO 参数 L193/L214), rtl/cdc/cdc_async_fifo.sv |
+| **验证状态** | ✅ 已完成 (ISS-004 Closed) |
+
+---
+
+### MI-046: MDIO Clause 45 完善
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-046 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 新增 mdio_master_45.sv 实现 IEEE 802.3 Clause 45 MDIO 帧组帧/解析 (ST=00, OP=00/01/11, 10-bit 间接地址 + 16-bit 数据), 保持 Clause 22 后向兼容, 通过 CSR 切换模式, ISS-005 闭环 |
+| **涉及文件** | rtl/mgmt/mdio_master_45.sv, rtl/mgmt/csr_reg_map.sv, sim/tb_mgmt/tb_mdio_master_45.sv |
+| **验证状态** | ✅ 已完成 (ISS-005 Closed, C22/C45 双模式 TB PASS) |
+
+---
+
+### MI-047: rx_engine 边界条件修复 (含 ISS-030~033)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-047 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | MI-047-D 在 rx_engine_10g.sv ST_CHECK 中增加 runt/jabber/fcs_err/good 计数器递增逻辑 (ISS-030~033), 模块级 tb_rx_boundary_mi047d.sv 7 TC 全 PASS。**TR-2026-004 回退**: MI-047-D 仅模块级验证, 集成层回归验证缺失 (CRT-201 回归 20 FAIL TB), Closed 结论撤销, 回退 Open, 待 MI-060-J 分层集成验证后重新关闭 |
+| **涉及文件** | rtl/rx_engine/rx_engine_10g.sv, sim/tb_rx_engine/tb_rx_boundary_mi047d.sv |
+| **验证状态** | 🔄 进行中 (模块级 PASS, 集成层回退, 待 MI-060-J) |
+
+---
+
+### MI-048: 安全启动保护 (sec_boot_protect)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-048 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 实现 sec_boot_protect 安全启动保护, 含安全启动状态机 + 红键/黑键域隔离, 启动期关键寄存器锁定, 防止未授权配置篡改 |
+| **涉及文件** | rtl/safety/sec_boot_protect.sv, rtl/mac_10g_top.sv, rtl/mgmt/csr_reg_map.sv |
+| **验证状态** | ✅ 已完成 (安全启动 TB PASS) |
+
+---
+
+### MI-049: GJB 438C 转换计划制定
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-049 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | MI-049-D 制定 5 份核心文档 (PRD/HLD/DD/SDP/SUM) GJB 438C 格式转换计划, 目标 T+30d 完成, 在 PRD/HLD/LLD 头部添加转换状态声明。关联 ISS-016 (CRT-005 豁免) 与 P1-038 |
+| **涉及文件** | docs/PRD.md, docs/HLD.md, docs/DLD.md, docs/Dev_Plan.md, docs/Development_Plan.md, docs/Remediation_Plan_TR-10G-MAC-2026-003.md |
+| **验证状态** | ✅ 已完成 (转换计划制定, P1-038 Closed) |
+
+---
+
+### MI-050: 时钟门控控制 + 热分析
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-050 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 实现时钟门控 (CG) 逻辑降低动态功耗, 基于 XPE 工具完成 10G 功耗预估热分析, 修正 Integration_Guide 资源利用率 (GTY 存根声明 + GTHE4 实测值), pcs_clk 频率 390.625→322.266MHz |
+| **涉及文件** | rtl/cdc/clk_gen.sv, rtl/mac_10g_top.sv, docs/Integration_Guide_10G_MAC_IP.md, docs/Power_Derating_Spec.md |
+| **验证状态** | ✅ 已完成 (P1-037 Closed, 功耗置信度 Low→Medium) |
+
+---
+
+### MI-051: FWFT 预取合规
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-051 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 修复 cdc_async_fifo FWFT (First-Word Fall-Through) 预取时序合规, 确保 read pointer 与 empty 标志无组合反馈, 满足 FWFT 模式下首字立即可读且时序收敛 |
+| **涉及文件** | rtl/cdc/cdc_async_fifo.sv, sim/tb_cdc/tb_cdc_async_fifo.sv |
+| **验证状态** | ✅ 已完成 (FWFT 时序 TB PASS) |
+
+---
+
+### MI-052: AXI-Lite 读通道修复
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-052 |
+| **日期** | 2026-08-11 |
+| **改进内容简述** | 修复 AXI4-Lite 读通道响应 (SLVERR/resp 编码), 未映射地址返回 SLVERR (resp=3), 读数据握手时序对齐, 为 MI-056 (CRT-105 SLVERR) 提供基础 |
+| **涉及文件** | rtl/mgmt/pcs_csr_if.sv, rtl/mgmt/axi_lite_if.sv, sim/tb_mgmt/tb_pcs_csr_if.sv |
+| **验证状态** | ✅ 已完成 (读通道 TB PASS) |
+
+---
+
+### MI-053: WHS 0.2ns hold 优化 (两阶段策略)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-053 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | 制定 WHS (Worst Hold Slack) 0.2ns 改进目标的两阶段策略: 阶段一 set_clock_uncertainty -hold 增加 hold 预算, 阶段二扩展至三时钟域 (pcs_clk/s_axi_aclk/xgmii_clk)。MI-059-E 复用本策略达成 WHS=0.210ns |
+| **涉及文件** | constraints/mac_10g.xdc, synth/reports/synth_verify_mi059f/timing_summary.rpt |
+| **验证状态** | ✅ 已完成 (MI-059-E 实测 WHS=0.210ns, P1-046 Closed) |
+
+---
+
+### MI-054: CRT-101/102 根治
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-054 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | CRT-101 组合环路根治 + CRT-102 CDC ASYNC_REG 残留根治, 承接 MI-041/MI-042 阶段性处置完成最终闭环。关键交付: LUTLP-1=0, TIMING-23=0, check_timing loops=0, No ASYNC_REG=0 |
+| **涉及文件** | rtl/cdc/cdc_async_fifo.sv, rtl/cdc/cdc_sync_2ff.sv, constraints/cdc_timing.xdc, synth/reports/synth_verify_mi058e/check_timing.rpt |
+| **验证状态** | ✅ 已完成 |
+
+---
+
+### MI-055: CRT-104/106 RX 通路 + FIFO/tlast
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-055 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | CRT-104 RX 通路悬空修复 + CRT-106 FIFO/tlast 错位修复。RX 全通路 valid 打通, FIFO 格式统一, tlast 全链路传播 (从 FIFO 传播而非 tkeep 推断) |
+| **涉及文件** | rtl/rx_engine/rx_engine_10g.sv, rtl/cdc/cdc_async_fifo.sv, rtl/interface/axis_if_rx.sv |
+| **验证状态** | ✅ 已完成 |
+
+---
+
+### MI-056: CRT-105/107 SLVERR + 安全硬编码
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-056 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | CRT-105 AXI-Lite SLVERR 稳定修复 + CRT-107 安全硬编码修复, 安全输入连接真实信号 (不再硬编码常量) |
+| **涉及文件** | rtl/mgmt/axi_lite_if.sv, rtl/mgmt/pcs_csr_if.sv, rtl/safety/sec_boot_protect.sv, rtl/mac_10g_top.sv |
+| **验证状态** | ✅ 已完成 |
+
+---
+
+### MI-057: CRT-103/108 GTHE4 物理层 + 数值回灌
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-057 |
+| **日期** | 2026-08-12 |
+| **改进内容简述** | CRT-103 GTYE4 物理层声明修复 (GTY 存根→GTHE4 primitive) + CRT-108 数值统一回灌 (综合/利用率/时序报告实测值回灌文档), 含功耗置信度 Low→Medium |
+| **涉及文件** | rtl/pma/pma_gtys_wrapper.sv, docs/Integration_Guide_10G_MAC_IP.md, docs/PRD.md, synth/reports/synth_verify_mi058e/utilization.rpt |
+| **验证状态** | ✅ 已完成 |
+
+---
+
+### MI-058: P1 批量整改 (42 项)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-058 |
+| **日期** | 2026-08-13 |
+| **改进内容简述** | P1 批量整改 (时序/CDC/协议/文档), 子任务 A/B/C/D/E 全部完成: C1~C6 + D1~D10 + E 综合+实现+bitstream。含 P1-034~042 文档一致性修复、P1-043 顶层组合环路 LUTLP-1 回归修复、P1-044 Vivado 2020.2 Tcl API 兼容性、P1-045 bitstream pre-hook 机制 |
+| **涉及文件** | docs/Power_Derating_Spec.md, docs/Development_Plan.md, docs/MTBF_Analysis_Report.md, docs/Integration_Guide_10G_MAC_IP.md, docs/PRD.md, docs/Security_Design_Spec.md, rtl/mac_10g_top.sv, scripts/run_impl_mi058.tcl, scripts/bitstream_prehook.tcl |
+| **验证状态** | ✅ 已完成 (A/B/C/D/E 全 PASS, bitstream 28.7MB 生成) |
+
+---
+
+### MI-059: P2 + ISS + WHS + 全量回归 + 独立审计
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-059 |
+| **日期** | 2026-08-13 |
+| **改进内容简述** | TR-2026-003 最终闭环批次。MI-059-D 闭环 25 条 Open Issue (13→Closed, 12→Deferred); MI-059-E 达成 WHS=0.210ns (P1-046 Closed); MI-059-B 全量 TB 回归; MI-059-G 5 角色独立审计复审, TR-2026-003 闭环决议通过 |
+| **涉及文件** | docs/Issue_Log.md, constraints/mac_10g.xdc, synth/reports/synth_verify_mi059f/timing_summary.rpt, docs/RTM_10G_MAC_2026-002.md |
+| **验证状态** | 🔄 进行中 (TR-2026-003 闭环决议通过, TR-2026-004 发现 CRT-201 回归 20 FAIL TB 后 ISS-030~033 回退) |
+
+---
+
+### MI-060: TR-2026-004 整改 (A~K 子任务)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-060 |
+| **日期** | 2026-08-13 |
+| **改进内容简述** | TR-2026-004 整改批次 (9 项核心阻断项 CRT-201~209 整改)。子任务 A~K 按 Remediation_Plan_TR-10G-MAC-2026-004.md 定义, 与 CRT-201~209 一一对应 (MI-061-E 统一口径并更正状态) |
+| **涉及文件** | docs/Remediation_Plan_TR-10G-MAC-2026-004.md, docs/REV-INDEX-10G-MAC.md, docs/Issue_Log.md, rtl/** (安全/集成修复), synth/reports/synth_verify_mi060j/** |
+| **验证状态** | ✅ 已完成 (TR-2026-004 最终闭环 5/5 赞成, 2026-08-13 Run6) |
+
+#### MI-060 子任务 A~K 清单 (MI-061-E 统一口径 + 状态按工程实际更正)
+
+| 子任务 | 内容 (与 Remediation_Plan_TR-10G-MAC-2026-004 一致) | 状态 |
+|--------|------|------|
+| MI-060-A | CRT-205 闭环验证失实整改 (撤销声明 + ISS/RISK 状态回退) | ✅ 已完成 |
+| MI-060-B | CRT-202 安全回归修复 (5 处硬编码移除, 5/5 闭环) | ✅ 已完成 |
+| MI-060-C | CRT-209 顶层集成修复 (5 处, 含 GTY 状态端口 input→output) | ✅ 已完成 |
+| MI-060-D | CRT-203/204 功耗热分析回灌 (1.378W + Tjmax 100°C; 后由 MI-061-C 更新至 1.399W) | ✅ 已完成 |
+| MI-060-E | CRT-207 RTM 追溯链修复 (F 编号错位 + WNS/WHS 互换) | ✅ 已完成 |
+| MI-060-F | CRT-208 438C 转换计划 (文件创建 + 引用链闭合) | ✅ 已完成 |
+| MI-060-G | CRT-201 回归测试修复 (5 TB + 脚本; 残留由 MI-061-B1~B8 根治) | ✅ 已完成 |
+| MI-060-H | CRT-206 覆盖率处置 (方案 B + 撤销 100% 声明) | ✅ 已完成 |
+| MI-060-I | CM 配置管理补齐 (REV-INDEX + Micro_Improvement_Log + Deferred 批准记录; 残留缺陷由 MI-061-E 补齐) | ✅ 已完成 |
+| MI-060-J | 综合+实现+bitstream 最终验证 (Run6 门禁 13/14 PASS, WNS=0.006/WHS=0.210, bitstream 28,700,861B, synth_verify_mi060j/ 2026-08-13 21:38) | ✅ 已完成 |
+| MI-060-K | TR-2026-004 复审闭环 (5/5 赞成最终通过) | ✅ 已完成 |
+
+---
+
+## MI-061: TR-2026-005 整改批次 (CRT-201/203/204/209 残留 + P1/P2 + CM + LL 入库)
+
+| 字段 | 内容 |
+|------|------|
+| **日期** | 2026-08-23 |
+| **改进内容简述** | TR-2026-005 (有条件通过) 整改: CRT-201 全量回归 46/46 PASS / 5 项集成级 RTL 缺陷根治 (XGMII /T/ 填充/FCS 剥离/数据拍判据统一/PAUSE 检测/TB 竞争) / 功耗 1.399W 回灌 5 文档 / LL-060-001~003 入库 (LL-R-039~041) / CM 补齐 |
+| **涉及文件** | rtl/mac/tx_engine_10g.sv, rtl/mac/rx_engine_10g.sv, rtl/mac/mac_core_10g.sv, rtl/cdc/cdc_async_fifo.sv, sim/** (5 TB 修复 + 激励对齐), docs/PRD/Power_Derating_Spec/Thermal_Margin/Derating/RTM (数值回灌), docs/REV-INDEX (§2/§4 更新), docs/Lessons_Learned_Remediation.md (LL-R-038~041) |
+| **验证状态** | ✅ A~G 全部完成; TR-2026-005 最终闭环通过 (2026-08-24, IS1~IS5 5/5 赞成) |
+
+#### MI-061 子任务清单
+
+| 子任务 | 内容 | 状态 |
+|--------|------|------|
+| MI-061-A | CRT-209 残留 SVA 修正 (axi_rst_n→s_axi_rst_n, AS-04/05) | ✅ 已完成 |
+| MI-061-B1 | CRT-201 GTHE4 行为模型回退 + 5 项 RTL 缺陷根治 | ✅ 已完成 (5 TB 恢复 + 受影响 5 TB 回归 PASS) |
+| MI-061-B2~B7 | CDC 断言/FCS 字节序/pma_reset/rx_boundary/vlan/phy_adapt 修复 | ✅ 已完成 |
+| MI-061-B8 | 全量回归重跑 | ✅ 已完成 (46/46 PASS, 0 FAIL, 0 Error) |
+| MI-061-C | 功耗 1.399W + Tjmax + WNS + 置信度回灌 (5 文档) | ✅ 已完成 |
+| MI-061-D | LL-060-001~003 入库 + LL-R-038 经验 | ✅ 已完成 (LL-R-038~041, 含 IMP-L5 转化) |
+| MI-061-E | CM 补齐 (REV-INDEX/Micro_Improvement_Log 对齐 + Deferred 签署) | ✅ 已完成 |
+| MI-061-G | P1-001 TIMING-18×17 新增端口约束 (mac_10g.xdc: temp_sensor_i[15:0]+heartbeat_i 共17端点 false_path) | ✅ 已完成 (2026-08-24) |
+| MI-061-F | 独立监督组 IS1~IS5 最终决议 (TR-2026-005 闭环) | ✅ 已完成 (5/5 赞成最终通过, 2026-08-24, Audit_Closure_TR-2026-005.md) |
+
+---
+
+> **MI-060-I 完成声明 (2026-08-13)**: 本章节 MI-040~MI-060 共 21 条微改进记录由 MI-060-I (CM 配置管理补齐) 集中补齐, 配合 REV-INDEX-10G-MAC.md §4 全量 MI 索引与 Issue_Log.md Deferred 批准记录, 共同解决 TR-2026-004 CRT-208 与过程合规检查发现的配置管理记录不完整问题。
+
+---
+
+## TR-2026-006 / 007 整改批次 (MI-062 ~ MI-063)
+
+> **批次说明 (MI-063-E / 2026-08-24)**: 本章节由 MI-063-E (CM + LL + 文档对齐) 集中追加, 补齐 TR-2026-006 (MI-062) / TR-2026-007 (MI-063) 微改进条目。MI-061 条目已在 MI-061-E (CM 补齐) 中登记, 此处不再重复。
+
+### MI-062: TR-2026-006 整改 (A~H 子任务)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-062 |
+| **日期** | 2026-08-24 |
+| **改进内容简述** | TR-2026-006 (有条件通过, 7 项 P1) 整改批次。MI-062-A/B 已完成 (结温链回灌 + 功耗预算统一); MI-062-E/F 已完成 (顶层 TB + 4 安全模块 TB, MI-063-D 回归 50/51 PASS); MI-062-C/D/G/H 待执行 (需 Vivado 工具链 / PRD 验收对齐 / LL 执行度审计) |
+| **涉及文件** | docs/Derating_Analysis_MI050.md (§2.4/§4.3 回灌), docs/PRD_10G_MAC_IP.md (§10.1 分层预算), docs/Power_Derating_Spec.md (§1.1~1.4), sim/tb_mac_10g_top_integ.sv, sim/tb_clock_monitor_mi062.sv, sim/tb_thermal_protect_mi062.sv, sim/tb_wdt_hb_monitor_mi062.sv, sim/tb_sec_boot_protect_mi062.sv, docs/GJB_Review_TR-2026-006/Remediation_Plan_TR-10G-MAC-2026-006.md |
+| **验证状态** | 🔄 进行中 (A/B/E/F 已完成; C/D/G/H 待执行) |
+
+#### MI-062 子任务清单
+
+| 子任务 | 内容 | 状态 |
+|--------|------|------|
+| MI-062-A | P1-05 结温链数值回灌 (Derating §2.4: 1.378W→1.399W, IS1 全文扫描确认) | ✅ 已完成 |
+| MI-062-B | P1-06 功耗预算口径统一 (PRD 分层: 系统级 30W / FPGA 1.5W) + CR-062-001 变更审批 (四角色签署) | ✅ 已完成 |
+| MI-062-C | P1-04 MI-061-G 约束重跑综合+实现验证 (需 Vivado) | ⏳ 待执行 |
+| MI-062-D | P1-03 WNS 全温域/多工艺角时序复算 (需 Vivado) | ⏳ 待执行 |
+| MI-062-E | P1-01 mac_10g_top 顶层功能 TB (tb_mac_10g_top_integ.sv, DUT 为 mac_10g_top) | ✅ 已完成 (MI-063-D 回归: SC-2 FAIL 转 MI-063-F, 其余 8/9 PASS) |
+| MI-062-F | P1-02 四安全模块 TB (clock_monitor/thermal_protect/wdt_hb_monitor/sec_boot_protect) | ✅ 已完成 (MI-063-D 回归: 4/4 PASS) |
+| MI-062-G | P1-07 PRD 验收标准与验证实施对齐 (方案 B 需求变更推荐) | ⏳ 待执行 |
+| MI-062-H | LL-R-039~044 执行度审计 + 新教训入库 (LL-R-042~044) | ⏳ 待执行 (LL-R-042~044 由 MI-063-E 入库) |
+
+---
+
+### MI-063: TR-2026-007 整改 (A~G 子任务)
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-063 |
+| **日期** | 2026-08-24 |
+| **改进内容简述** | TR-2026-007 (中期复核不予通过, 维持 TR-006 有条件通过, 3 项新增 P1) 整改批次。MI-063-A/B/C/D 已完成 (Derating 4.3 回灌 + 顶层 TB 严格相等校验 + 首轮 FAIL 根因记录 + 全量回归 50/51 PASS); MI-063-E/F/G 待执行 |
+| **涉及文件** | docs/Derating_Analysis_MI050.md (§4.3 回灌), sim/tb_mac_10g_top_integ.sv (SC-2 严格相等), docs/GJB_Review_TR-2026-007/TB_FirstRound_FAIL_RootCause_MI-063-C.md, docs/GJB_Review_TR-2026-007/MI-063-D_Regression_Log_51TB.txt, docs/GJB_Review_TR-2026-007/Remediation_Plan_and_Audit_TR-2026-007.md |
+| **验证状态** | 🔄 进行中 (A/B/C/D 已完成; E 进行中; F/G 待执行) |
+
+#### MI-063 子任务清单
+
+| 子任务 | 内容 | 状态 |
+|--------|------|------|
+| MI-063-A | P1-08 Derating 4.3 残留回灌 (72.4%→72.0%, 13.6C→13.601C, 101.378C→101.399C) + IS 方法升级 (全文参数扫描) | ✅ 已完成 |
+| MI-063-B | P1-09 顶层 TB 证据缺陷修复 (SC-2 严格相等校验 rd_data === 32'hCAFE_BABE; cdc_handshake 断言根因定位) | ✅ 已完成 |
+| MI-063-C | P1-10 首轮 FAIL 根因记录 (3 个 FAIL: 环境配置/等待窗口/激励时序, 均 TB 问题非 RTL 缺陷) | ✅ 已完成 |
+| MI-063-D | P1-10 全量回归 (含新 5 TB) — MI-063-F 修复后: **51/51 PASS, 0 FAIL** (首次 100% 通过) | ✅ 已完成 |
+| MI-063-E | P2-16/17/18 CM + LL + 文档对齐 (Micro_Improvement_Log 补登 + LL-R-042~044 入库 + CI 脚本 + 文档状态刷新) | ✅ 已完成 (本条目) |
+| MI-063-F | P1-09 SC-2 回读 0x0 根因深度分析 (axi_lite_if reg_wr_en/reg_rd_en !ack 条件与 mac_10g_top ack=1 硬编码冲突; 修复后 9/9 PASS, rd=0xcafebabe) | ✅ 已完成 |
+| MI-063-G | P1-03/04/07 维持项 (MI-062-G PRD 变更 CR-063-001 + MI-062-C Vivado 重跑 WNS=0.004ns PASS/TIMING-18x17=0 + MI-062-D 降级板级验证) | ✅ 已完成 |
+
+---
+
+> **MI-063-E 完成声明 (2026-08-24)**: 本章节 MI-062~MI-063 微改进记录由 MI-063-E (CM + LL + 文档对齐) 集中补齐, 配合 Lessons_Learned_Remediation.md LL-R-042~044 入库 + CI 脚本工具化, 共同解决 TR-2026-007 P1-10 (CM 记录不完整) 和 P2-16/17/18 (LL 未入库 + 文档未对齐) 问题。

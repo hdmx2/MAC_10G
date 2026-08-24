@@ -1,0 +1,14 @@
+0.7
+2020.2
+Nov 18 2020
+09:47:47
+C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv,1786288161,systemVerilog,,C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv,,pcs_64b66b_dec,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv,1786287425,systemVerilog,,C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv,,pcs_64b66b_enc,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv,1786289946,systemVerilog,,C:/work/MAC_10G/sim/tb_fullchain/tb_mac_10g_fullchain.sv,,pcs_block_sync,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pcs/pcs_descrambler.sv,1786328398,systemVerilog,,C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv,,pcs_descrambler,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pcs/pcs_scrambler.sv,1786317524,systemVerilog,,C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv,,pcs_scrambler;pcs_scrambler_sva,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv,1786332152,systemVerilog,,C:/work/MAC_10G/rtl/pma/pma_loopback_mux.sv,,pma_gtys_wrapper,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pma/pma_link_monitor.sv,1786334091,systemVerilog,,C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv,,pma_link_monitor,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pma/pma_loopback_mux.sv,1786330789,systemVerilog,,C:/work/MAC_10G/rtl/pma/pma_link_monitor.sv,,pma_loopback_mux,,,,XSIM,,,,
+C:/work/MAC_10G/rtl/pma/pma_reset_controller.sv,1786419726,systemVerilog,,C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv,,pma_reset_controller,,,,XSIM,,,,
+C:/work/MAC_10G/sim/tb_fullchain/tb_mac_10g_fullchain.sv,1786420170,systemVerilog,,,,tb_mac_10g_fullchain,,,,XSIM,,,,

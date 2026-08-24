@@ -11,8 +11,6 @@
 //
 // All outputs are registered for timing closure.
 //==============================================================================
-`timescale 1ns / 1ps
-
 module pma_loopback_mux #(
     parameter DATA_WIDTH = 32
 ) (

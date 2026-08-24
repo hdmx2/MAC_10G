@@ -1,0 +1,13 @@
+Vivado Simulator 2020.2
+Copyright 1986-1999, 2001-2020 Xilinx, Inc. All Rights Reserved.
+Running: C:/Xilinx/Vivado/2020.2/bin/unwrapped/win64.o/xelab.exe -sv pcs_gearbox_tb_min -s pcs_gearbox_tb_min -debug typical 
+Multi-threading is on. Using 14 slave threads.
+Starting static elaboration
+Pass Through NonSizing Optimizer
+Completed static elaboration
+Starting simulation data flow analysis
+Completed simulation data flow analysis
+Time Resolution for simulation is 1ps
+Compiling module work.pcs_gearbox(TX_FIFO_DEPTH=4,RX_F...
+Compiling module work.pcs_gearbox_tb_min
+Built simulation snapshot pcs_gearbox_tb_min

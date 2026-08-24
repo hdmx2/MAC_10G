@@ -1,0 +1,18 @@
+Vivado Simulator 2020.2
+Copyright 1986-1999, 2001-2020 Xilinx, Inc. All Rights Reserved.
+Running: C:/Xilinx/Vivado/2020.2/bin/unwrapped/win64.o/xelab.exe -sv wdt_hb_monitor_tb --debug typical 
+Multi-threading is on. Using 14 slave threads.
+Starting static elaboration
+Pass Through NonSizing Optimizer
+Completed static elaboration
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/mgmt/wdt_hb_monitor.sv" Line 156 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/mgmt/wdt_hb_monitor.sv" Line 160 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/mgmt/wdt_hb_monitor.sv" Line 164 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/mgmt/wdt_hb_monitor.sv" Line 169 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/mgmt/wdt_hb_monitor.sv" Line 174 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+Starting simulation data flow analysis
+Completed simulation data flow analysis
+Time Resolution for simulation is 1ps
+Compiling module work.wdt_hb_monitor(DEFAULT_TIMEOUT=1...
+Compiling module work.wdt_hb_monitor_tb
+Built simulation snapshot work.wdt_hb_monitor_tb

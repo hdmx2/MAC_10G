@@ -16,8 +16,6 @@
 //   Beat 2: fill 4-byte gap with held bytes
 //=============================================================================
 
-`timescale 1ns / 1ps
-
 module vlan_tag_10g (
     input  logic        clk,
     input  logic        rst_n,
@@ -80,11 +78,15 @@ module vlan_tag_10g (
     logic [1:0] insert_ph;   // 0:header, 1:transition, 2:shifting
     logic [1:0] remove_ph;   // 0:before, 1:skip, 2:gap-fill
 
-    wire insert_hdr   = (vlan_mode_i == 2'b01) && byte_cnt < 12;
+    // MI-061-B6 / CRT-201: 相位边界修正 — 原 hdr/pre 条件 byte_cnt < 12 与
+    //   trans/det 条件 byte_cnt == 8 重叠, 组合逻辑 hdr 优先使 trans/det 永不
+    //   激活 → VLAN 插入/移除数据通路失效 (输出=直通)
+    //   正确相位 (按当拍 byte_cnt): 0=首拍(0-7B), 8=转换拍(插入/检测), >=16=移位拍
+    wire insert_hdr   = (vlan_mode_i == 2'b01) && byte_cnt < 8;
     wire insert_trans = (vlan_mode_i == 2'b01) && byte_cnt == 8 && data_valid_i && keep_i != 8'hFF;
-    wire insert_shift = (vlan_mode_i == 2'b01) && byte_cnt >= 12;
+    wire insert_shift = (vlan_mode_i == 2'b01) && byte_cnt >= 16;
 
-    wire remove_pre   = (vlan_mode_i == 2'b10) && byte_cnt < 12;
+    wire remove_pre   = (vlan_mode_i == 2'b10) && byte_cnt < 8;
     wire remove_det   = (vlan_mode_i == 2'b10) && byte_cnt == 8
                         && data_valid_i && !keep_i[4] && !keep_i[5]
                         && data_i[39:32] == 8'h81 && data_i[47:40] == 8'h00;
@@ -115,18 +117,20 @@ module vlan_tag_10g (
                 else if (insert_trans) begin
                     insert_ph <= 2'd1;
                     // Capture displaced bytes from this beat
-                    // bytes 12-15 = data_i[63:32]; but only if keep indicates valid
+                    // bytes 12-15 = data_i[63:32]
+                    // MI-061-B6 / CRT-201: hold_val 与 keep 同为控制语义 (0=数据)
+                    //   直接传递 keep_i[7:4], 无效判断 = != 4'hF (任一 bit=0 即有数据)
                     hold[31:0] <= data_i[63:32];
-                    hold_val   <= keep_i[7:4];  // validity of bytes 12-15
-                    hold_flush <= 1'b1;
+                    hold_val   <= keep_i[7:4];
+                    hold_flush <= (keep_i[7:4] != 4'hF);
                 end
                 else if (insert_shift && insert_ph != 2'd0) begin
                     insert_ph <= 2'd2;
                     // Shifting: hold = this beat's upper 4 bytes
                     hold[31:0] <= data_i[63:32];
-                    // hold_val tracks how many of those bytes are valid
+                    // MI-061-B6 / CRT-201: 控制语义, 任一 bit=0 即有有效字节
                     hold_val   <= keep_i[7:4];
-                    hold_flush <= (keep_i[7:4] != 4'h0);  // need flush if any upper byte valid
+                    hold_flush <= (keep_i[7:4] != 4'hF);
                 end
 
                 if (remove_pre)
@@ -168,7 +172,9 @@ module vlan_tag_10g (
                 out_data[31:0]  = hold[31:0];
                 out_keep[3:0]   = hold_val;
                 out_data[63:32] = 32'h0;
-                out_keep[7:4]   = 4'h0;
+                // MI-061-B6 / CRT-201: 控制语义 — 上半拍无效 = 控制 (4'hF)
+                //   原 4'h0 (0=数据) 使 4 个虚假零字节被当作数据输出
+                out_keep[7:4]   = 4'hF;
             end
         end
         else begin
@@ -192,7 +198,9 @@ module vlan_tag_10g (
                         out_data[31:0]  = data_i[31:0];    // SRC bytes 8-11
                         out_data[63:32] = vlan_word;        // VLAN tag
                         out_keep[3:0]   = keep_i[3:0];
-                        out_keep[7:4]   = 4'hF;             // VLAN always valid
+                        // MI-061-B6 / CRT-201: 控制语义 — VLAN 4 字节为数据 (4'h0)
+                        //   原 4'hF (1=有效, tkeep 语义) 使 VLAN 标签字节被丢弃
+                        out_keep[7:4]   = 4'h0;
                     end
                     else if (insert_shift) begin
                         // Shifted output: {hold, data_i[31:0]}
@@ -207,23 +215,18 @@ module vlan_tag_10g (
                 2'b10: begin  // Remove
                     if (remove_det) begin
                         // VLAN detected at byte 12: skip bytes 12-15
-                        // Output SRC[3:0], borrow from next beat for upper
+                        // MI-061-B6 / CRT-201: 4B 移除在 8B beat 上由本拍仅输出
+                        //   低 4 字节 (bytes 8-11) 吸收, 后续拍直通即可 —
+                        //   原 gap-fill 半拍交换逻辑导致输出字节流错位
                         out_valid = 1'b1;
                         out_data[31:0]  = data_i[31:0];    // SRC bytes 8-11
-                        out_data[63:32] = 32'h0;            // gap (filled next beat)
+                        out_data[63:32] = 32'h0;            // skipped VLAN bytes
                         out_keep[3:0]   = keep_i[3:0];
-                        out_keep[7:4]   = 4'h0;
-                    end
-                    else if (remove_ph == 2'd1) begin
-                        // Gap-fill beat: borrow lower bytes to fill upper
-                        out_valid = 1'b1;
-                        out_data[63:32] = data_i[31:0];     // borrow from current lower
-                        out_data[31:0]  = data_i[63:32];    // current upper 鈫?lower
-                        out_keep[7:4]   = keep_i[3:0];
-                        out_keep[3:0]   = keep_i[7:4];
+                        // MI-061-B6 / CRT-201: 控制语义 — 被移除字节 = 控制 (4'hF)
+                        out_keep[7:4]   = 4'hF;
                     end
                     else begin
-                        // Normal: pass through
+                        // Normal: pass through (含 det 后续拍, 无需移位)
                         out_valid = 1'b1;
                         out_data  = data_i;
                         out_keep  = keep_i;

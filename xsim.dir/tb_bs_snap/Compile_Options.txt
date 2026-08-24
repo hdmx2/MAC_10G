@@ -1,0 +1,1 @@
+"tb_pcs_block_sync" -snapshot "tb_bs_snap" -debug "typical" 

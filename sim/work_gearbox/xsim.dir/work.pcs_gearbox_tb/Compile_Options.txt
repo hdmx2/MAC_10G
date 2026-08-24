@@ -1,0 +1,1 @@
+-debug "typical" "pcs_gearbox_tb" 

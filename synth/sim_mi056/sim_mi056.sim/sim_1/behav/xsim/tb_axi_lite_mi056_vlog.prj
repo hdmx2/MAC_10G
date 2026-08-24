@@ -1,0 +1,11 @@
+# compile verilog/system verilog design source files
+sv xil_defaultlib  \
+"../../../../../../rtl/mac/mac_10g_pkg.sv" \
+"../../../../../../rtl/interface/axi_lite_if.sv" \
+"../../../../../../sim/tb_axi_lite_mi056.sv" \
+
+# compile glbl module
+verilog xil_defaultlib "glbl.v"
+
+# Do not sort compile order
+nosort

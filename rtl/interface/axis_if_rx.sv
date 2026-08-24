@@ -1,69 +1,105 @@
 `timescale 1ns / 1ps
-//=============================================================================
-// axis_if_rx.sv — AXI4-Stream 64-bit RX接口适配
-// 项目: MAC_10G Phase 1
-// 功能: FIFO侧 72-bit → 用户侧 64-bit + tkeep[7:0] + tlast
-//=============================================================================
-
-module axis_if_rx #(
-    parameter int DATA_WIDTH = 64,
-    parameter int KEEP_WIDTH = 8,
-    parameter int FIFO_WIDTH = 72
-) (
-    input  logic                     clk,
-    input  logic                     rst_n,
-
-    // FIFO侧 (72-bit输入)
-    input  logic [FIFO_WIDTH-1:0]    fifo_rd_data,
-    input  logic                     fifo_empty,
-    output logic                     fifo_rd_en,
-
-    // 用户侧 AXI4-Stream (Master)
-    output logic [DATA_WIDTH-1:0]    m_axis_tdata,
-    output logic [KEEP_WIDTH-1:0]    m_axis_tkeep,
-    output logic                     m_axis_tvalid,
-    output logic                     m_axis_tlast,
-    input  logic                     m_axis_tready
-);
-
-    //=========================================================================
-    // 解包: 72-bit → {data[63:0], keep[7:0]}
-    //=========================================================================
-    assign m_axis_tdata = fifo_rd_data[DATA_WIDTH + KEEP_WIDTH - 1 : KEEP_WIDTH];
-    assign m_axis_tkeep = fifo_rd_data[KEEP_WIDTH - 1 : 0];
-
-    // read enable: !empty & ready
-    assign fifo_rd_en     = !fifo_empty && m_axis_tready;
-
-    // valid: !empty (数据已就绪)
-    assign m_axis_tvalid  = !fifo_empty;
-
-    // tlast处理：从tkeep推断（tkeep不完全=0xFF表示帧结束）
-    // 简化处理：由外部帧标记输入
-    assign m_axis_tlast   = 1'b0;
-
-    //=========================================================================
-    // SVA 断言
-    //=========================================================================
-    // valid-ready握手合规
-    property valid_ready_handshake;
-        @(posedge clk) disable iff (!rst_n)
-        m_axis_tvalid && m_axis_tready |=> 1'b1;
-    endproperty
-    valid_ready_check: assert property (valid_ready_handshake);
-
-    // 不空读
-    property no_underflow;
-        @(posedge clk) disable iff (!rst_n)
-        fifo_empty |-> !fifo_rd_en;
-    endproperty
-    underflow_check: assert property (no_underflow);
-
-    // tkeep连续性
-    property tkeep_non_zero_on_valid;
-        @(posedge clk) disable iff (!rst_n)
-        m_axis_tvalid |-> m_axis_tkeep != '0;
-    endproperty
-    tkeep_check: assert property (tkeep_non_zero_on_valid);
-
+//=============================================================================
+// axis_if_rx.sv — AXI4-Stream 64-bit RX接口适配
+// 项目: MAC_10G Phase 1
+// 功能: FIFO侧 73-bit → 用户侧 64-bit + tkeep[7:0] + tlast
+// MI-055 (CRT-106): 扩展到 73 位, 修正解包顺序, 传播 tlast
+//=============================================================================
+
+module axis_if_rx #(
+    parameter int DATA_WIDTH = 64,
+    parameter int KEEP_WIDTH = 8,
+    parameter int FIFO_WIDTH = 73   // DATA_WIDTH + KEEP_WIDTH + 1 (tlast)
+) (
+    input  logic                     clk,
+    input  logic                     rst_n,
+
+    // FIFO侧 (73-bit输入)
+    input  logic [FIFO_WIDTH-1:0]    fifo_rd_data,
+    input  logic                     fifo_empty,
+    output logic                     fifo_rd_en,
+
+    // 用户侧 AXI4-Stream (Master)
+    output logic [DATA_WIDTH-1:0]    m_axis_tdata,
+    output logic [KEEP_WIDTH-1:0]    m_axis_tkeep,
+    output logic                     m_axis_tvalid,
+    output logic                     m_axis_tlast,
+    input  logic                     m_axis_tready
+);
+
+    //=========================================================================
+    // MI-051-D: 输出寄存器化 (打断 BRAM FIFO → 顶层端口长组合路径)
+    //   关键路径: u_rx_cdc/mem_reg_bram_27/CLKBWRCLK → m_axis_rx_tdata[22]
+    //   原延迟: 6.794ns (logic 3.353ns + route 3.441ns), WNS=-1.802ns
+    //   优化: 加 1 级寄存器, 切分为 BRAM→reg (单周期) + reg→port (短路径)
+    //   模式: FWFT 风格 (FIFO 头部预取到寄存器), 握手协议保持兼容
+    //=========================================================================
+    logic [DATA_WIDTH-1:0] data_r;
+    logic [KEEP_WIDTH-1:0] keep_r;
+    logic                  valid_r;
+    logic                  last_r;   // MI-055: tlast 寄存器
+
+    // 预取条件: 输出寄存器空闲, 或当前数据被消费
+    wire pop_fifo = !fifo_empty && (!valid_r || (valid_r && m_axis_tready));
+
+    assign fifo_rd_en = pop_fifo;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            valid_r <= 1'b0;
+            data_r  <= '0;
+            keep_r  <= '0;
+            last_r  <= 1'b0;
+        end else if (pop_fifo) begin
+            // FWFT: fifo_rd_data 已是头部数据, 直接打入寄存器
+            // MI-055 (CRT-106 P0-024): 修正解包顺序
+            //   [72]=tlast, [71:64]=tkeep, [63:0]=tdata
+            valid_r <= 1'b1;
+            data_r  <= fifo_rd_data[63:0];
+            keep_r  <= fifo_rd_data[71:64];
+            last_r  <= fifo_rd_data[72];
+        end else if (valid_r && m_axis_tready) begin
+            // 已消费但 FIFO 空, 无新数据
+            valid_r <= 1'b0;
+            last_r  <= 1'b0;
+        end
+    end
+
+    assign m_axis_tdata  = data_r;
+    assign m_axis_tkeep  = keep_r;
+    assign m_axis_tvalid = valid_r;
+    // MI-055 (CRT-106 P0-022): 从 FIFO 传播 tlast (原硬编码 1'b0)
+    assign m_axis_tlast  = last_r;
+
+    //=========================================================================
+    // SVA 断言 (MI-051-D: 适配寄存器化输出)
+    //=========================================================================
+    // valid-ready握手合规: 握手后若 FIFO 非空, 下一拍 valid 仍有效
+    property valid_ready_handshake;
+        @(posedge clk) disable iff (!rst_n)
+        m_axis_tvalid && m_axis_tready && !fifo_empty |=> m_axis_tvalid;
+    endproperty
+    valid_ready_check: assert property (valid_ready_handshake);
+
+    // 不空读: FIFO 空时不允许读
+    property no_underflow;
+        @(posedge clk) disable iff (!rst_n)
+        fifo_empty |-> !fifo_rd_en;
+    endproperty
+    underflow_check: assert property (no_underflow);
+
+    // tkeep连续性: valid 时 tkeep 不全 0
+    property tkeep_non_zero_on_valid;
+        @(posedge clk) disable iff (!rst_n)
+        m_axis_tvalid |-> m_axis_tkeep != '0;
+    endproperty
+    tkeep_check: assert property (tkeep_non_zero_on_valid);
+
+    // MI-051-D 新增: 寄存器化预取合规 — pop_fifo 必须配合 !fifo_empty
+    property pop_only_when_not_empty;
+        @(posedge clk) disable iff (!rst_n)
+        fifo_rd_en |-> !fifo_empty;
+    endproperty
+    pop_check: assert property (pop_only_when_not_empty);
+
 endmodule

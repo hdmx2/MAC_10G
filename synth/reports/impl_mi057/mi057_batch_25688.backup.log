@@ -1,0 +1,371 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 23:07:26 2026
+# Process ID: 25688
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source C:\work\MAC_10G\sim\run_impl_mi057.tcl -log C:\work\MAC_10G\synth\reports\impl_mi057\mi057_batch.log -journal C:\work\MAC_10G\synth\reports\impl_mi057\mi057_batch.jou
+# Log file: C:/work/MAC_10G/synth/reports/impl_mi057/mi057_batch.log
+# Journal file: C:\work\MAC_10G\synth\reports\impl_mi057\mi057_batch.jou
+#-----------------------------------------------------------
+source {C:\work\MAC_10G\sim\run_impl_mi057.tcl}
+# set proj_name    "impl_mi057"
+# set proj_dir     "C:/work/MAC_10G/synth/impl_mi057"
+# set part         "xczu15eg-ffvb1156-2-i"
+# set top_module   "mac_10g_top"
+# set report_dir   "C:/work/MAC_10G/synth/reports/impl_mi057"
+# set rtl_dir      "C:/work/MAC_10G/rtl"
+# file mkdir $report_dir
+# foreach {f} {run.jou run.log} {
+#     set fp "$proj_dir/$f"
+#     if {[file exists $fp]} {
+#         catch {file delete -force $fp}
+#     }
+# }
+# create_project $proj_name $proj_dir -part $part -force
+# set_property target_language Verilog [current_project]
+# set_property source_mgmt_mode None [current_project]
+# set pkg_files [glob -nocomplain $rtl_dir/mac/mac_10g_pkg.sv]
+# set rtl_files [glob -nocomplain \
+#     $rtl_dir/mac/*.sv \
+#     $rtl_dir/cdc/*.sv \
+#     $rtl_dir/interface/*.sv \
+#     $rtl_dir/mgmt/*.sv \
+#     $rtl_dir/pcs/*.sv \
+#     $rtl_dir/pma/*.sv \
+#     $rtl_dir/top/*.sv \
+# ]
+# array set pkg_set {}
+# foreach f $pkg_files { set pkg_set([file normalize $f]) 1 }
+# set filtered_rtl {}
+# foreach f $rtl_files {
+#     if {![info exists pkg_set([file normalize $f])]} {
+#         lappend filtered_rtl $f
+#     }
+# }
+# add_files -fileset sources_1 -norecurse $pkg_files
+# add_files -fileset sources_1 -norecurse $filtered_rtl
+# set xdc_files [glob -nocomplain C:/work/MAC_10G/constraints/*.xdc]
+# if {[llength $xdc_files] > 0} {
+#     add_files -fileset constrs_1 -norecurse $xdc_files
+# }
+# set pma_xdc [glob -nocomplain $rtl_dir/pma/*.xdc]
+# if {[llength $pma_xdc] > 0} {
+#     add_files -fileset constrs_1 -norecurse $pma_xdc
+# }
+# set_property top $top_module [current_fileset]
+# update_compile_order -fileset sources_1
+# set_property SEVERITY {Warning} [get_drc_checks NSTD-1]
+# set_property SEVERITY {Warning} [get_drc_checks UCIO-1]
+# set_property strategy Flow_PerfOptimized_high [get_runs synth_1]
+# set_property strategy Performance_Explore [get_runs impl_1]
+# set_property STEPS.OPT_DESIGN.ARGS.DIRECTIVE Explore [get_runs impl_1]
+# set_property STEPS.PLACE_DESIGN.ARGS.DIRECTIVE ExtraTimingOpt [get_runs impl_1]
+# set_property STEPS.PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+# set_property STEPS.PHYS_OPT_DESIGN.ARGS.DIRECTIVE AddRetime [get_runs impl_1]
+# set_property STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE Explore [get_runs impl_1]
+# set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]
+# set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE Explore [get_runs impl_1]
+# puts "\[MI-057-Impl\] Step 1: Synthesis (real GTHE4, no BEHAVIORAL)..."
+[MI-057-Impl] Step 1: Synthesis (real GTHE4, no BEHAVIORAL)...
+# launch_runs synth_1 -jobs 4
+[Wed Aug 12 23:07:33 2026] Launched synth_1...
+Run output will be captured here: C:/work/MAC_10G/synth/impl_mi057/impl_mi057.runs/synth_1/runme.log
+# wait_on_run synth_1
+[Wed Aug 12 23:07:33 2026] Waiting for synth_1 to finish...
+
+*** Running vivado
+    with args -log mac_10g_top.vds -m64 -product Vivado -mode batch -messageDb vivado.pb -notrace -source mac_10g_top.tcl
+
+
+
+****** Vivado v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source mac_10g_top.tcl -notrace
+Command: synth_design -top mac_10g_top -part xczu15eg-ffvb1156-2-i -directive PerformanceOptimized -fsm_extraction one_hot -keep_equivalent_registers -resource_sharing off -no_lc -shreg_min_size 5
+Starting synth_design
+Attempting to get a license for feature 'Synthesis' and/or device 'xczu15eg'
+INFO: [Common 17-349] Got license for feature 'Synthesis' and/or device 'xczu15eg'
+INFO: [Device 21-403] Loading part xczu15eg-ffvb1156-2-i
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+INFO: [Synth 8-7078] Launching helper process for spawning children vivado processes
+INFO: [Synth 8-7075] Helper process launched with PID 31004
+---------------------------------------------------------------------------------
+Starting RTL Elaboration : Time (s): cpu = 00:00:02 ; elapsed = 00:00:02 . Memory (MB): peak = 1759.188 ; gain = 120.055
+---------------------------------------------------------------------------------
+INFO: [Synth 8-6157] synthesizing module 'mac_10g_top' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:35]
+	Parameter XGMII_DATA_W bound to: 64 - type: integer 
+	Parameter XGMII_CTRL_W bound to: 8 - type: integer 
+INFO: [Synth 8-6157] synthesizing module 'reset_sync' [C:/work/MAC_10G/rtl/cdc/reset_sync.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'reset_sync' (1#1) [C:/work/MAC_10G/rtl/cdc/reset_sync.sv:8]
+INFO: [Synth 8-6157] synthesizing module 'axis_if_tx' [C:/work/MAC_10G/rtl/interface/axis_if_tx.sv:9]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001000000 
+	Parameter KEEP_WIDTH bound to: 32'sb00000000000000000000000000001000 
+	Parameter FIFO_WIDTH bound to: 32'sb00000000000000000000000001001001 
+INFO: [Synth 8-6155] done synthesizing module 'axis_if_tx' (2#1) [C:/work/MAC_10G/rtl/interface/axis_if_tx.sv:9]
+WARNING: [Synth 8-7071] port 'tx_pause_req' of module 'axis_if_tx' is unconnected for instance 'u_axis_if_tx' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:180]
+WARNING: [Synth 8-7023] instance 'u_axis_if_tx' of module 'axis_if_tx' has 11 connections declared, but only 10 given [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:180]
+INFO: [Synth 8-6157] synthesizing module 'cdc_async_fifo' [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001001001 
+	Parameter FIFO_DEPTH bound to: 32'sb00000000000000000010000000000000 
+	Parameter ALMOST_FULL_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter ALMOST_EMPTY_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter FWFT bound to: 1'b1 
+	Parameter ADDR_WIDTH bound to: 32'sb00000000000000000000000000001101 
+	Parameter PTR_WIDTH bound to: 32'sb00000000000000000000000000001110 
+INFO: [Synth 8-6157] synthesizing module 'cdc_sync_2ff' [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+	Parameter N bound to: 32'sb00000000000000000000000000001110 
+	Parameter SYNC_STAGES bound to: 32'sb00000000000000000000000000000011 
+INFO: [Synth 8-6155] done synthesizing module 'cdc_sync_2ff' (3#1) [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'cdc_async_fifo' (4#1) [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+WARNING: [Synth 8-7071] port 'almost_full' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+WARNING: [Synth 8-7071] port 'prog_full' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+WARNING: [Synth 8-7071] port 'almost_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+WARNING: [Synth 8-7071] port 'prog_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+WARNING: [Synth 8-7071] port 'rd_count' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+WARNING: [Synth 8-7071] port 'wr_count' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+WARNING: [Synth 8-7023] instance 'u_tx_cdc' of module 'cdc_async_fifo' has 16 connections declared, but only 10 given [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:193]
+INFO: [Synth 8-6157] synthesizing module 'cdc_async_fifo__parameterized0' [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001001001 
+	Parameter FIFO_DEPTH bound to: 32'sb00000000000000010000000000000000 
+	Parameter ALMOST_FULL_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter ALMOST_EMPTY_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter FWFT bound to: 1'b1 
+	Parameter ADDR_WIDTH bound to: 32'sb00000000000000000000000000010000 
+	Parameter PTR_WIDTH bound to: 32'sb00000000000000000000000000010001 
+INFO: [Synth 8-6157] synthesizing module 'cdc_sync_2ff__parameterized0' [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+	Parameter N bound to: 32'sb00000000000000000000000000010001 
+	Parameter SYNC_STAGES bound to: 32'sb00000000000000000000000000000011 
+INFO: [Synth 8-6155] done synthesizing module 'cdc_sync_2ff__parameterized0' (4#1) [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'cdc_async_fifo__parameterized0' (4#1) [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+WARNING: [Synth 8-7071] port 'almost_full' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+WARNING: [Synth 8-7071] port 'prog_full' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+WARNING: [Synth 8-7071] port 'almost_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+WARNING: [Synth 8-7071] port 'prog_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+WARNING: [Synth 8-7071] port 'rd_count' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+WARNING: [Synth 8-7071] port 'wr_count' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+WARNING: [Synth 8-7023] instance 'u_rx_cdc' of module 'cdc_async_fifo' has 16 connections declared, but only 10 given [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:214]
+INFO: [Synth 8-6157] synthesizing module 'axis_if_rx' [C:/work/MAC_10G/rtl/interface/axis_if_rx.sv:9]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001000000 
+	Parameter KEEP_WIDTH bound to: 32'sb00000000000000000000000000001000 
+	Parameter FIFO_WIDTH bound to: 32'sb00000000000000000000000001001001 
+INFO: [Synth 8-6155] done synthesizing module 'axis_if_rx' (5#1) [C:/work/MAC_10G/rtl/interface/axis_if_rx.sv:9]
+INFO: [Synth 8-6157] synthesizing module 'mac_core_10g' [C:/work/MAC_10G/rtl/mac/mac_core_10g.sv:17]
+	Parameter DATA_WIDTH bound to: 64 - type: integer 
+	Parameter MIN_FRAME_LEN bound to: 32'sb00000000000000000000000001000000 
+	Parameter IFG_MIN bound to: 32'sb00000000000000000000000000001100 
+	Parameter PAD_MIN bound to: 32'sb00000000000000000000000000111100 
+INFO: [Synth 8-6157] synthesizing module 'tx_engine_10g' [C:/work/MAC_10G/rtl/mac/tx_engine_10g.sv:17]
+	Parameter DATA_WIDTH bound to: 64 - type: integer 
+	Parameter IFG_MIN bound to: 32'sb00000000000000000000000000001100 
+	Parameter PAD_MIN bound to: 32'sb00000000000000000000000000111100 
+	Parameter CRC_POLY bound to: 79764919 - type: integer 
+	Parameter CRC_INIT bound to: -1 - type: integer 
+INFO: [Synth 8-6155] done synthesizing module 'tx_engine_10g' (6#1) [C:/work/MAC_10G/rtl/mac/tx_engine_10g.sv:17]
+INFO: [Synth 8-6157] synthesizing module 'crc32_gen_10g' [C:/work/MAC_10G/rtl/mac/crc32_gen_10g.sv:22]
+INFO: [Synth 8-226] default block is never used [C:/work/MAC_10G/rtl/mac/crc32_gen_10g.sv:46]
+INFO: [Synth 8-6155] done synthesizing module 'crc32_gen_10g' (7#1) [C:/work/MAC_10G/rtl/mac/crc32_gen_10g.sv:22]
+INFO: [Synth 8-6157] synthesizing module 'vlan_tag_10g' [C:/work/MAC_10G/rtl/mac/vlan_tag_10g.sv:21]
+INFO: [Synth 8-6155] done synthesizing module 'vlan_tag_10g' (8#1) [C:/work/MAC_10G/rtl/mac/vlan_tag_10g.sv:21]
+INFO: [Synth 8-6157] synthesizing module 'rx_engine_10g' [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:24]
+	Parameter DATA_WIDTH bound to: 64 - type: integer 
+	Parameter MIN_FRAME_LEN bound to: 32'sb00000000000000000000000001000000 
+	Parameter CRC_MAGIC bound to: 1761917785 - type: integer 
+WARNING: [Synth 8-639] system function call 'time' not supported [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:132]
+INFO: [Synth 8-251] [DBG-RX-TRANS] 1'b0: using pre_data=xxxxxxxxxxxxxxxx, state=x [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:132]
+WARNING: [Synth 8-639] system function call 'time' not supported [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:141]
+INFO: [Synth 8-251] [DBG-RX-TRANS] 1'b0: direct rxd=xxxxxxxxxxxxxxxx rxc=xx state=x [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:141]
+WARNING: [Synth 8-639] system function call 'time' not supported [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:217]
+INFO: [Synth 8-251] [DBG-RX-STAB] 1'b0: rxd=xxxxxxxxxxxxxxxx rxc=xx byte_cnt=x [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:217]
+INFO: [Synth 8-6155] done synthesizing module 'rx_engine_10g' (9#1) [C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv:24]
+INFO: [Synth 8-6157] synthesizing module 'crc32_chk_10g' [C:/work/MAC_10G/rtl/mac/crc32_chk_10g.sv:19]
+	Parameter CRC_MAGIC bound to: 1761917785 - type: integer 
+INFO: [Synth 8-6155] done synthesizing module 'crc32_chk_10g' (10#1) [C:/work/MAC_10G/rtl/mac/crc32_chk_10g.sv:19]
+INFO: [Synth 8-6157] synthesizing module 'addr_filter_10g' [C:/work/MAC_10G/rtl/mac/addr_filter_10g.sv:31]
+INFO: [Synth 8-6155] done synthesizing module 'addr_filter_10g' (11#1) [C:/work/MAC_10G/rtl/mac/addr_filter_10g.sv:31]
+INFO: [Synth 8-6157] synthesizing module 'flow_ctrl_10g' [C:/work/MAC_10G/rtl/mac/flow_ctrl_10g.sv:19]
+	Parameter QUANTA_CYCLES bound to: 8 - type: integer 
+	Parameter CYCLE_CNT_W bound to: 20 - type: integer 
+INFO: [Synth 8-6155] done synthesizing module 'flow_ctrl_10g' (12#1) [C:/work/MAC_10G/rtl/mac/flow_ctrl_10g.sv:19]
+INFO: [Synth 8-6157] synthesizing module 'stats_block_10g' [C:/work/MAC_10G/rtl/mac/stats_block_10g.sv:18]
+INFO: [Synth 8-6155] done synthesizing module 'stats_block_10g' (13#1) [C:/work/MAC_10G/rtl/mac/stats_block_10g.sv:18]
+INFO: [Synth 8-6155] done synthesizing module 'mac_core_10g' (14#1) [C:/work/MAC_10G/rtl/mac/mac_core_10g.sv:17]
+INFO: [Synth 8-6157] synthesizing module 'pcs_pma_wrapper' [C:/work/MAC_10G/rtl/pcs/pcs_pma_wrapper.sv:9]
+	Parameter XGMII_DATA_WIDTH bound to: 64 - type: integer 
+	Parameter CTRL_WIDTH bound to: 8 - type: integer 
+	Parameter PCS_BLOCK_WIDTH bound to: 66 - type: integer 
+	Parameter GTY_DATA_WIDTH bound to: 32 - type: integer 
+	Parameter GTY_CHARISK_WIDTH bound to: 4 - type: integer 
+INFO: [Synth 8-6157] synthesizing module 'pcs_64b66b_enc' [C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'pcs_64b66b_enc' (15#1) [C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv:8]
+INFO: [Synth 8-6157] synthesizing module 'pcs_scrambler' [C:/work/MAC_10G/rtl/pcs/pcs_scrambler.sv:8]
+	Parameter LFSR_WIDTH bound to: 58 - type: integer 
+	Parameter SCRAMBLE_WIDTH bound to: 64 - type: integer 
+INFO: [Synth 8-6155] done synthesizing module 'pcs_scrambler' (16#1) [C:/work/MAC_10G/rtl/pcs/pcs_scrambler.sv:8]
+INFO: [Synth 8-6157] synthesizing module 'pcs_gearbox' [C:/work/MAC_10G/rtl/pcs/pcs_gearbox.sv:6]
+	Parameter TX_FIFO_DEPTH bound to: 16 - type: integer 
+	Parameter RX_FIFO_DEPTH bound to: 33 - type: integer 
+INFO: [Synth 8-6155] done synthesizing module 'pcs_gearbox' (17#1) [C:/work/MAC_10G/rtl/pcs/pcs_gearbox.sv:6]
+INFO: [Synth 8-6157] synthesizing module 'pma_loopback_mux' [C:/work/MAC_10G/rtl/pma/pma_loopback_mux.sv:16]
+	Parameter DATA_WIDTH bound to: 32 - type: integer 
+	Parameter MODE_NORMAL bound to: 2'b00 
+	Parameter MODE_PCS_NEAR bound to: 2'b01 
+	Parameter MODE_PCS_FAR bound to: 2'b10 
+	Parameter MODE_GTY_INT bound to: 2'b11 
+INFO: [Synth 8-226] default block is never used [C:/work/MAC_10G/rtl/pma/pma_loopback_mux.sv:68]
+INFO: [Synth 8-6155] done synthesizing module 'pma_loopback_mux' (18#1) [C:/work/MAC_10G/rtl/pma/pma_loopback_mux.sv:16]
+WARNING: [Synth 8-7071] port 'tx_valid_o' of module 'pma_loopback_mux' is unconnected for instance 'u_loopback_mux' [C:/work/MAC_10G/rtl/pcs/pcs_pma_wrapper.sv:196]
+WARNING: [Synth 8-7023] instance 'u_loopback_mux' of module 'pma_loopback_mux' has 11 connections declared, but only 10 given [C:/work/MAC_10G/rtl/pcs/pcs_pma_wrapper.sv:196]
+INFO: [Synth 8-6157] synthesizing module 'pma_gtys_wrapper' [C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv:20]
+	Parameter DATA_WIDTH bound to: 32 - type: integer 
+	Parameter PLL_LOCK_DELAY bound to: 100 - type: integer 
+	Parameter RESET_DONE_DELAY bound to: 16 - type: integer 
+	Parameter RX_PATTERN_SEED bound to: -1515890086 - type: integer 
+INFO: [Synth 8-6157] synthesizing module 'pma_qpll_wrapper' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:16]
+INFO: [Synth 8-6157] synthesizing module 'IBUFDS_GTE4' [C:/Xilinx/Vivado/2020.2/scripts/rt/data/unisim_comp.v:33175]
+	Parameter REFCLK_EN_TX_PATH bound to: 1'b0 
+	Parameter REFCLK_HROW_CK_SEL bound to: 2'b00 
+	Parameter REFCLK_ICNTL_RX bound to: 2'b00 
+INFO: [Synth 8-6155] done synthesizing module 'IBUFDS_GTE4' (19#1) [C:/Xilinx/Vivado/2020.2/scripts/rt/data/unisim_comp.v:33175]
+INFO: [Synth 8-6157] synthesizing module 'GTHE4_COMMON' [C:/Xilinx/Vivado/2020.2/scripts/rt/data/unisim_comp.v:18106]
+	Parameter AEN_QPLL0_FBDIV bound to: 1'b1 
+	Parameter AEN_QPLL1_FBDIV bound to: 1'b1 
+	Parameter AEN_SDM0TOGGLE bound to: 1'b0 
+	Parameter AEN_SDM1TOGGLE bound to: 1'b0 
+	Parameter A_SDM0TOGGLE bound to: 1'b0 
+	Parameter A_SDM1DATA_HIGH bound to: 9'b000000000 
+	Parameter A_SDM1DATA_LOW bound to: 16'b0000000000000000 
+	Parameter A_SDM1TOGGLE bound to: 1'b0 
+	Parameter BIAS_CFG0 bound to: 16'b0000000000000000 
+	Parameter BIAS_CFG1 bound to: 16'b0000000000000000 
+	Parameter BIAS_CFG2 bound to: 16'b0000000000000000 
+	Parameter BIAS_CFG3 bound to: 16'b0000000000000000 
+	Parameter BIAS_CFG4 bound to: 16'b0000000000000000 
+	Parameter BIAS_CFG_RSVD bound to: 16'b0000000000000000 
+	Parameter COMMON_CFG0 bound to: 16'b0000000000000000 
+	Parameter COMMON_CFG1 bound to: 16'b0000000000000000 
+	Parameter POR_CFG bound to: 16'b0000000000000000 
+	Parameter PPF0_CFG bound to: 16'b0000111100000000 
+	Parameter PPF1_CFG bound to: 16'b0000111100000000 
+	Parameter QPLL0CLKOUT_RATE bound to: FULL - type: string 
+	Parameter QPLL0_CFG0 bound to: 16'b0011100100011100 
+	Parameter QPLL0_CFG1 bound to: 16'b0000000000000000 
+	Parameter QPLL0_CFG1_G3 bound to: 16'b0000000000100000 
+	Parameter QPLL0_CFG2 bound to: 16'b0000111110000000 
+	Parameter QPLL0_CFG2_G3 bound to: 16'b0000111110000000 
+	Parameter QPLL0_CFG3 bound to: 16'b0000000100100000 
+	Parameter QPLL0_CFG4 bound to: 16'b0000000000000010 
+	Parameter QPLL0_CP bound to: 10'b0000011111 
+	Parameter QPLL0_CP_G3 bound to: 10'b0000011111 
+	Parameter QPLL0_FBDIV bound to: 66 - type: integer 
+	Parameter QPLL0_FBDIV_G3 bound to: 80 - type: integer 
+	Parameter QPLL0_INIT_CFG0 bound to: 16'b0000000000000000 
+	Parameter QPLL0_INIT_CFG1 bound to: 8'b00000000 
+	Parameter QPLL0_LOCK_CFG bound to: 16'b0000000111101000 
+	Parameter QPLL0_LOCK_CFG_G3 bound to: 16'b0010000111101000 
+	Parameter QPLL0_LPF bound to: 10'b1011111111 
+	Parameter QPLL0_LPF_G3 bound to: 10'b1111111111 
+	Parameter QPLL0_PCI_EN bound to: 1'b0 
+	Parameter QPLL0_RATE_SW_USE_DRP bound to: 1'b0 
+	Parameter QPLL0_REFCLK_DIV bound to: 1 - type: integer 
+	Parameter QPLL0_SDM_CFG0 bound to: 16'b0000000001000000 
+	Parameter QPLL0_SDM_CFG1 bound to: 16'b0000000000000000 
+	Parameter QPLL0_SDM_CFG2 bound to: 16'b0000000000000000 
+	Parameter QPLL1CLKOUT_RATE bound to: FULL - type: string 
+	Parameter QPLL1_CFG0 bound to: 16'b0110100100011100 
+	Parameter QPLL1_CFG1 bound to: 16'b0000000000100000 
+	Parameter QPLL1_CFG1_G3 bound to: 16'b0000000000100000 
+	Parameter QPLL1_CFG2 bound to: 16'b0000111110000000 
+	Parameter QPLL1_CFG2_G3 bound to: 16'b0000111110000000 
+	Parameter QPLL1_CFG3 bound to: 16'b0000000100100000 
+	Parameter QPLL1_CFG4 bound to: 16'b0000000000000010 
+	Parameter QPLL1_CP bound to: 10'b0000011111 
+	Parameter QPLL1_CP_G3 bound to: 10'b0000011111 
+	Parameter QPLL1_FBDIV bound to: 66 - type: integer 
+	Parameter QPLL1_FBDIV_G3 bound to: 80 - type: integer 
+	Parameter QPLL1_INIT_CFG0 bound to: 16'b0000000000000000 
+	Parameter QPLL1_INIT_CFG1 bound to: 8'b00000000 
+	Parameter QPLL1_LOCK_CFG bound to: 16'b0000000111101000 
+	Parameter QPLL1_LOCK_CFG_G3 bound to: 16'b0010000111101000 
+	Parameter QPLL1_LPF bound to: 10'b1011111111 
+	Parameter QPLL1_LPF_G3 bound to: 10'b1111111111 
+	Parameter QPLL1_PCI_EN bound to: 1'b0 
+	Parameter QPLL1_RATE_SW_USE_DRP bound to: 1'b0 
+	Parameter QPLL1_REFCLK_DIV bound to: 1 - type: integer 
+	Parameter QPLL1_SDM_CFG0 bound to: 16'b0000000000000000 
+	Parameter QPLL1_SDM_CFG1 bound to: 16'b0000000000000000 
+	Parameter QPLL1_SDM_CFG2 bound to: 16'b0000000000000000 
+	Parameter RSVD_ATTR0 bound to: 16'b0000000000000000 
+	Parameter RSVD_ATTR1 bound to: 16'b0000000000000000 
+	Parameter RSVD_ATTR2 bound to: 16'b0000000000000000 
+	Parameter RSVD_ATTR3 bound to: 16'b0000000000000000 
+	Parameter RXRECCLKOUT0_SEL bound to: 2'b00 
+	Parameter RXRECCLKOUT1_SEL bound to: 2'b00 
+	Parameter SARC_ENB bound to: 1'b0 
+	Parameter SARC_SEL bound to: 1'b0 
+	Parameter SDM0INITSEED0_0 bound to: 16'b0000000000000000 
+	Parameter SDM0INITSEED0_1 bound to: 9'b000000000 
+	Parameter SDM1INITSEED0_0 bound to: 16'b0000000000000000 
+	Parameter SDM1INITSEED0_1 bound to: 9'b000000000 
+	Parameter SIM_DEVICE bound to: ULTRASCALE_PLUS - type: string 
+	Parameter SIM_MODE bound to: FAST - type: string 
+	Parameter SIM_RESET_SPEEDUP bound to: TRUE - type: string 
+INFO: [Synth 8-6155] done synthesizing module 'GTHE4_COMMON' (20#1) [C:/Xilinx/Vivado/2020.2/scripts/rt/data/unisim_comp.v:18106]
+ERROR: [Synth 8-448] named port connection 'UBDADDR' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:200]
+ERROR: [Synth 8-448] named port connection 'UBDEN' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:201]
+ERROR: [Synth 8-448] named port connection 'UBDI' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:202]
+ERROR: [Synth 8-448] named port connection 'UBDWE' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:203]
+ERROR: [Synth 8-448] named port connection 'UBMDMTDO' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:204]
+ERROR: [Synth 8-448] named port connection 'UBRSVDOUT' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:205]
+ERROR: [Synth 8-448] named port connection 'UBTXUART' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:206]
+ERROR: [Synth 8-448] named port connection 'UBCFGSTREAMEN' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:300]
+ERROR: [Synth 8-448] named port connection 'UBDO' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:301]
+ERROR: [Synth 8-448] named port connection 'UBDRDY' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:302]
+ERROR: [Synth 8-448] named port connection 'UBENABLE' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:303]
+ERROR: [Synth 8-448] named port connection 'UBGPI' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:304]
+ERROR: [Synth 8-448] named port connection 'UBINTR' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:305]
+ERROR: [Synth 8-448] named port connection 'UBIOLMBRST' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:306]
+ERROR: [Synth 8-448] named port connection 'UBMBRST' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:307]
+ERROR: [Synth 8-448] named port connection 'UBMDMCAPTURE' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:308]
+ERROR: [Synth 8-448] named port connection 'UBMDMDBGRST' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:309]
+ERROR: [Synth 8-448] named port connection 'UBMDMDBGUPDATE' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:310]
+ERROR: [Synth 8-448] named port connection 'UBMDMREGEN' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:311]
+ERROR: [Synth 8-448] named port connection 'UBMDMSHIFT' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:312]
+ERROR: [Synth 8-448] named port connection 'UBMDMSYSRST' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:313]
+ERROR: [Synth 8-448] named port connection 'UBMDMTCK' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:314]
+ERROR: [Synth 8-448] named port connection 'UBMDMTDI' does not exist for instance 'u_gthe4_common' of module 'GTHE4_COMMON' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:315]
+ERROR: [Synth 8-6156] failed synthesizing module 'pma_qpll_wrapper' [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:16]
+ERROR: [Synth 8-6156] failed synthesizing module 'pma_gtys_wrapper' [C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv:20]
+ERROR: [Synth 8-6156] failed synthesizing module 'pcs_pma_wrapper' [C:/work/MAC_10G/rtl/pcs/pcs_pma_wrapper.sv:9]
+ERROR: [Synth 8-6156] failed synthesizing module 'mac_10g_top' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:35]
+---------------------------------------------------------------------------------
+Finished RTL Elaboration : Time (s): cpu = 00:00:04 ; elapsed = 00:00:04 . Memory (MB): peak = 1896.078 ; gain = 256.945
+---------------------------------------------------------------------------------
+RTL Elaboration failed
+INFO: [Common 17-83] Releasing license: Synthesis
+59 Infos, 21 Warnings, 0 Critical Warnings and 28 Errors encountered.
+synth_design failed
+ERROR: [Common 17-69] Command failed: Synthesis failed - please see the console or run log file for details
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 23:07:51 2026...
+[Wed Aug 12 23:07:53 2026] synth_1 finished
+WARNING: [Vivado 12-8222] Failed run(s) : 'synth_1'
+wait_on_run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:20 . Memory (MB): peak = 1126.281 ; gain = 0.000
+# set synth_status [get_property STATUS [get_runs synth_1]]
+# puts "\[MI-057-Impl\] synth_1 status: $synth_status"
+[MI-057-Impl] synth_1 status: synth_design ERROR
+# if {![string match "*Complete*" $synth_status]} {
+#     puts "ERROR: Synthesis failed, aborting."
+#     # 复制综合日志
+#     set synth_log "$proj_dir/${proj_name}.runs/synth_1/runme.log"
+#     if {[file exists $synth_log]} {
+#         file copy -force $synth_log $report_dir/synth_runme.log
+#     }
+#     close_project
+#     exit 1
+# }
+ERROR: Synthesis failed, aborting.
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 23:07:53 2026...

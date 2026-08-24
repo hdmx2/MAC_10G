@@ -1,0 +1,8 @@
+0.7
+2020.2
+Nov 18 2020
+09:47:47
+C:/work/MAC_10G/rtl/interface/axi_lite_if.sv,1786543490,systemVerilog,,C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv,,axi_lite_if,,uvm,,,,,,
+C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv,1786543439,systemVerilog,C:/work/MAC_10G/rtl/interface/axi_lite_if.sv;C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv,C:/work/MAC_10G/rtl/interface/axi_lite_if.sv,,$unit_mac_10g_pkg_sv;mac_10g_pkg,,uvm,,,,,,
+C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv,1786545876,systemVerilog,,,,tb_axi_lite_mi056,,uvm,,,,,,
+C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim/glbl.v,1605673889,verilog,,,,glbl,,uvm,,,,,,

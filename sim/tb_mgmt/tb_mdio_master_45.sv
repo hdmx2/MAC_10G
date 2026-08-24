@@ -22,6 +22,11 @@ module tb_mdio_master_45;
     logic [15:0] wr_data;
     logic        clause45_en;
 
+    // MI-060-G fix: mdio_master_45 ports added in MI-048-C were undeclared,
+    //   causing VRFC 10-2996 "wr_protect_en_i not found for implicit .*".
+    logic        wr_protect_en_i;   // write-protect enable (1 = block writes)
+    logic        wr_denied_o;       // write denied indicator
+
     logic        busy, done, err;
     logic [15:0] rd_data;
 
@@ -39,7 +44,7 @@ module tb_mdio_master_45;
     always #(CLK_PERIOD/2) clk = ~clk;
 
     initial begin
-        clk = 0; rst_n = 0; cmd_valid = 0;
+        clk = 0; rst_n = 0; cmd_valid = 0; wr_protect_en_i = 0;
         repeat(5) @(posedge clk);
         rst_n = 1;
     end

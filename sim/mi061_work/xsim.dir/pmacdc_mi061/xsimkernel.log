@@ -1,0 +1,7 @@
+Running: xsim.dir/pmacdc_mi061/xsimk.exe -runall -simmode gui -wdb pmacdc_mi061.wdb -simrunnum 0 -socket 51483
+Design successfully loaded
+Design Loading Memory Usage: 11820 KB (Peak: 11820 KB)
+Design Loading CPU Usage: 31 ms
+Simulation completed
+Simulation Memory Usage: 13860 KB (Peak: 13860 KB)
+Simulation CPU Usage: 31 ms

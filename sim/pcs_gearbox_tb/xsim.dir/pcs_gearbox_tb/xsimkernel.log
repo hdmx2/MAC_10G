@@ -1,0 +1,7 @@
+Running: xsim.dir/pcs_gearbox_tb/xsimk.exe -runall -simmode gui -wdb pcs_gearbox_tb.wdb -simrunnum 0 -socket 64190
+Design successfully loaded
+Design Loading Memory Usage: 9100 KB (Peak: 9100 KB)
+Design Loading CPU Usage: 15 ms
+Simulation completed
+Simulation Memory Usage: 11132 KB (Peak: 11132 KB)
+Simulation CPU Usage: 46 ms

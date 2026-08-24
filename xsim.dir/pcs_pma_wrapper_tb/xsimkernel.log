@@ -1,0 +1,7 @@
+Running: xsim.dir/pcs_pma_wrapper_tb/xsimk.exe -runall -simmode gui -wdb pcs_pma_wrapper_tb.wdb -simrunnum 0 -socket 52021
+Design successfully loaded
+Design Loading Memory Usage: 10028 KB (Peak: 10028 KB)
+Design Loading CPU Usage: 15 ms
+Simulation completed
+Simulation Memory Usage: 12096 KB (Peak: 12096 KB)
+Simulation CPU Usage: 30 ms

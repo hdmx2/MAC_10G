@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // phy_adapt_10g_tb.sv — WBS-5-B.2 TB rebuild: 10 self-checking TC
-`timescale 1ns / 1ps
+// MI-059-C / P2-016: 移除重复 timescale 声明
 
 module phy_adapt_10g_tb;
     localparam DDR_DATA_WIDTH  = 32;
@@ -125,12 +125,14 @@ module phy_adapt_10g_tb;
         tc_done();
 
         // TC07: Idle no-data — tx_valid_o clears after pipeline drain
+        //   MI-061-B7 / CRT-201: 真实 XGMII idle = rxd=0x07070707 + rxc=4'hF
+        //   (原激励 rxc=0 在控制语义中是全数据拍, 非 idle)
         tc_start(7, "Idle no-data tx_valid_o clear");
         rx_valid_i   <= 1'b0;
         rx_data_i    <= 64'd0;
         rx_ctrl_i    <= 8'd0;
-        xgmii_rxd_i  <= 32'd0;
-        xgmii_rxc_i  <= 4'd0;
+        xgmii_rxd_i  <= 32'h07070707;
+        xgmii_rxc_i  <= 4'hF;
         repeat(50) @(posedge mac_clk);
         @(posedge mac_clk); #1;
         if (tx_valid_o !== 1'b0) tc_fail_msg("tx_valid_o still asserted after idle drain");

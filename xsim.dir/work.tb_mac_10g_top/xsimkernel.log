@@ -1,0 +1,7 @@
+Running: xsim.dir/work.tb_mac_10g_top/xsimk.exe -simmode gui -wdb work.tb_mac_10g_top.wdb -simrunnum 0 -socket 61723
+Design successfully loaded
+Design Loading Memory Usage: 11188 KB (Peak: 11188 KB)
+Design Loading CPU Usage: 0 ms
+Simulation completed
+Simulation Memory Usage: 13540 KB (Peak: 13540 KB)
+Simulation CPU Usage: 156 ms

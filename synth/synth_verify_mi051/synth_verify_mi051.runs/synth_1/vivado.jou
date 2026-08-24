@@ -1,0 +1,12 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 18:23:50 2026
+# Process ID: 1780
+# Current directory: C:/work/MAC_10G/synth/synth_verify_mi051/synth_verify_mi051.runs/synth_1
+# Command line: vivado.exe -log mac_10g_top.vds -product Vivado -mode batch -messageDb vivado.pb -notrace -source mac_10g_top.tcl
+# Log file: C:/work/MAC_10G/synth/synth_verify_mi051/synth_verify_mi051.runs/synth_1/mac_10g_top.vds
+# Journal file: C:/work/MAC_10G/synth/synth_verify_mi051/synth_verify_mi051.runs/synth_1\vivado.jou
+#-----------------------------------------------------------
+source mac_10g_top.tcl -notrace

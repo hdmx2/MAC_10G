@@ -1,0 +1,1442 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_mac_10g_mi061/xsim_script.tcl
+# xsim {tb_mac_10g_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+[DBG-XG] 445000: TX s=0 txc=ff txd=0707070707070707 | RX s=0 rxc=ff rxd=0707070707070707
+=== TC1-basic-64B ===
+[TB_SEND] Sending frame: 64 bytes
+[DBG-XG] 451000: TX s=0 txc=ff txd=0707070707070707 | RX s=0 rxc=ff rxd=0707070707070707
+[DBG-TX] 458000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-XG] 458000: TX s=1 txc=01 txd=d5555555555555fb | RX s=0 rxc=01 rxd=d5555555555555fb
+[DBG-RX] 464000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-XG] 464000: TX s=1 txc=01 txd=d5555555555555fb | RX s=1 rxc=01 rxd=d5555555555555fb
+[DBG-TX] 470000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-XG] 470000: TX s=2 txc=00 txd=addeffffffffffff | RX s=1 rxc=00 rxd=addeffffffffffff
+[DBG-RX-TRANS] 470000: direct rxd=addeffffffffffff rxc=00 state=1
+[TB_RECV-BEAT] 470000: tdata=addeffffffffffff tkeep=ff tlast=0
+[DBG-RX] 477000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-XG] 477000: TX s=2 txc=00 txd=65640008fecaefbe | RX s=2 rxc=00 rxd=65640008fecaefbe
+[DBG-RX-STAB] 477000: rxd=65640008fecaefbe rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 477000: tdata=65640008fecaefbe tkeep=ff tlast=0
+[DBG-XG] 483000: TX s=2 txc=00 txd=6d6c6b6a69686766 | RX s=2 rxc=00 rxd=6d6c6b6a69686766
+[DBG-RX-STAB] 483000: rxd=6d6c6b6a69686766 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 483000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-XG] 490000: TX s=2 txc=00 txd=7574737271706f6e | RX s=2 rxc=00 rxd=7574737271706f6e
+[DBG-RX-STAB] 490000: rxd=7574737271706f6e rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 490000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-XG] 496000: TX s=2 txc=00 txd=7d7c7b7a79787776 | RX s=2 rxc=00 rxd=7d7c7b7a79787776
+[DBG-RX-STAB] 496000: rxd=7d7c7b7a79787776 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 496000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-XG] 502000: TX s=2 txc=00 txd=8584838281807f7e | RX s=2 rxc=00 rxd=8584838281807f7e
+[DBG-RX-STAB] 502000: rxd=8584838281807f7e rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 502000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-XG] 509000: TX s=2 txc=00 txd=8d8c8b8a89888786 | RX s=2 rxc=00 rxd=8d8c8b8a89888786
+[DBG-RX-STAB] 509000: rxd=8d8c8b8a89888786 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 509000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-XG] 515000: TX s=2 txc=00 txd=9594939291908f8e | RX s=2 rxc=00 rxd=9594939291908f8e
+[DBG-RX-STAB] 515000: rxd=9594939291908f8e rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 515000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-TX] 522000: ST_DATA → ST_FCS  (byte_cnt=56, frame_valid=0)
+[DBG-XG] 522000: TX s=3 txc=f0 txd=070707078d4bb3c0 | RX s=2 rxc=f0 rxd=070707078d4bb3c0
+[DBG-RX-STAB] 522000: rxd=070707078d4bb3c0 rxc=f0 byte_cnt=64
+[TB_RECV] Received frame: 64 bytes
+[DBG-TX] 528000: ST_FCS → ST_IFG  (byte_cnt=60, frame_valid=0)
+[DBG-XG] 528000: TX s=4 txc=ff txd=0707070707070707 | RX s=2 rxc=ff rxd=0707070707070707
+[DBG-RX] 534000: ST_DATA → ST_CHECK  (byte_cnt=72, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-XG] 534000: TX s=4 txc=ff txd=0707070707070707 | RX s=3 rxc=ff rxd=0707070707070707
+[DBG-RX] 541000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-TC1] tx_len=64 rlen=64 | rx_buf[0:15] = ff ff ff ff ff ff de ad be ef ca fe 08 00 64 65 
+[DBG-TC1] rx_buf[48:71] = 86 87 88 89 8a 8b 8c 8d 8e 8f 90 91 92 93 94 95 xx xx xx xx xx xx xx xx 
+[DBG-TC1] tx_buf[0:15] = ff ff ff ff ff ff de ad be ef ca fe 08 00 64 65 
+[TC1-basic-64B] TC-1: PASS
+=== TC2-max-1518B ===
+[TB_SEND] Sending frame: 1518 bytes
+[DBG-TX] 605000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 611000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 618000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 624000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 624000: direct rxd=0a00fecaefbeadde rxc=00 state=1
+[TB_RECV-BEAT] 624000: tdata=0a00fecaefbeadde tkeep=ff tlast=0
+[DBG-RX] 630000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 630000: rxd=c9c800080e0d0c0b rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 630000: tdata=c9c800080e0d0c0b tkeep=ff tlast=0
+[DBG-RX-STAB] 637000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 637000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 643000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 643000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 650000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 650000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 656000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 656000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 662000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 662000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 669000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 669000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 675000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 675000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 682000: rxd=0908070605040302 rxc=00 byte_cnt=72
+[TB_RECV-BEAT] 682000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 688000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=80
+[TB_RECV-BEAT] 688000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 694000: rxd=1918171615141312 rxc=00 byte_cnt=88
+[TB_RECV-BEAT] 694000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 701000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=96
+[TB_RECV-BEAT] 701000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 707000: rxd=2928272625242322 rxc=00 byte_cnt=104
+[TB_RECV-BEAT] 707000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 714000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=112
+[TB_RECV-BEAT] 714000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 720000: rxd=3938373635343332 rxc=00 byte_cnt=120
+[TB_RECV-BEAT] 720000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 726000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=128
+[TB_RECV-BEAT] 726000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 733000: rxd=4948474645444342 rxc=00 byte_cnt=136
+[TB_RECV-BEAT] 733000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 739000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=144
+[TB_RECV-BEAT] 739000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 746000: rxd=5958575655545352 rxc=00 byte_cnt=152
+[TB_RECV-BEAT] 746000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 752000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=160
+[TB_RECV-BEAT] 752000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 758000: rxd=6968676665646362 rxc=00 byte_cnt=168
+[TB_RECV-BEAT] 758000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 765000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=176
+[TB_RECV-BEAT] 765000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 771000: rxd=7978777675747372 rxc=00 byte_cnt=184
+[TB_RECV-BEAT] 771000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 778000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=192
+[TB_RECV-BEAT] 778000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 784000: rxd=8988878685848382 rxc=00 byte_cnt=200
+[TB_RECV-BEAT] 784000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 790000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=208
+[TB_RECV-BEAT] 790000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 797000: rxd=9998979695949392 rxc=00 byte_cnt=216
+[TB_RECV-BEAT] 797000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 803000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=224
+[TB_RECV-BEAT] 803000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 810000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=232
+[TB_RECV-BEAT] 810000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 816000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=240
+[TB_RECV-BEAT] 816000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 822000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=248
+[TB_RECV-BEAT] 822000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 829000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=256
+[TB_RECV-BEAT] 829000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 835000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=264
+[TB_RECV-BEAT] 835000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 842000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=272
+[TB_RECV-BEAT] 842000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 848000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=280
+[TB_RECV-BEAT] 848000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 854000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=288
+[TB_RECV-BEAT] 854000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 861000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=296
+[TB_RECV-BEAT] 861000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 867000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=304
+[TB_RECV-BEAT] 867000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 874000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=312
+[TB_RECV-BEAT] 874000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 880000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=320
+[TB_RECV-BEAT] 880000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 886000: rxd=0908070605040302 rxc=00 byte_cnt=328
+[TB_RECV-BEAT] 886000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 893000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=336
+[TB_RECV-BEAT] 893000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 899000: rxd=1918171615141312 rxc=00 byte_cnt=344
+[TB_RECV-BEAT] 899000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 906000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=352
+[TB_RECV-BEAT] 906000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 912000: rxd=2928272625242322 rxc=00 byte_cnt=360
+[TB_RECV-BEAT] 912000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 918000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=368
+[TB_RECV-BEAT] 918000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 925000: rxd=3938373635343332 rxc=00 byte_cnt=376
+[TB_RECV-BEAT] 925000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 931000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=384
+[TB_RECV-BEAT] 931000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 938000: rxd=4948474645444342 rxc=00 byte_cnt=392
+[TB_RECV-BEAT] 938000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 944000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=400
+[TB_RECV-BEAT] 944000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 950000: rxd=5958575655545352 rxc=00 byte_cnt=408
+[TB_RECV-BEAT] 950000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 957000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=416
+[TB_RECV-BEAT] 957000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 963000: rxd=6968676665646362 rxc=00 byte_cnt=424
+[TB_RECV-BEAT] 963000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 970000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=432
+[TB_RECV-BEAT] 970000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 976000: rxd=7978777675747372 rxc=00 byte_cnt=440
+[TB_RECV-BEAT] 976000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 982000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=448
+[TB_RECV-BEAT] 982000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 989000: rxd=8988878685848382 rxc=00 byte_cnt=456
+[TB_RECV-BEAT] 989000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 995000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=464
+[TB_RECV-BEAT] 995000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 1002000: rxd=9998979695949392 rxc=00 byte_cnt=472
+[TB_RECV-BEAT] 1002000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 1008000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=480
+[TB_RECV-BEAT] 1008000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 1014000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=488
+[TB_RECV-BEAT] 1014000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1021000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=496
+[TB_RECV-BEAT] 1021000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 1027000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=504
+[TB_RECV-BEAT] 1027000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1034000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=512
+[TB_RECV-BEAT] 1034000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 1040000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=520
+[TB_RECV-BEAT] 1040000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1046000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=528
+[TB_RECV-BEAT] 1046000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 1053000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=536
+[TB_RECV-BEAT] 1053000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1059000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=544
+[TB_RECV-BEAT] 1059000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 1066000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=552
+[TB_RECV-BEAT] 1066000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1072000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=560
+[TB_RECV-BEAT] 1072000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 1078000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=568
+[TB_RECV-BEAT] 1078000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1085000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=576
+[TB_RECV-BEAT] 1085000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 1091000: rxd=0908070605040302 rxc=00 byte_cnt=584
+[TB_RECV-BEAT] 1091000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 1098000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=592
+[TB_RECV-BEAT] 1098000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 1104000: rxd=1918171615141312 rxc=00 byte_cnt=600
+[TB_RECV-BEAT] 1104000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 1110000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=608
+[TB_RECV-BEAT] 1110000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 1117000: rxd=2928272625242322 rxc=00 byte_cnt=616
+[TB_RECV-BEAT] 1117000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 1123000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=624
+[TB_RECV-BEAT] 1123000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 1130000: rxd=3938373635343332 rxc=00 byte_cnt=632
+[TB_RECV-BEAT] 1130000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 1136000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=640
+[TB_RECV-BEAT] 1136000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 1142000: rxd=4948474645444342 rxc=00 byte_cnt=648
+[TB_RECV-BEAT] 1142000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 1149000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=656
+[TB_RECV-BEAT] 1149000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 1155000: rxd=5958575655545352 rxc=00 byte_cnt=664
+[TB_RECV-BEAT] 1155000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 1162000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=672
+[TB_RECV-BEAT] 1162000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 1168000: rxd=6968676665646362 rxc=00 byte_cnt=680
+[TB_RECV-BEAT] 1168000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 1174000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=688
+[TB_RECV-BEAT] 1174000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 1181000: rxd=7978777675747372 rxc=00 byte_cnt=696
+[TB_RECV-BEAT] 1181000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 1187000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=704
+[TB_RECV-BEAT] 1187000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 1194000: rxd=8988878685848382 rxc=00 byte_cnt=712
+[TB_RECV-BEAT] 1194000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 1200000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=720
+[TB_RECV-BEAT] 1200000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 1206000: rxd=9998979695949392 rxc=00 byte_cnt=728
+[TB_RECV-BEAT] 1206000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 1213000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=736
+[TB_RECV-BEAT] 1213000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 1219000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=744
+[TB_RECV-BEAT] 1219000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1226000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=752
+[TB_RECV-BEAT] 1226000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 1232000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=760
+[TB_RECV-BEAT] 1232000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1238000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=768
+[TB_RECV-BEAT] 1238000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 1245000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=776
+[TB_RECV-BEAT] 1245000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1251000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=784
+[TB_RECV-BEAT] 1251000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 1258000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=792
+[TB_RECV-BEAT] 1258000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1264000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=800
+[TB_RECV-BEAT] 1264000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 1270000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=808
+[TB_RECV-BEAT] 1270000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1277000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=816
+[TB_RECV-BEAT] 1277000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 1283000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=824
+[TB_RECV-BEAT] 1283000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1290000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=832
+[TB_RECV-BEAT] 1290000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 1296000: rxd=0908070605040302 rxc=00 byte_cnt=840
+[TB_RECV-BEAT] 1296000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 1302000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=848
+[TB_RECV-BEAT] 1302000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 1309000: rxd=1918171615141312 rxc=00 byte_cnt=856
+[TB_RECV-BEAT] 1309000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 1315000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=864
+[TB_RECV-BEAT] 1315000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 1322000: rxd=2928272625242322 rxc=00 byte_cnt=872
+[TB_RECV-BEAT] 1322000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 1328000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=880
+[TB_RECV-BEAT] 1328000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 1334000: rxd=3938373635343332 rxc=00 byte_cnt=888
+[TB_RECV-BEAT] 1334000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 1341000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=896
+[TB_RECV-BEAT] 1341000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 1347000: rxd=4948474645444342 rxc=00 byte_cnt=904
+[TB_RECV-BEAT] 1347000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 1354000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=912
+[TB_RECV-BEAT] 1354000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 1360000: rxd=5958575655545352 rxc=00 byte_cnt=920
+[TB_RECV-BEAT] 1360000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 1366000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=928
+[TB_RECV-BEAT] 1366000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 1373000: rxd=6968676665646362 rxc=00 byte_cnt=936
+[TB_RECV-BEAT] 1373000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 1379000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=944
+[TB_RECV-BEAT] 1379000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 1386000: rxd=7978777675747372 rxc=00 byte_cnt=952
+[TB_RECV-BEAT] 1386000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 1392000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=960
+[TB_RECV-BEAT] 1392000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 1398000: rxd=8988878685848382 rxc=00 byte_cnt=968
+[TB_RECV-BEAT] 1398000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 1405000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=976
+[TB_RECV-BEAT] 1405000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 1411000: rxd=9998979695949392 rxc=00 byte_cnt=984
+[TB_RECV-BEAT] 1411000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 1418000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=992
+[TB_RECV-BEAT] 1418000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 1424000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=1000
+[TB_RECV-BEAT] 1424000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1430000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=1008
+[TB_RECV-BEAT] 1430000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 1437000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=1016
+[TB_RECV-BEAT] 1437000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1443000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=1024
+[TB_RECV-BEAT] 1443000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 1450000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=1032
+[TB_RECV-BEAT] 1450000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1456000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=1040
+[TB_RECV-BEAT] 1456000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 1462000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=1048
+[TB_RECV-BEAT] 1462000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1469000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=1056
+[TB_RECV-BEAT] 1469000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 1475000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=1064
+[TB_RECV-BEAT] 1475000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1482000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=1072
+[TB_RECV-BEAT] 1482000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 1488000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=1080
+[TB_RECV-BEAT] 1488000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1494000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=1088
+[TB_RECV-BEAT] 1494000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 1501000: rxd=0908070605040302 rxc=00 byte_cnt=1096
+[TB_RECV-BEAT] 1501000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 1507000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=1104
+[TB_RECV-BEAT] 1507000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 1514000: rxd=1918171615141312 rxc=00 byte_cnt=1112
+[TB_RECV-BEAT] 1514000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 1520000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=1120
+[TB_RECV-BEAT] 1520000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 1526000: rxd=2928272625242322 rxc=00 byte_cnt=1128
+[TB_RECV-BEAT] 1526000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 1533000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=1136
+[TB_RECV-BEAT] 1533000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 1539000: rxd=3938373635343332 rxc=00 byte_cnt=1144
+[TB_RECV-BEAT] 1539000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 1546000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=1152
+[TB_RECV-BEAT] 1546000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 1552000: rxd=4948474645444342 rxc=00 byte_cnt=1160
+[TB_RECV-BEAT] 1552000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 1558000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=1168
+[TB_RECV-BEAT] 1558000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 1565000: rxd=5958575655545352 rxc=00 byte_cnt=1176
+[TB_RECV-BEAT] 1565000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 1571000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=1184
+[TB_RECV-BEAT] 1571000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 1578000: rxd=6968676665646362 rxc=00 byte_cnt=1192
+[TB_RECV-BEAT] 1578000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 1584000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=1200
+[TB_RECV-BEAT] 1584000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 1590000: rxd=7978777675747372 rxc=00 byte_cnt=1208
+[TB_RECV-BEAT] 1590000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 1597000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=1216
+[TB_RECV-BEAT] 1597000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 1603000: rxd=8988878685848382 rxc=00 byte_cnt=1224
+[TB_RECV-BEAT] 1603000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 1610000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=1232
+[TB_RECV-BEAT] 1610000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 1616000: rxd=9998979695949392 rxc=00 byte_cnt=1240
+[TB_RECV-BEAT] 1616000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 1622000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=1248
+[TB_RECV-BEAT] 1622000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 1629000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=1256
+[TB_RECV-BEAT] 1629000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1635000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=1264
+[TB_RECV-BEAT] 1635000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 1642000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=1272
+[TB_RECV-BEAT] 1642000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1648000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=1280
+[TB_RECV-BEAT] 1648000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 1654000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=1288
+[TB_RECV-BEAT] 1654000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1661000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=1296
+[TB_RECV-BEAT] 1661000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 1667000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=1304
+[TB_RECV-BEAT] 1667000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1674000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=1312
+[TB_RECV-BEAT] 1674000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 1680000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=1320
+[TB_RECV-BEAT] 1680000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1686000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=1328
+[TB_RECV-BEAT] 1686000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 1693000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=1336
+[TB_RECV-BEAT] 1693000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 1699000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=1344
+[TB_RECV-BEAT] 1699000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 1706000: rxd=0908070605040302 rxc=00 byte_cnt=1352
+[TB_RECV-BEAT] 1706000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 1712000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=1360
+[TB_RECV-BEAT] 1712000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 1718000: rxd=1918171615141312 rxc=00 byte_cnt=1368
+[TB_RECV-BEAT] 1718000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 1725000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=1376
+[TB_RECV-BEAT] 1725000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 1731000: rxd=2928272625242322 rxc=00 byte_cnt=1384
+[TB_RECV-BEAT] 1731000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 1738000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=1392
+[TB_RECV-BEAT] 1738000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 1744000: rxd=3938373635343332 rxc=00 byte_cnt=1400
+[TB_RECV-BEAT] 1744000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 1750000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=1408
+[TB_RECV-BEAT] 1750000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 1757000: rxd=4948474645444342 rxc=00 byte_cnt=1416
+[TB_RECV-BEAT] 1757000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 1763000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=1424
+[TB_RECV-BEAT] 1763000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 1770000: rxd=5958575655545352 rxc=00 byte_cnt=1432
+[TB_RECV-BEAT] 1770000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 1776000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=1440
+[TB_RECV-BEAT] 1776000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 1782000: rxd=6968676665646362 rxc=00 byte_cnt=1448
+[TB_RECV-BEAT] 1782000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 1789000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=1456
+[TB_RECV-BEAT] 1789000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 1795000: rxd=7978777675747372 rxc=00 byte_cnt=1464
+[TB_RECV-BEAT] 1795000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 1802000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=1472
+[TB_RECV-BEAT] 1802000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 1808000: rxd=8988878685848382 rxc=00 byte_cnt=1480
+[TB_RECV-BEAT] 1808000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 1814000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=1488
+[TB_RECV-BEAT] 1814000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 1821000: rxd=9998979695949392 rxc=00 byte_cnt=1496
+[TB_RECV-BEAT] 1821000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 1827000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=1504
+[TB_RECV-BEAT] 1827000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 1834000: rxd=a1a0a7a6a5a4a3a2 rxc=c0 byte_cnt=1512
+[TB_RECV] Received frame: 1512 bytes
+[DBG-TX] 1840000: ST_DATA → ST_FCS  (byte_cnt=1512, frame_valid=0)
+[DBG-TX] 1846000: ST_FCS → ST_IFG  (byte_cnt=1516, frame_valid=0)
+[DBG-RX] 1846000: ST_DATA → ST_DROP  (byte_cnt=1520, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 1853000: ST_DROP → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TC2-max-1518B] TC-2: FAIL — length mismatch: tx=1518 rx=1512
+=== TC3-min-64B ===
+[TB_SEND] Sending frame: 60 bytes
+[DBG-TX] 1923000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 1930000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 1936000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 1942000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 1942000: direct rxd=0b0a060504030201 rxc=00 state=1
+[TB_RECV-BEAT] 1942000: tdata=0b0a060504030201 tkeep=ff tlast=0
+[DBG-RX] 1949000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 1949000: rxd=3332b5880f0e0d0c rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 1949000: tdata=3332b5880f0e0d0c tkeep=ff tlast=0
+[DBG-RX-STAB] 1955000: rxd=3b3a393837363534 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 1955000: tdata=3b3a393837363534 tkeep=ff tlast=0
+[DBG-RX-STAB] 1962000: rxd=434241403f3e3d3c rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 1962000: tdata=434241403f3e3d3c tkeep=ff tlast=0
+[DBG-RX-STAB] 1968000: rxd=4b4a494847464544 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 1968000: tdata=4b4a494847464544 tkeep=ff tlast=0
+[DBG-RX-STAB] 1974000: rxd=535251504f4e4d4c rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 1974000: tdata=535251504f4e4d4c tkeep=ff tlast=0
+[DBG-RX-STAB] 1981000: rxd=5b5a595857565554 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 1981000: tdata=5b5a595857565554 tkeep=ff tlast=0
+[DBG-RX-STAB] 1987000: rxd=5b5a59585f5e5d5c rxc=f0 byte_cnt=56
+[TB_RECV] Received frame: 56 bytes
+[DBG-TX] 1994000: ST_DATA → ST_FCS  (byte_cnt=56, frame_valid=0)
+[DBG-RX-STAB] 1994000: rxd=070707075d5d4022 rxc=f0 byte_cnt=64
+[DBG-TX] 2000000: ST_FCS → ST_IFG  (byte_cnt=60, frame_valid=0)
+[DBG-RX] 2006000: ST_DATA → ST_CHECK  (byte_cnt=72, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 2013000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[CMP] MISMATCH at byte 56: tx=5c rx=f2
+[TC3-min-64B] TC-3: FAIL — data mismatch
+=== TC4-B2Bx5 ===
+[TB_SEND] Sending frame: 114 bytes
+[DBG-TX] 2077000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 2083000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 2090000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 2096000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 2096000: direct rxd=110000eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 2096000: tdata=110000eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 2102000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 2102000: rxd=0100000855443322 rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 2102000: tdata=0100000855443322 tkeep=ff tlast=0
+[DBG-RX-STAB] 2109000: rxd=0908070605040302 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 2109000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 2115000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 2115000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 2122000: rxd=1918171615141312 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 2122000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 2128000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 2128000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 2134000: rxd=2928272625242322 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 2134000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 2141000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 2141000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 2147000: rxd=3938373635343332 rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 2147000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 2154000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=72
+[TB_RECV-BEAT] 2154000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 2160000: rxd=4948474645444342 rxc=00 byte_cnt=80
+[TB_RECV-BEAT] 2160000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 2166000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=88
+[TB_RECV-BEAT] 2166000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 2173000: rxd=5958575655545352 rxc=00 byte_cnt=96
+[TB_RECV-BEAT] 2173000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 2179000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=104
+[TB_RECV-BEAT] 2179000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 2186000: rxd=61605f5e5d5c6362 rxc=fc byte_cnt=112
+[TB_RECV] Received frame: 112 bytes
+[DBG-TX] 2192000: ST_DATA → ST_FCS  (byte_cnt=112, frame_valid=0)
+[DBG-RX-STAB] 2192000: rxd=07070707df5d4bbf rxc=f0 byte_cnt=120
+[DBG-TX] 2198000: ST_FCS → ST_IFG  (byte_cnt=116, frame_valid=0)
+[DBG-RX] 2205000: ST_DATA → ST_CHECK  (byte_cnt=128, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 2211000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[B2B] Frame 0 len mismatch: tx=114 rx=112
+[TB_SEND] Sending frame: 389 bytes
+[DBG-TX] 2275000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 2282000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 2288000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 2294000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 2294000: direct rxd=110001eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 2294000: tdata=110001eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 2301000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 2301000: rxd=3332000855443322 rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 2301000: tdata=3332000855443322 tkeep=ff tlast=0
+[DBG-RX-STAB] 2307000: rxd=3b3a393837363534 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 2307000: tdata=3b3a393837363534 tkeep=ff tlast=0
+[DBG-RX-STAB] 2314000: rxd=434241403f3e3d3c rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 2314000: tdata=434241403f3e3d3c tkeep=ff tlast=0
+[DBG-RX-STAB] 2320000: rxd=4b4a494847464544 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 2320000: tdata=4b4a494847464544 tkeep=ff tlast=0
+[DBG-RX-STAB] 2326000: rxd=535251504f4e4d4c rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 2326000: tdata=535251504f4e4d4c tkeep=ff tlast=0
+[DBG-RX-STAB] 2333000: rxd=5b5a595857565554 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 2333000: tdata=5b5a595857565554 tkeep=ff tlast=0
+[DBG-RX-STAB] 2339000: rxd=636261605f5e5d5c rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 2339000: tdata=636261605f5e5d5c tkeep=ff tlast=0
+[DBG-RX-STAB] 2346000: rxd=6b6a696867666564 rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 2346000: tdata=6b6a696867666564 tkeep=ff tlast=0
+[DBG-RX-STAB] 2352000: rxd=737271706f6e6d6c rxc=00 byte_cnt=72
+[TB_RECV-BEAT] 2352000: tdata=737271706f6e6d6c tkeep=ff tlast=0
+[DBG-RX-STAB] 2358000: rxd=7b7a797877767574 rxc=00 byte_cnt=80
+[TB_RECV-BEAT] 2358000: tdata=7b7a797877767574 tkeep=ff tlast=0
+[DBG-RX-STAB] 2365000: rxd=838281807f7e7d7c rxc=00 byte_cnt=88
+[TB_RECV-BEAT] 2365000: tdata=838281807f7e7d7c tkeep=ff tlast=0
+[DBG-RX-STAB] 2371000: rxd=8b8a898887868584 rxc=00 byte_cnt=96
+[TB_RECV-BEAT] 2371000: tdata=8b8a898887868584 tkeep=ff tlast=0
+[DBG-RX-STAB] 2378000: rxd=939291908f8e8d8c rxc=00 byte_cnt=104
+[TB_RECV-BEAT] 2378000: tdata=939291908f8e8d8c tkeep=ff tlast=0
+[DBG-RX-STAB] 2384000: rxd=9b9a999897969594 rxc=00 byte_cnt=112
+[TB_RECV-BEAT] 2384000: tdata=9b9a999897969594 tkeep=ff tlast=0
+[DBG-RX-STAB] 2390000: rxd=a3a2a1a09f9e9d9c rxc=00 byte_cnt=120
+[TB_RECV-BEAT] 2390000: tdata=a3a2a1a09f9e9d9c tkeep=ff tlast=0
+[DBG-RX-STAB] 2397000: rxd=abaaa9a8a7a6a5a4 rxc=00 byte_cnt=128
+[TB_RECV-BEAT] 2397000: tdata=abaaa9a8a7a6a5a4 tkeep=ff tlast=0
+[DBG-RX-STAB] 2403000: rxd=b3b2b1b0afaeadac rxc=00 byte_cnt=136
+[TB_RECV-BEAT] 2403000: tdata=b3b2b1b0afaeadac tkeep=ff tlast=0
+[DBG-RX-STAB] 2410000: rxd=bbbab9b8b7b6b5b4 rxc=00 byte_cnt=144
+[TB_RECV-BEAT] 2410000: tdata=bbbab9b8b7b6b5b4 tkeep=ff tlast=0
+[DBG-RX-STAB] 2416000: rxd=c3c2c1c0bfbebdbc rxc=00 byte_cnt=152
+[TB_RECV-BEAT] 2416000: tdata=c3c2c1c0bfbebdbc tkeep=ff tlast=0
+[DBG-RX-STAB] 2422000: rxd=cbcac9c8c7c6c5c4 rxc=00 byte_cnt=160
+[TB_RECV-BEAT] 2422000: tdata=cbcac9c8c7c6c5c4 tkeep=ff tlast=0
+[DBG-RX-STAB] 2429000: rxd=d3d2d1d0cfcecdcc rxc=00 byte_cnt=168
+[TB_RECV-BEAT] 2429000: tdata=d3d2d1d0cfcecdcc tkeep=ff tlast=0
+[DBG-RX-STAB] 2435000: rxd=dbdad9d8d7d6d5d4 rxc=00 byte_cnt=176
+[TB_RECV-BEAT] 2435000: tdata=dbdad9d8d7d6d5d4 tkeep=ff tlast=0
+[DBG-RX-STAB] 2442000: rxd=e3e2e1e0dfdedddc rxc=00 byte_cnt=184
+[TB_RECV-BEAT] 2442000: tdata=e3e2e1e0dfdedddc tkeep=ff tlast=0
+[DBG-RX-STAB] 2448000: rxd=ebeae9e8e7e6e5e4 rxc=00 byte_cnt=192
+[TB_RECV-BEAT] 2448000: tdata=ebeae9e8e7e6e5e4 tkeep=ff tlast=0
+[DBG-RX-STAB] 2454000: rxd=f3f2f1f0efeeedec rxc=00 byte_cnt=200
+[TB_RECV-BEAT] 2454000: tdata=f3f2f1f0efeeedec tkeep=ff tlast=0
+[DBG-RX-STAB] 2461000: rxd=fbfaf9f8f7f6f5f4 rxc=00 byte_cnt=208
+[TB_RECV-BEAT] 2461000: tdata=fbfaf9f8f7f6f5f4 tkeep=ff tlast=0
+[DBG-RX-STAB] 2467000: rxd=03020100fffefdfc rxc=00 byte_cnt=216
+[TB_RECV-BEAT] 2467000: tdata=03020100fffefdfc tkeep=ff tlast=0
+[DBG-RX-STAB] 2474000: rxd=0b0a090807060504 rxc=00 byte_cnt=224
+[TB_RECV-BEAT] 2474000: tdata=0b0a090807060504 tkeep=ff tlast=0
+[DBG-RX-STAB] 2480000: rxd=131211100f0e0d0c rxc=00 byte_cnt=232
+[TB_RECV-BEAT] 2480000: tdata=131211100f0e0d0c tkeep=ff tlast=0
+[DBG-RX-STAB] 2486000: rxd=1b1a191817161514 rxc=00 byte_cnt=240
+[TB_RECV-BEAT] 2486000: tdata=1b1a191817161514 tkeep=ff tlast=0
+[DBG-RX-STAB] 2493000: rxd=232221201f1e1d1c rxc=00 byte_cnt=248
+[TB_RECV-BEAT] 2493000: tdata=232221201f1e1d1c tkeep=ff tlast=0
+[DBG-RX-STAB] 2499000: rxd=2b2a292827262524 rxc=00 byte_cnt=256
+[TB_RECV-BEAT] 2499000: tdata=2b2a292827262524 tkeep=ff tlast=0
+[DBG-RX-STAB] 2506000: rxd=333231302f2e2d2c rxc=00 byte_cnt=264
+[TB_RECV-BEAT] 2506000: tdata=333231302f2e2d2c tkeep=ff tlast=0
+[DBG-RX-STAB] 2512000: rxd=3b3a393837363534 rxc=00 byte_cnt=272
+[TB_RECV-BEAT] 2512000: tdata=3b3a393837363534 tkeep=ff tlast=0
+[DBG-RX-STAB] 2518000: rxd=434241403f3e3d3c rxc=00 byte_cnt=280
+[TB_RECV-BEAT] 2518000: tdata=434241403f3e3d3c tkeep=ff tlast=0
+[DBG-RX-STAB] 2525000: rxd=4b4a494847464544 rxc=00 byte_cnt=288
+[TB_RECV-BEAT] 2525000: tdata=4b4a494847464544 tkeep=ff tlast=0
+[DBG-RX-STAB] 2531000: rxd=535251504f4e4d4c rxc=00 byte_cnt=296
+[TB_RECV-BEAT] 2531000: tdata=535251504f4e4d4c tkeep=ff tlast=0
+[DBG-RX-STAB] 2538000: rxd=5b5a595857565554 rxc=00 byte_cnt=304
+[TB_RECV-BEAT] 2538000: tdata=5b5a595857565554 tkeep=ff tlast=0
+[DBG-RX-STAB] 2544000: rxd=636261605f5e5d5c rxc=00 byte_cnt=312
+[TB_RECV-BEAT] 2544000: tdata=636261605f5e5d5c tkeep=ff tlast=0
+[DBG-RX-STAB] 2550000: rxd=6b6a696867666564 rxc=00 byte_cnt=320
+[TB_RECV-BEAT] 2550000: tdata=6b6a696867666564 tkeep=ff tlast=0
+[DBG-RX-STAB] 2557000: rxd=737271706f6e6d6c rxc=00 byte_cnt=328
+[TB_RECV-BEAT] 2557000: tdata=737271706f6e6d6c tkeep=ff tlast=0
+[DBG-RX-STAB] 2563000: rxd=7b7a797877767574 rxc=00 byte_cnt=336
+[TB_RECV-BEAT] 2563000: tdata=7b7a797877767574 tkeep=ff tlast=0
+[DBG-RX-STAB] 2570000: rxd=838281807f7e7d7c rxc=00 byte_cnt=344
+[TB_RECV-BEAT] 2570000: tdata=838281807f7e7d7c tkeep=ff tlast=0
+[DBG-RX-STAB] 2576000: rxd=8b8a898887868584 rxc=00 byte_cnt=352
+[TB_RECV-BEAT] 2576000: tdata=8b8a898887868584 tkeep=ff tlast=0
+[DBG-RX-STAB] 2582000: rxd=939291908f8e8d8c rxc=00 byte_cnt=360
+[TB_RECV-BEAT] 2582000: tdata=939291908f8e8d8c tkeep=ff tlast=0
+[DBG-RX-STAB] 2589000: rxd=9b9a999897969594 rxc=00 byte_cnt=368
+[TB_RECV-BEAT] 2589000: tdata=9b9a999897969594 tkeep=ff tlast=0
+[DBG-RX-STAB] 2595000: rxd=a3a2a1a09f9e9d9c rxc=00 byte_cnt=376
+[TB_RECV-BEAT] 2595000: tdata=a3a2a1a09f9e9d9c tkeep=ff tlast=0
+[DBG-RX-STAB] 2602000: rxd=a3a2a1a8a7a6a5a4 rxc=e0 byte_cnt=384
+[TB_RECV] Received frame: 384 bytes
+[DBG-TX] 2608000: ST_DATA → ST_FCS  (byte_cnt=384, frame_valid=0)
+[DBG-RX-STAB] 2608000: rxd=070707074355674f rxc=f0 byte_cnt=392
+[DBG-TX] 2614000: ST_FCS → ST_IFG  (byte_cnt=388, frame_valid=0)
+[DBG-RX] 2621000: ST_DATA → ST_CHECK  (byte_cnt=400, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 2627000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[B2B] Frame 1 len mismatch: tx=389 rx=384
+[TB_SEND] Sending frame: 664 bytes
+[DBG-TX] 2691000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 2698000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 2704000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 2710000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 2710000: direct rxd=110002eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 2710000: tdata=110002eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 2717000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 2717000: rxd=6564000855443322 rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 2717000: tdata=6564000855443322 tkeep=ff tlast=0
+[DBG-RX-STAB] 2723000: rxd=6d6c6b6a69686766 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 2723000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-RX-STAB] 2730000: rxd=7574737271706f6e rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 2730000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-RX-STAB] 2736000: rxd=7d7c7b7a79787776 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 2736000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-RX-STAB] 2742000: rxd=8584838281807f7e rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 2742000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-RX-STAB] 2749000: rxd=8d8c8b8a89888786 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 2749000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-RX-STAB] 2755000: rxd=9594939291908f8e rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 2755000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-RX-STAB] 2762000: rxd=9d9c9b9a99989796 rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 2762000: tdata=9d9c9b9a99989796 tkeep=ff tlast=0
+[DBG-RX-STAB] 2768000: rxd=a5a4a3a2a1a09f9e rxc=00 byte_cnt=72
+[TB_RECV-BEAT] 2768000: tdata=a5a4a3a2a1a09f9e tkeep=ff tlast=0
+[DBG-RX-STAB] 2774000: rxd=adacabaaa9a8a7a6 rxc=00 byte_cnt=80
+[TB_RECV-BEAT] 2774000: tdata=adacabaaa9a8a7a6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2781000: rxd=b5b4b3b2b1b0afae rxc=00 byte_cnt=88
+[TB_RECV-BEAT] 2781000: tdata=b5b4b3b2b1b0afae tkeep=ff tlast=0
+[DBG-RX-STAB] 2787000: rxd=bdbcbbbab9b8b7b6 rxc=00 byte_cnt=96
+[TB_RECV-BEAT] 2787000: tdata=bdbcbbbab9b8b7b6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2794000: rxd=c5c4c3c2c1c0bfbe rxc=00 byte_cnt=104
+[TB_RECV-BEAT] 2794000: tdata=c5c4c3c2c1c0bfbe tkeep=ff tlast=0
+[DBG-RX-STAB] 2800000: rxd=cdcccbcac9c8c7c6 rxc=00 byte_cnt=112
+[TB_RECV-BEAT] 2800000: tdata=cdcccbcac9c8c7c6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2806000: rxd=d5d4d3d2d1d0cfce rxc=00 byte_cnt=120
+[TB_RECV-BEAT] 2806000: tdata=d5d4d3d2d1d0cfce tkeep=ff tlast=0
+[DBG-RX-STAB] 2813000: rxd=dddcdbdad9d8d7d6 rxc=00 byte_cnt=128
+[TB_RECV-BEAT] 2813000: tdata=dddcdbdad9d8d7d6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2819000: rxd=e5e4e3e2e1e0dfde rxc=00 byte_cnt=136
+[TB_RECV-BEAT] 2819000: tdata=e5e4e3e2e1e0dfde tkeep=ff tlast=0
+[DBG-RX-STAB] 2826000: rxd=edecebeae9e8e7e6 rxc=00 byte_cnt=144
+[TB_RECV-BEAT] 2826000: tdata=edecebeae9e8e7e6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2832000: rxd=f5f4f3f2f1f0efee rxc=00 byte_cnt=152
+[TB_RECV-BEAT] 2832000: tdata=f5f4f3f2f1f0efee tkeep=ff tlast=0
+[DBG-RX-STAB] 2838000: rxd=fdfcfbfaf9f8f7f6 rxc=00 byte_cnt=160
+[TB_RECV-BEAT] 2838000: tdata=fdfcfbfaf9f8f7f6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2845000: rxd=050403020100fffe rxc=00 byte_cnt=168
+[TB_RECV-BEAT] 2845000: tdata=050403020100fffe tkeep=ff tlast=0
+[DBG-RX-STAB] 2851000: rxd=0d0c0b0a09080706 rxc=00 byte_cnt=176
+[TB_RECV-BEAT] 2851000: tdata=0d0c0b0a09080706 tkeep=ff tlast=0
+[DBG-RX-STAB] 2858000: rxd=1514131211100f0e rxc=00 byte_cnt=184
+[TB_RECV-BEAT] 2858000: tdata=1514131211100f0e tkeep=ff tlast=0
+[DBG-RX-STAB] 2864000: rxd=1d1c1b1a19181716 rxc=00 byte_cnt=192
+[TB_RECV-BEAT] 2864000: tdata=1d1c1b1a19181716 tkeep=ff tlast=0
+[DBG-RX-STAB] 2870000: rxd=2524232221201f1e rxc=00 byte_cnt=200
+[TB_RECV-BEAT] 2870000: tdata=2524232221201f1e tkeep=ff tlast=0
+[DBG-RX-STAB] 2877000: rxd=2d2c2b2a29282726 rxc=00 byte_cnt=208
+[TB_RECV-BEAT] 2877000: tdata=2d2c2b2a29282726 tkeep=ff tlast=0
+[DBG-RX-STAB] 2883000: rxd=3534333231302f2e rxc=00 byte_cnt=216
+[TB_RECV-BEAT] 2883000: tdata=3534333231302f2e tkeep=ff tlast=0
+[DBG-RX-STAB] 2890000: rxd=3d3c3b3a39383736 rxc=00 byte_cnt=224
+[TB_RECV-BEAT] 2890000: tdata=3d3c3b3a39383736 tkeep=ff tlast=0
+[DBG-RX-STAB] 2896000: rxd=4544434241403f3e rxc=00 byte_cnt=232
+[TB_RECV-BEAT] 2896000: tdata=4544434241403f3e tkeep=ff tlast=0
+[DBG-RX-STAB] 2902000: rxd=4d4c4b4a49484746 rxc=00 byte_cnt=240
+[TB_RECV-BEAT] 2902000: tdata=4d4c4b4a49484746 tkeep=ff tlast=0
+[DBG-RX-STAB] 2909000: rxd=5554535251504f4e rxc=00 byte_cnt=248
+[TB_RECV-BEAT] 2909000: tdata=5554535251504f4e tkeep=ff tlast=0
+[DBG-RX-STAB] 2915000: rxd=5d5c5b5a59585756 rxc=00 byte_cnt=256
+[TB_RECV-BEAT] 2915000: tdata=5d5c5b5a59585756 tkeep=ff tlast=0
+[DBG-RX-STAB] 2922000: rxd=6564636261605f5e rxc=00 byte_cnt=264
+[TB_RECV-BEAT] 2922000: tdata=6564636261605f5e tkeep=ff tlast=0
+[DBG-RX-STAB] 2928000: rxd=6d6c6b6a69686766 rxc=00 byte_cnt=272
+[TB_RECV-BEAT] 2928000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-RX-STAB] 2934000: rxd=7574737271706f6e rxc=00 byte_cnt=280
+[TB_RECV-BEAT] 2934000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-RX-STAB] 2941000: rxd=7d7c7b7a79787776 rxc=00 byte_cnt=288
+[TB_RECV-BEAT] 2941000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-RX-STAB] 2947000: rxd=8584838281807f7e rxc=00 byte_cnt=296
+[TB_RECV-BEAT] 2947000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-RX-STAB] 2954000: rxd=8d8c8b8a89888786 rxc=00 byte_cnt=304
+[TB_RECV-BEAT] 2954000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-RX-STAB] 2960000: rxd=9594939291908f8e rxc=00 byte_cnt=312
+[TB_RECV-BEAT] 2960000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-RX-STAB] 2966000: rxd=9d9c9b9a99989796 rxc=00 byte_cnt=320
+[TB_RECV-BEAT] 2966000: tdata=9d9c9b9a99989796 tkeep=ff tlast=0
+[DBG-RX-STAB] 2973000: rxd=a5a4a3a2a1a09f9e rxc=00 byte_cnt=328
+[TB_RECV-BEAT] 2973000: tdata=a5a4a3a2a1a09f9e tkeep=ff tlast=0
+[DBG-RX-STAB] 2979000: rxd=adacabaaa9a8a7a6 rxc=00 byte_cnt=336
+[TB_RECV-BEAT] 2979000: tdata=adacabaaa9a8a7a6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2986000: rxd=b5b4b3b2b1b0afae rxc=00 byte_cnt=344
+[TB_RECV-BEAT] 2986000: tdata=b5b4b3b2b1b0afae tkeep=ff tlast=0
+[DBG-RX-STAB] 2992000: rxd=bdbcbbbab9b8b7b6 rxc=00 byte_cnt=352
+[TB_RECV-BEAT] 2992000: tdata=bdbcbbbab9b8b7b6 tkeep=ff tlast=0
+[DBG-RX-STAB] 2998000: rxd=c5c4c3c2c1c0bfbe rxc=00 byte_cnt=360
+[TB_RECV-BEAT] 2998000: tdata=c5c4c3c2c1c0bfbe tkeep=ff tlast=0
+[DBG-RX-STAB] 3005000: rxd=cdcccbcac9c8c7c6 rxc=00 byte_cnt=368
+[TB_RECV-BEAT] 3005000: tdata=cdcccbcac9c8c7c6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3011000: rxd=d5d4d3d2d1d0cfce rxc=00 byte_cnt=376
+[TB_RECV-BEAT] 3011000: tdata=d5d4d3d2d1d0cfce tkeep=ff tlast=0
+[DBG-RX-STAB] 3018000: rxd=dddcdbdad9d8d7d6 rxc=00 byte_cnt=384
+[TB_RECV-BEAT] 3018000: tdata=dddcdbdad9d8d7d6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3024000: rxd=e5e4e3e2e1e0dfde rxc=00 byte_cnt=392
+[TB_RECV-BEAT] 3024000: tdata=e5e4e3e2e1e0dfde tkeep=ff tlast=0
+[DBG-RX-STAB] 3030000: rxd=edecebeae9e8e7e6 rxc=00 byte_cnt=400
+[TB_RECV-BEAT] 3030000: tdata=edecebeae9e8e7e6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3037000: rxd=f5f4f3f2f1f0efee rxc=00 byte_cnt=408
+[TB_RECV-BEAT] 3037000: tdata=f5f4f3f2f1f0efee tkeep=ff tlast=0
+[DBG-RX-STAB] 3043000: rxd=fdfcfbfaf9f8f7f6 rxc=00 byte_cnt=416
+[TB_RECV-BEAT] 3043000: tdata=fdfcfbfaf9f8f7f6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3050000: rxd=050403020100fffe rxc=00 byte_cnt=424
+[TB_RECV-BEAT] 3050000: tdata=050403020100fffe tkeep=ff tlast=0
+[DBG-RX-STAB] 3056000: rxd=0d0c0b0a09080706 rxc=00 byte_cnt=432
+[TB_RECV-BEAT] 3056000: tdata=0d0c0b0a09080706 tkeep=ff tlast=0
+[DBG-RX-STAB] 3062000: rxd=1514131211100f0e rxc=00 byte_cnt=440
+[TB_RECV-BEAT] 3062000: tdata=1514131211100f0e tkeep=ff tlast=0
+[DBG-RX-STAB] 3069000: rxd=1d1c1b1a19181716 rxc=00 byte_cnt=448
+[TB_RECV-BEAT] 3069000: tdata=1d1c1b1a19181716 tkeep=ff tlast=0
+[DBG-RX-STAB] 3075000: rxd=2524232221201f1e rxc=00 byte_cnt=456
+[TB_RECV-BEAT] 3075000: tdata=2524232221201f1e tkeep=ff tlast=0
+[DBG-RX-STAB] 3082000: rxd=2d2c2b2a29282726 rxc=00 byte_cnt=464
+[TB_RECV-BEAT] 3082000: tdata=2d2c2b2a29282726 tkeep=ff tlast=0
+[DBG-RX-STAB] 3088000: rxd=3534333231302f2e rxc=00 byte_cnt=472
+[TB_RECV-BEAT] 3088000: tdata=3534333231302f2e tkeep=ff tlast=0
+[DBG-RX-STAB] 3094000: rxd=3d3c3b3a39383736 rxc=00 byte_cnt=480
+[TB_RECV-BEAT] 3094000: tdata=3d3c3b3a39383736 tkeep=ff tlast=0
+[DBG-RX-STAB] 3101000: rxd=4544434241403f3e rxc=00 byte_cnt=488
+[TB_RECV-BEAT] 3101000: tdata=4544434241403f3e tkeep=ff tlast=0
+[DBG-RX-STAB] 3107000: rxd=4d4c4b4a49484746 rxc=00 byte_cnt=496
+[TB_RECV-BEAT] 3107000: tdata=4d4c4b4a49484746 tkeep=ff tlast=0
+[DBG-RX-STAB] 3114000: rxd=5554535251504f4e rxc=00 byte_cnt=504
+[TB_RECV-BEAT] 3114000: tdata=5554535251504f4e tkeep=ff tlast=0
+[DBG-RX-STAB] 3120000: rxd=5d5c5b5a59585756 rxc=00 byte_cnt=512
+[TB_RECV-BEAT] 3120000: tdata=5d5c5b5a59585756 tkeep=ff tlast=0
+[DBG-RX-STAB] 3126000: rxd=6564636261605f5e rxc=00 byte_cnt=520
+[TB_RECV-BEAT] 3126000: tdata=6564636261605f5e tkeep=ff tlast=0
+[DBG-RX-STAB] 3133000: rxd=6d6c6b6a69686766 rxc=00 byte_cnt=528
+[TB_RECV-BEAT] 3133000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-RX-STAB] 3139000: rxd=7574737271706f6e rxc=00 byte_cnt=536
+[TB_RECV-BEAT] 3139000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-RX-STAB] 3146000: rxd=7d7c7b7a79787776 rxc=00 byte_cnt=544
+[TB_RECV-BEAT] 3146000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-RX-STAB] 3152000: rxd=8584838281807f7e rxc=00 byte_cnt=552
+[TB_RECV-BEAT] 3152000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-RX-STAB] 3158000: rxd=8d8c8b8a89888786 rxc=00 byte_cnt=560
+[TB_RECV-BEAT] 3158000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-RX-STAB] 3165000: rxd=9594939291908f8e rxc=00 byte_cnt=568
+[TB_RECV-BEAT] 3165000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-RX-STAB] 3171000: rxd=9d9c9b9a99989796 rxc=00 byte_cnt=576
+[TB_RECV-BEAT] 3171000: tdata=9d9c9b9a99989796 tkeep=ff tlast=0
+[DBG-RX-STAB] 3178000: rxd=a5a4a3a2a1a09f9e rxc=00 byte_cnt=584
+[TB_RECV-BEAT] 3178000: tdata=a5a4a3a2a1a09f9e tkeep=ff tlast=0
+[DBG-RX-STAB] 3184000: rxd=adacabaaa9a8a7a6 rxc=00 byte_cnt=592
+[TB_RECV-BEAT] 3184000: tdata=adacabaaa9a8a7a6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3190000: rxd=b5b4b3b2b1b0afae rxc=00 byte_cnt=600
+[TB_RECV-BEAT] 3190000: tdata=b5b4b3b2b1b0afae tkeep=ff tlast=0
+[DBG-RX-STAB] 3197000: rxd=bdbcbbbab9b8b7b6 rxc=00 byte_cnt=608
+[TB_RECV-BEAT] 3197000: tdata=bdbcbbbab9b8b7b6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3203000: rxd=c5c4c3c2c1c0bfbe rxc=00 byte_cnt=616
+[TB_RECV-BEAT] 3203000: tdata=c5c4c3c2c1c0bfbe tkeep=ff tlast=0
+[DBG-RX-STAB] 3210000: rxd=cdcccbcac9c8c7c6 rxc=00 byte_cnt=624
+[TB_RECV-BEAT] 3210000: tdata=cdcccbcac9c8c7c6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3216000: rxd=d5d4d3d2d1d0cfce rxc=00 byte_cnt=632
+[TB_RECV-BEAT] 3216000: tdata=d5d4d3d2d1d0cfce tkeep=ff tlast=0
+[DBG-RX-STAB] 3222000: rxd=dddcdbdad9d8d7d6 rxc=00 byte_cnt=640
+[TB_RECV-BEAT] 3222000: tdata=dddcdbdad9d8d7d6 tkeep=ff tlast=0
+[DBG-RX-STAB] 3229000: rxd=e5e4e3e2e1e0dfde rxc=00 byte_cnt=648
+[TB_RECV-BEAT] 3229000: tdata=e5e4e3e2e1e0dfde tkeep=ff tlast=0
+[DBG-RX-STAB] 3235000: rxd=edecebeae9e8e7e6 rxc=00 byte_cnt=656
+[TB_RECV-BEAT] 3235000: tdata=edecebeae9e8e7e6 tkeep=ff tlast=0
+[DBG-TX] 3242000: ST_DATA → ST_FCS  (byte_cnt=656, frame_valid=0)
+[DBG-RX-STAB] 3242000: rxd=070707073b18dd1c rxc=f0 byte_cnt=664
+[TB_RECV] Received frame: 664 bytes
+[DBG-TX] 3248000: ST_FCS → ST_IFG  (byte_cnt=660, frame_valid=0)
+[DBG-RX] 3254000: ST_DATA → ST_CHECK  (byte_cnt=672, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 3261000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TB_SEND] Sending frame: 939 bytes
+[DBG-TX] 3325000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 3331000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 3338000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 3344000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 3344000: direct rxd=110003eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 3344000: tdata=110003eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 3350000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 3350000: rxd=9796000855443322 rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 3350000: tdata=9796000855443322 tkeep=ff tlast=0
+[DBG-RX-STAB] 3357000: rxd=9f9e9d9c9b9a9998 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 3357000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-RX-STAB] 3363000: rxd=a7a6a5a4a3a2a1a0 rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 3363000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3370000: rxd=afaeadacabaaa9a8 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 3370000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3376000: rxd=b7b6b5b4b3b2b1b0 rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 3376000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3382000: rxd=bfbebdbcbbbab9b8 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 3382000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3389000: rxd=c7c6c5c4c3c2c1c0 rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 3389000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3395000: rxd=cfcecdcccbcac9c8 rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 3395000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3402000: rxd=d7d6d5d4d3d2d1d0 rxc=00 byte_cnt=72
+[TB_RECV-BEAT] 3402000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3408000: rxd=dfdedddcdbdad9d8 rxc=00 byte_cnt=80
+[TB_RECV-BEAT] 3408000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3414000: rxd=e7e6e5e4e3e2e1e0 rxc=00 byte_cnt=88
+[TB_RECV-BEAT] 3414000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3421000: rxd=efeeedecebeae9e8 rxc=00 byte_cnt=96
+[TB_RECV-BEAT] 3421000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3427000: rxd=f7f6f5f4f3f2f1f0 rxc=00 byte_cnt=104
+[TB_RECV-BEAT] 3427000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3434000: rxd=fffefdfcfbfaf9f8 rxc=00 byte_cnt=112
+[TB_RECV-BEAT] 3434000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3440000: rxd=0706050403020100 rxc=00 byte_cnt=120
+[TB_RECV-BEAT] 3440000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-RX-STAB] 3446000: rxd=0f0e0d0c0b0a0908 rxc=00 byte_cnt=128
+[TB_RECV-BEAT] 3446000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-RX-STAB] 3453000: rxd=1716151413121110 rxc=00 byte_cnt=136
+[TB_RECV-BEAT] 3453000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-RX-STAB] 3459000: rxd=1f1e1d1c1b1a1918 rxc=00 byte_cnt=144
+[TB_RECV-BEAT] 3459000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-RX-STAB] 3466000: rxd=2726252423222120 rxc=00 byte_cnt=152
+[TB_RECV-BEAT] 3466000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-RX-STAB] 3472000: rxd=2f2e2d2c2b2a2928 rxc=00 byte_cnt=160
+[TB_RECV-BEAT] 3472000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-RX-STAB] 3478000: rxd=3736353433323130 rxc=00 byte_cnt=168
+[TB_RECV-BEAT] 3478000: tdata=3736353433323130 tkeep=ff tlast=0
+[DBG-RX-STAB] 3485000: rxd=3f3e3d3c3b3a3938 rxc=00 byte_cnt=176
+[TB_RECV-BEAT] 3485000: tdata=3f3e3d3c3b3a3938 tkeep=ff tlast=0
+[DBG-RX-STAB] 3491000: rxd=4746454443424140 rxc=00 byte_cnt=184
+[TB_RECV-BEAT] 3491000: tdata=4746454443424140 tkeep=ff tlast=0
+[DBG-RX-STAB] 3498000: rxd=4f4e4d4c4b4a4948 rxc=00 byte_cnt=192
+[TB_RECV-BEAT] 3498000: tdata=4f4e4d4c4b4a4948 tkeep=ff tlast=0
+[DBG-RX-STAB] 3504000: rxd=5756555453525150 rxc=00 byte_cnt=200
+[TB_RECV-BEAT] 3504000: tdata=5756555453525150 tkeep=ff tlast=0
+[DBG-RX-STAB] 3510000: rxd=5f5e5d5c5b5a5958 rxc=00 byte_cnt=208
+[TB_RECV-BEAT] 3510000: tdata=5f5e5d5c5b5a5958 tkeep=ff tlast=0
+[DBG-RX-STAB] 3517000: rxd=6766656463626160 rxc=00 byte_cnt=216
+[TB_RECV-BEAT] 3517000: tdata=6766656463626160 tkeep=ff tlast=0
+[DBG-RX-STAB] 3523000: rxd=6f6e6d6c6b6a6968 rxc=00 byte_cnt=224
+[TB_RECV-BEAT] 3523000: tdata=6f6e6d6c6b6a6968 tkeep=ff tlast=0
+[DBG-RX-STAB] 3530000: rxd=7776757473727170 rxc=00 byte_cnt=232
+[TB_RECV-BEAT] 3530000: tdata=7776757473727170 tkeep=ff tlast=0
+[DBG-RX-STAB] 3536000: rxd=7f7e7d7c7b7a7978 rxc=00 byte_cnt=240
+[TB_RECV-BEAT] 3536000: tdata=7f7e7d7c7b7a7978 tkeep=ff tlast=0
+[DBG-RX-STAB] 3542000: rxd=8786858483828180 rxc=00 byte_cnt=248
+[TB_RECV-BEAT] 3542000: tdata=8786858483828180 tkeep=ff tlast=0
+[DBG-RX-STAB] 3549000: rxd=8f8e8d8c8b8a8988 rxc=00 byte_cnt=256
+[TB_RECV-BEAT] 3549000: tdata=8f8e8d8c8b8a8988 tkeep=ff tlast=0
+[DBG-RX-STAB] 3555000: rxd=9796959493929190 rxc=00 byte_cnt=264
+[TB_RECV-BEAT] 3555000: tdata=9796959493929190 tkeep=ff tlast=0
+[DBG-RX-STAB] 3562000: rxd=9f9e9d9c9b9a9998 rxc=00 byte_cnt=272
+[TB_RECV-BEAT] 3562000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-RX-STAB] 3568000: rxd=a7a6a5a4a3a2a1a0 rxc=00 byte_cnt=280
+[TB_RECV-BEAT] 3568000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3574000: rxd=afaeadacabaaa9a8 rxc=00 byte_cnt=288
+[TB_RECV-BEAT] 3574000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3581000: rxd=b7b6b5b4b3b2b1b0 rxc=00 byte_cnt=296
+[TB_RECV-BEAT] 3581000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3587000: rxd=bfbebdbcbbbab9b8 rxc=00 byte_cnt=304
+[TB_RECV-BEAT] 3587000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3594000: rxd=c7c6c5c4c3c2c1c0 rxc=00 byte_cnt=312
+[TB_RECV-BEAT] 3594000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3600000: rxd=cfcecdcccbcac9c8 rxc=00 byte_cnt=320
+[TB_RECV-BEAT] 3600000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3606000: rxd=d7d6d5d4d3d2d1d0 rxc=00 byte_cnt=328
+[TB_RECV-BEAT] 3606000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3613000: rxd=dfdedddcdbdad9d8 rxc=00 byte_cnt=336
+[TB_RECV-BEAT] 3613000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3619000: rxd=e7e6e5e4e3e2e1e0 rxc=00 byte_cnt=344
+[TB_RECV-BEAT] 3619000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3626000: rxd=efeeedecebeae9e8 rxc=00 byte_cnt=352
+[TB_RECV-BEAT] 3626000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3632000: rxd=f7f6f5f4f3f2f1f0 rxc=00 byte_cnt=360
+[TB_RECV-BEAT] 3632000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3638000: rxd=fffefdfcfbfaf9f8 rxc=00 byte_cnt=368
+[TB_RECV-BEAT] 3638000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3645000: rxd=0706050403020100 rxc=00 byte_cnt=376
+[TB_RECV-BEAT] 3645000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-RX-STAB] 3651000: rxd=0f0e0d0c0b0a0908 rxc=00 byte_cnt=384
+[TB_RECV-BEAT] 3651000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-RX-STAB] 3658000: rxd=1716151413121110 rxc=00 byte_cnt=392
+[TB_RECV-BEAT] 3658000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-RX-STAB] 3664000: rxd=1f1e1d1c1b1a1918 rxc=00 byte_cnt=400
+[TB_RECV-BEAT] 3664000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-RX-STAB] 3670000: rxd=2726252423222120 rxc=00 byte_cnt=408
+[TB_RECV-BEAT] 3670000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-RX-STAB] 3677000: rxd=2f2e2d2c2b2a2928 rxc=00 byte_cnt=416
+[TB_RECV-BEAT] 3677000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-RX-STAB] 3683000: rxd=3736353433323130 rxc=00 byte_cnt=424
+[TB_RECV-BEAT] 3683000: tdata=3736353433323130 tkeep=ff tlast=0
+[DBG-RX-STAB] 3690000: rxd=3f3e3d3c3b3a3938 rxc=00 byte_cnt=432
+[TB_RECV-BEAT] 3690000: tdata=3f3e3d3c3b3a3938 tkeep=ff tlast=0
+[DBG-RX-STAB] 3696000: rxd=4746454443424140 rxc=00 byte_cnt=440
+[TB_RECV-BEAT] 3696000: tdata=4746454443424140 tkeep=ff tlast=0
+[DBG-RX-STAB] 3702000: rxd=4f4e4d4c4b4a4948 rxc=00 byte_cnt=448
+[TB_RECV-BEAT] 3702000: tdata=4f4e4d4c4b4a4948 tkeep=ff tlast=0
+[DBG-RX-STAB] 3709000: rxd=5756555453525150 rxc=00 byte_cnt=456
+[TB_RECV-BEAT] 3709000: tdata=5756555453525150 tkeep=ff tlast=0
+[DBG-RX-STAB] 3715000: rxd=5f5e5d5c5b5a5958 rxc=00 byte_cnt=464
+[TB_RECV-BEAT] 3715000: tdata=5f5e5d5c5b5a5958 tkeep=ff tlast=0
+[DBG-RX-STAB] 3722000: rxd=6766656463626160 rxc=00 byte_cnt=472
+[TB_RECV-BEAT] 3722000: tdata=6766656463626160 tkeep=ff tlast=0
+[DBG-RX-STAB] 3728000: rxd=6f6e6d6c6b6a6968 rxc=00 byte_cnt=480
+[TB_RECV-BEAT] 3728000: tdata=6f6e6d6c6b6a6968 tkeep=ff tlast=0
+[DBG-RX-STAB] 3734000: rxd=7776757473727170 rxc=00 byte_cnt=488
+[TB_RECV-BEAT] 3734000: tdata=7776757473727170 tkeep=ff tlast=0
+[DBG-RX-STAB] 3741000: rxd=7f7e7d7c7b7a7978 rxc=00 byte_cnt=496
+[TB_RECV-BEAT] 3741000: tdata=7f7e7d7c7b7a7978 tkeep=ff tlast=0
+[DBG-RX-STAB] 3747000: rxd=8786858483828180 rxc=00 byte_cnt=504
+[TB_RECV-BEAT] 3747000: tdata=8786858483828180 tkeep=ff tlast=0
+[DBG-RX-STAB] 3754000: rxd=8f8e8d8c8b8a8988 rxc=00 byte_cnt=512
+[TB_RECV-BEAT] 3754000: tdata=8f8e8d8c8b8a8988 tkeep=ff tlast=0
+[DBG-RX-STAB] 3760000: rxd=9796959493929190 rxc=00 byte_cnt=520
+[TB_RECV-BEAT] 3760000: tdata=9796959493929190 tkeep=ff tlast=0
+[DBG-RX-STAB] 3766000: rxd=9f9e9d9c9b9a9998 rxc=00 byte_cnt=528
+[TB_RECV-BEAT] 3766000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-RX-STAB] 3773000: rxd=a7a6a5a4a3a2a1a0 rxc=00 byte_cnt=536
+[TB_RECV-BEAT] 3773000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3779000: rxd=afaeadacabaaa9a8 rxc=00 byte_cnt=544
+[TB_RECV-BEAT] 3779000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3786000: rxd=b7b6b5b4b3b2b1b0 rxc=00 byte_cnt=552
+[TB_RECV-BEAT] 3786000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3792000: rxd=bfbebdbcbbbab9b8 rxc=00 byte_cnt=560
+[TB_RECV-BEAT] 3792000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3798000: rxd=c7c6c5c4c3c2c1c0 rxc=00 byte_cnt=568
+[TB_RECV-BEAT] 3798000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3805000: rxd=cfcecdcccbcac9c8 rxc=00 byte_cnt=576
+[TB_RECV-BEAT] 3805000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3811000: rxd=d7d6d5d4d3d2d1d0 rxc=00 byte_cnt=584
+[TB_RECV-BEAT] 3811000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3818000: rxd=dfdedddcdbdad9d8 rxc=00 byte_cnt=592
+[TB_RECV-BEAT] 3818000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3824000: rxd=e7e6e5e4e3e2e1e0 rxc=00 byte_cnt=600
+[TB_RECV-BEAT] 3824000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3830000: rxd=efeeedecebeae9e8 rxc=00 byte_cnt=608
+[TB_RECV-BEAT] 3830000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3837000: rxd=f7f6f5f4f3f2f1f0 rxc=00 byte_cnt=616
+[TB_RECV-BEAT] 3837000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3843000: rxd=fffefdfcfbfaf9f8 rxc=00 byte_cnt=624
+[TB_RECV-BEAT] 3843000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3850000: rxd=0706050403020100 rxc=00 byte_cnt=632
+[TB_RECV-BEAT] 3850000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-RX-STAB] 3856000: rxd=0f0e0d0c0b0a0908 rxc=00 byte_cnt=640
+[TB_RECV-BEAT] 3856000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-RX-STAB] 3862000: rxd=1716151413121110 rxc=00 byte_cnt=648
+[TB_RECV-BEAT] 3862000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-RX-STAB] 3869000: rxd=1f1e1d1c1b1a1918 rxc=00 byte_cnt=656
+[TB_RECV-BEAT] 3869000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-RX-STAB] 3875000: rxd=2726252423222120 rxc=00 byte_cnt=664
+[TB_RECV-BEAT] 3875000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-RX-STAB] 3882000: rxd=2f2e2d2c2b2a2928 rxc=00 byte_cnt=672
+[TB_RECV-BEAT] 3882000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-RX-STAB] 3888000: rxd=3736353433323130 rxc=00 byte_cnt=680
+[TB_RECV-BEAT] 3888000: tdata=3736353433323130 tkeep=ff tlast=0
+[DBG-RX-STAB] 3894000: rxd=3f3e3d3c3b3a3938 rxc=00 byte_cnt=688
+[TB_RECV-BEAT] 3894000: tdata=3f3e3d3c3b3a3938 tkeep=ff tlast=0
+[DBG-RX-STAB] 3901000: rxd=4746454443424140 rxc=00 byte_cnt=696
+[TB_RECV-BEAT] 3901000: tdata=4746454443424140 tkeep=ff tlast=0
+[DBG-RX-STAB] 3907000: rxd=4f4e4d4c4b4a4948 rxc=00 byte_cnt=704
+[TB_RECV-BEAT] 3907000: tdata=4f4e4d4c4b4a4948 tkeep=ff tlast=0
+[DBG-RX-STAB] 3914000: rxd=5756555453525150 rxc=00 byte_cnt=712
+[TB_RECV-BEAT] 3914000: tdata=5756555453525150 tkeep=ff tlast=0
+[DBG-RX-STAB] 3920000: rxd=5f5e5d5c5b5a5958 rxc=00 byte_cnt=720
+[TB_RECV-BEAT] 3920000: tdata=5f5e5d5c5b5a5958 tkeep=ff tlast=0
+[DBG-RX-STAB] 3926000: rxd=6766656463626160 rxc=00 byte_cnt=728
+[TB_RECV-BEAT] 3926000: tdata=6766656463626160 tkeep=ff tlast=0
+[DBG-RX-STAB] 3933000: rxd=6f6e6d6c6b6a6968 rxc=00 byte_cnt=736
+[TB_RECV-BEAT] 3933000: tdata=6f6e6d6c6b6a6968 tkeep=ff tlast=0
+[DBG-RX-STAB] 3939000: rxd=7776757473727170 rxc=00 byte_cnt=744
+[TB_RECV-BEAT] 3939000: tdata=7776757473727170 tkeep=ff tlast=0
+[DBG-RX-STAB] 3946000: rxd=7f7e7d7c7b7a7978 rxc=00 byte_cnt=752
+[TB_RECV-BEAT] 3946000: tdata=7f7e7d7c7b7a7978 tkeep=ff tlast=0
+[DBG-RX-STAB] 3952000: rxd=8786858483828180 rxc=00 byte_cnt=760
+[TB_RECV-BEAT] 3952000: tdata=8786858483828180 tkeep=ff tlast=0
+[DBG-RX-STAB] 3958000: rxd=8f8e8d8c8b8a8988 rxc=00 byte_cnt=768
+[TB_RECV-BEAT] 3958000: tdata=8f8e8d8c8b8a8988 tkeep=ff tlast=0
+[DBG-RX-STAB] 3965000: rxd=9796959493929190 rxc=00 byte_cnt=776
+[TB_RECV-BEAT] 3965000: tdata=9796959493929190 tkeep=ff tlast=0
+[DBG-RX-STAB] 3971000: rxd=9f9e9d9c9b9a9998 rxc=00 byte_cnt=784
+[TB_RECV-BEAT] 3971000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-RX-STAB] 3978000: rxd=a7a6a5a4a3a2a1a0 rxc=00 byte_cnt=792
+[TB_RECV-BEAT] 3978000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3984000: rxd=afaeadacabaaa9a8 rxc=00 byte_cnt=800
+[TB_RECV-BEAT] 3984000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-RX-STAB] 3990000: rxd=b7b6b5b4b3b2b1b0 rxc=00 byte_cnt=808
+[TB_RECV-BEAT] 3990000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-RX-STAB] 3997000: rxd=bfbebdbcbbbab9b8 rxc=00 byte_cnt=816
+[TB_RECV-BEAT] 3997000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-RX-STAB] 4003000: rxd=c7c6c5c4c3c2c1c0 rxc=00 byte_cnt=824
+[TB_RECV-BEAT] 4003000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-RX-STAB] 4010000: rxd=cfcecdcccbcac9c8 rxc=00 byte_cnt=832
+[TB_RECV-BEAT] 4010000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-RX-STAB] 4016000: rxd=d7d6d5d4d3d2d1d0 rxc=00 byte_cnt=840
+[TB_RECV-BEAT] 4016000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-RX-STAB] 4022000: rxd=dfdedddcdbdad9d8 rxc=00 byte_cnt=848
+[TB_RECV-BEAT] 4022000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-RX-STAB] 4029000: rxd=e7e6e5e4e3e2e1e0 rxc=00 byte_cnt=856
+[TB_RECV-BEAT] 4029000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-RX-STAB] 4035000: rxd=efeeedecebeae9e8 rxc=00 byte_cnt=864
+[TB_RECV-BEAT] 4035000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-RX-STAB] 4042000: rxd=f7f6f5f4f3f2f1f0 rxc=00 byte_cnt=872
+[TB_RECV-BEAT] 4042000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-RX-STAB] 4048000: rxd=fffefdfcfbfaf9f8 rxc=00 byte_cnt=880
+[TB_RECV-BEAT] 4048000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-RX-STAB] 4054000: rxd=0706050403020100 rxc=00 byte_cnt=888
+[TB_RECV-BEAT] 4054000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-RX-STAB] 4061000: rxd=0f0e0d0c0b0a0908 rxc=00 byte_cnt=896
+[TB_RECV-BEAT] 4061000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-RX-STAB] 4067000: rxd=1716151413121110 rxc=00 byte_cnt=904
+[TB_RECV-BEAT] 4067000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-RX-STAB] 4074000: rxd=1f1e1d1c1b1a1918 rxc=00 byte_cnt=912
+[TB_RECV-BEAT] 4074000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-RX-STAB] 4080000: rxd=2726252423222120 rxc=00 byte_cnt=920
+[TB_RECV-BEAT] 4080000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-RX-STAB] 4086000: rxd=2f2e2d2c2b2a2928 rxc=00 byte_cnt=928
+[TB_RECV-BEAT] 4086000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-RX-STAB] 4093000: rxd=2f2e2d2c2b323130 rxc=f8 byte_cnt=936
+[TB_RECV] Received frame: 936 bytes
+[DBG-TX] 4099000: ST_DATA → ST_FCS  (byte_cnt=936, frame_valid=0)
+[DBG-RX-STAB] 4099000: rxd=07070707e37e4567 rxc=f0 byte_cnt=944
+[DBG-TX] 4106000: ST_FCS → ST_IFG  (byte_cnt=940, frame_valid=0)
+[DBG-RX] 4112000: ST_DATA → ST_CHECK  (byte_cnt=952, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 4118000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[B2B] Frame 3 len mismatch: tx=939 rx=936
+[TB_SEND] Sending frame: 1214 bytes
+[DBG-TX] 4182000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 4189000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 4195000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 4202000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 4202000: direct rxd=110004eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 4202000: tdata=110004eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 4208000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 4208000: rxd=c9c8000855443322 rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 4208000: tdata=c9c8000855443322 tkeep=ff tlast=0
+[DBG-RX-STAB] 4214000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 4214000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 4221000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 4221000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4227000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 4227000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 4234000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 4234000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4240000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 4240000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 4246000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 4246000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4253000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 4253000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 4259000: rxd=0908070605040302 rxc=00 byte_cnt=72
+[TB_RECV-BEAT] 4259000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 4266000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=80
+[TB_RECV-BEAT] 4266000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 4272000: rxd=1918171615141312 rxc=00 byte_cnt=88
+[TB_RECV-BEAT] 4272000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 4278000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=96
+[TB_RECV-BEAT] 4278000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 4285000: rxd=2928272625242322 rxc=00 byte_cnt=104
+[TB_RECV-BEAT] 4285000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 4291000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=112
+[TB_RECV-BEAT] 4291000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 4298000: rxd=3938373635343332 rxc=00 byte_cnt=120
+[TB_RECV-BEAT] 4298000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 4304000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=128
+[TB_RECV-BEAT] 4304000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 4310000: rxd=4948474645444342 rxc=00 byte_cnt=136
+[TB_RECV-BEAT] 4310000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 4317000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=144
+[TB_RECV-BEAT] 4317000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 4323000: rxd=5958575655545352 rxc=00 byte_cnt=152
+[TB_RECV-BEAT] 4323000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 4330000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=160
+[TB_RECV-BEAT] 4330000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 4336000: rxd=6968676665646362 rxc=00 byte_cnt=168
+[TB_RECV-BEAT] 4336000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 4342000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=176
+[TB_RECV-BEAT] 4342000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 4349000: rxd=7978777675747372 rxc=00 byte_cnt=184
+[TB_RECV-BEAT] 4349000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 4355000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=192
+[TB_RECV-BEAT] 4355000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 4362000: rxd=8988878685848382 rxc=00 byte_cnt=200
+[TB_RECV-BEAT] 4362000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 4368000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=208
+[TB_RECV-BEAT] 4368000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 4374000: rxd=9998979695949392 rxc=00 byte_cnt=216
+[TB_RECV-BEAT] 4374000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 4381000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=224
+[TB_RECV-BEAT] 4381000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 4387000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=232
+[TB_RECV-BEAT] 4387000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4394000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=240
+[TB_RECV-BEAT] 4394000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 4400000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=248
+[TB_RECV-BEAT] 4400000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4406000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=256
+[TB_RECV-BEAT] 4406000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 4413000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=264
+[TB_RECV-BEAT] 4413000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4419000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=272
+[TB_RECV-BEAT] 4419000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 4426000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=280
+[TB_RECV-BEAT] 4426000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4432000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=288
+[TB_RECV-BEAT] 4432000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 4438000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=296
+[TB_RECV-BEAT] 4438000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4445000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=304
+[TB_RECV-BEAT] 4445000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 4451000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=312
+[TB_RECV-BEAT] 4451000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4458000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=320
+[TB_RECV-BEAT] 4458000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 4464000: rxd=0908070605040302 rxc=00 byte_cnt=328
+[TB_RECV-BEAT] 4464000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 4470000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=336
+[TB_RECV-BEAT] 4470000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 4477000: rxd=1918171615141312 rxc=00 byte_cnt=344
+[TB_RECV-BEAT] 4477000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 4483000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=352
+[TB_RECV-BEAT] 4483000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 4490000: rxd=2928272625242322 rxc=00 byte_cnt=360
+[TB_RECV-BEAT] 4490000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 4496000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=368
+[TB_RECV-BEAT] 4496000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 4502000: rxd=3938373635343332 rxc=00 byte_cnt=376
+[TB_RECV-BEAT] 4502000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 4509000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=384
+[TB_RECV-BEAT] 4509000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 4515000: rxd=4948474645444342 rxc=00 byte_cnt=392
+[TB_RECV-BEAT] 4515000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 4522000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=400
+[TB_RECV-BEAT] 4522000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 4528000: rxd=5958575655545352 rxc=00 byte_cnt=408
+[TB_RECV-BEAT] 4528000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 4534000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=416
+[TB_RECV-BEAT] 4534000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 4541000: rxd=6968676665646362 rxc=00 byte_cnt=424
+[TB_RECV-BEAT] 4541000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 4547000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=432
+[TB_RECV-BEAT] 4547000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 4554000: rxd=7978777675747372 rxc=00 byte_cnt=440
+[TB_RECV-BEAT] 4554000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 4560000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=448
+[TB_RECV-BEAT] 4560000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 4566000: rxd=8988878685848382 rxc=00 byte_cnt=456
+[TB_RECV-BEAT] 4566000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 4573000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=464
+[TB_RECV-BEAT] 4573000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 4579000: rxd=9998979695949392 rxc=00 byte_cnt=472
+[TB_RECV-BEAT] 4579000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 4586000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=480
+[TB_RECV-BEAT] 4586000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 4592000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=488
+[TB_RECV-BEAT] 4592000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4598000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=496
+[TB_RECV-BEAT] 4598000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 4605000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=504
+[TB_RECV-BEAT] 4605000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4611000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=512
+[TB_RECV-BEAT] 4611000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 4618000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=520
+[TB_RECV-BEAT] 4618000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4624000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=528
+[TB_RECV-BEAT] 4624000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 4630000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=536
+[TB_RECV-BEAT] 4630000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4637000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=544
+[TB_RECV-BEAT] 4637000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 4643000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=552
+[TB_RECV-BEAT] 4643000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4650000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=560
+[TB_RECV-BEAT] 4650000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 4656000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=568
+[TB_RECV-BEAT] 4656000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4662000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=576
+[TB_RECV-BEAT] 4662000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 4669000: rxd=0908070605040302 rxc=00 byte_cnt=584
+[TB_RECV-BEAT] 4669000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 4675000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=592
+[TB_RECV-BEAT] 4675000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 4682000: rxd=1918171615141312 rxc=00 byte_cnt=600
+[TB_RECV-BEAT] 4682000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 4688000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=608
+[TB_RECV-BEAT] 4688000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 4694000: rxd=2928272625242322 rxc=00 byte_cnt=616
+[TB_RECV-BEAT] 4694000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 4701000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=624
+[TB_RECV-BEAT] 4701000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 4707000: rxd=3938373635343332 rxc=00 byte_cnt=632
+[TB_RECV-BEAT] 4707000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 4714000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=640
+[TB_RECV-BEAT] 4714000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 4720000: rxd=4948474645444342 rxc=00 byte_cnt=648
+[TB_RECV-BEAT] 4720000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 4726000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=656
+[TB_RECV-BEAT] 4726000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 4733000: rxd=5958575655545352 rxc=00 byte_cnt=664
+[TB_RECV-BEAT] 4733000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 4739000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=672
+[TB_RECV-BEAT] 4739000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 4746000: rxd=6968676665646362 rxc=00 byte_cnt=680
+[TB_RECV-BEAT] 4746000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 4752000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=688
+[TB_RECV-BEAT] 4752000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 4758000: rxd=7978777675747372 rxc=00 byte_cnt=696
+[TB_RECV-BEAT] 4758000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 4765000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=704
+[TB_RECV-BEAT] 4765000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 4771000: rxd=8988878685848382 rxc=00 byte_cnt=712
+[TB_RECV-BEAT] 4771000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 4778000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=720
+[TB_RECV-BEAT] 4778000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 4784000: rxd=9998979695949392 rxc=00 byte_cnt=728
+[TB_RECV-BEAT] 4784000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 4790000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=736
+[TB_RECV-BEAT] 4790000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 4797000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=744
+[TB_RECV-BEAT] 4797000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4803000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=752
+[TB_RECV-BEAT] 4803000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 4810000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=760
+[TB_RECV-BEAT] 4810000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4816000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=768
+[TB_RECV-BEAT] 4816000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 4822000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=776
+[TB_RECV-BEAT] 4822000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4829000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=784
+[TB_RECV-BEAT] 4829000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 4835000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=792
+[TB_RECV-BEAT] 4835000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4842000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=800
+[TB_RECV-BEAT] 4842000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 4848000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=808
+[TB_RECV-BEAT] 4848000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4854000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=816
+[TB_RECV-BEAT] 4854000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 4861000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=824
+[TB_RECV-BEAT] 4861000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 4867000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=832
+[TB_RECV-BEAT] 4867000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 4874000: rxd=0908070605040302 rxc=00 byte_cnt=840
+[TB_RECV-BEAT] 4874000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 4880000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=848
+[TB_RECV-BEAT] 4880000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 4886000: rxd=1918171615141312 rxc=00 byte_cnt=856
+[TB_RECV-BEAT] 4886000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 4893000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=864
+[TB_RECV-BEAT] 4893000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 4899000: rxd=2928272625242322 rxc=00 byte_cnt=872
+[TB_RECV-BEAT] 4899000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 4906000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=880
+[TB_RECV-BEAT] 4906000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 4912000: rxd=3938373635343332 rxc=00 byte_cnt=888
+[TB_RECV-BEAT] 4912000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 4918000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=896
+[TB_RECV-BEAT] 4918000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 4925000: rxd=4948474645444342 rxc=00 byte_cnt=904
+[TB_RECV-BEAT] 4925000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 4931000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=912
+[TB_RECV-BEAT] 4931000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 4938000: rxd=5958575655545352 rxc=00 byte_cnt=920
+[TB_RECV-BEAT] 4938000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 4944000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=928
+[TB_RECV-BEAT] 4944000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 4950000: rxd=6968676665646362 rxc=00 byte_cnt=936
+[TB_RECV-BEAT] 4950000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 4957000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=944
+[TB_RECV-BEAT] 4957000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 4963000: rxd=7978777675747372 rxc=00 byte_cnt=952
+[TB_RECV-BEAT] 4963000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-RX-STAB] 4970000: rxd=81807f7e7d7c7b7a rxc=00 byte_cnt=960
+[TB_RECV-BEAT] 4970000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-RX-STAB] 4976000: rxd=8988878685848382 rxc=00 byte_cnt=968
+[TB_RECV-BEAT] 4976000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-RX-STAB] 4982000: rxd=91908f8e8d8c8b8a rxc=00 byte_cnt=976
+[TB_RECV-BEAT] 4982000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-RX-STAB] 4989000: rxd=9998979695949392 rxc=00 byte_cnt=984
+[TB_RECV-BEAT] 4989000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 4995000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=992
+[TB_RECV-BEAT] 4995000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 5002000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=1000
+[TB_RECV-BEAT] 5002000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 5008000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=1008
+[TB_RECV-BEAT] 5008000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 5014000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=1016
+[TB_RECV-BEAT] 5014000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 5021000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=1024
+[TB_RECV-BEAT] 5021000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 5027000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=1032
+[TB_RECV-BEAT] 5027000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 5034000: rxd=d1d0cfcecdcccbca rxc=00 byte_cnt=1040
+[TB_RECV-BEAT] 5034000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-RX-STAB] 5040000: rxd=d9d8d7d6d5d4d3d2 rxc=00 byte_cnt=1048
+[TB_RECV-BEAT] 5040000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-RX-STAB] 5046000: rxd=e1e0dfdedddcdbda rxc=00 byte_cnt=1056
+[TB_RECV-BEAT] 5046000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-RX-STAB] 5053000: rxd=e9e8e7e6e5e4e3e2 rxc=00 byte_cnt=1064
+[TB_RECV-BEAT] 5053000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-RX-STAB] 5059000: rxd=f1f0efeeedecebea rxc=00 byte_cnt=1072
+[TB_RECV-BEAT] 5059000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-RX-STAB] 5066000: rxd=f9f8f7f6f5f4f3f2 rxc=00 byte_cnt=1080
+[TB_RECV-BEAT] 5066000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-RX-STAB] 5072000: rxd=0100fffefdfcfbfa rxc=00 byte_cnt=1088
+[TB_RECV-BEAT] 5072000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-RX-STAB] 5078000: rxd=0908070605040302 rxc=00 byte_cnt=1096
+[TB_RECV-BEAT] 5078000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-RX-STAB] 5085000: rxd=11100f0e0d0c0b0a rxc=00 byte_cnt=1104
+[TB_RECV-BEAT] 5085000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-RX-STAB] 5091000: rxd=1918171615141312 rxc=00 byte_cnt=1112
+[TB_RECV-BEAT] 5091000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-RX-STAB] 5098000: rxd=21201f1e1d1c1b1a rxc=00 byte_cnt=1120
+[TB_RECV-BEAT] 5098000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-RX-STAB] 5104000: rxd=2928272625242322 rxc=00 byte_cnt=1128
+[TB_RECV-BEAT] 5104000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-RX-STAB] 5110000: rxd=31302f2e2d2c2b2a rxc=00 byte_cnt=1136
+[TB_RECV-BEAT] 5110000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-RX-STAB] 5117000: rxd=3938373635343332 rxc=00 byte_cnt=1144
+[TB_RECV-BEAT] 5117000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-RX-STAB] 5123000: rxd=41403f3e3d3c3b3a rxc=00 byte_cnt=1152
+[TB_RECV-BEAT] 5123000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-RX-STAB] 5130000: rxd=4948474645444342 rxc=00 byte_cnt=1160
+[TB_RECV-BEAT] 5130000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-RX-STAB] 5136000: rxd=51504f4e4d4c4b4a rxc=00 byte_cnt=1168
+[TB_RECV-BEAT] 5136000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-RX-STAB] 5142000: rxd=5958575655545352 rxc=00 byte_cnt=1176
+[TB_RECV-BEAT] 5142000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-RX-STAB] 5149000: rxd=61605f5e5d5c5b5a rxc=00 byte_cnt=1184
+[TB_RECV-BEAT] 5149000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-RX-STAB] 5155000: rxd=6968676665646362 rxc=00 byte_cnt=1192
+[TB_RECV-BEAT] 5155000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-RX-STAB] 5162000: rxd=71706f6e6d6c6b6a rxc=00 byte_cnt=1200
+[TB_RECV-BEAT] 5162000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-RX-STAB] 5168000: rxd=7170777675747372 rxc=c0 byte_cnt=1208
+[TB_RECV] Received frame: 1208 bytes
+[DBG-TX] 5174000: ST_DATA → ST_FCS  (byte_cnt=1208, frame_valid=0)
+[DBG-RX-STAB] 5174000: rxd=070707076a7d7224 rxc=f0 byte_cnt=1216
+[DBG-TX] 5181000: ST_FCS → ST_IFG  (byte_cnt=1212, frame_valid=0)
+[DBG-RX] 5187000: ST_DATA → ST_CHECK  (byte_cnt=1224, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 5194000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[B2B] Frame 4 len mismatch: tx=1214 rx=1208
+[TC4-B2Bx5] TC-4: FAIL — missed=0 mismatched=4
+=== TC5-PAUSE ===
+[DBG-TX] 5258000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[TB_SEND] Sending frame: 56 bytes
+[DBG-TX] 5290000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 5296000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 5302000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 5302000: direct rxd=adde010000c28001 rxc=00 state=1
+[DBG-RX] 5309000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 5309000: rxd=01000888fecaefbe rxc=00 byte_cnt=8
+[DBG-RX-STAB] 5315000: rxd=0000000000000001 rxc=00 byte_cnt=16
+[DBG-RX-STAB] 5322000: rxd=0000000000000000 rxc=00 byte_cnt=24
+[DBG-RX-STAB] 5328000: rxd=0000000000000000 rxc=00 byte_cnt=32
+[DBG-RX-STAB] 5334000: rxd=0000000000000000 rxc=00 byte_cnt=40
+[DBG-RX-STAB] 5341000: rxd=0000000000000000 rxc=00 byte_cnt=48
+[DBG-RX-STAB] 5347000: rxd=0000000000000000 rxc=00 byte_cnt=56
+[DBG-RX-STAB] 5354000: rxd=0000000000000000 rxc=00 byte_cnt=64
+[DBG-TX] 5360000: ST_DATA → ST_FCS  (byte_cnt=64, frame_valid=0)
+[DBG-RX-STAB] 5360000: rxd=07070707326ec1d4 rxc=f0 byte_cnt=72
+[DBG-TX] 5366000: ST_FCS → ST_IFG  (byte_cnt=68, frame_valid=0)
+[DBG-RX] 5373000: ST_DATA → ST_CHECK  (byte_cnt=80, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 5379000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-TX] 5443000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[PAUSE] rx_pause_cnt = 0, pause_active = 0
+[TC5-PAUSE] TC-5: FAIL — rx_pause_cnt expected 1, got 0
+=== TC6-VLAN ===
+[TB_SEND] Sending frame: 78 bytes
+[DBG-TX] 6109000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 6115000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 6122000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 6122000: direct rxd=addeffffffffffff rxc=00 state=1
+[TB_RECV-BEAT] 6122000: tdata=addeffffffffffff tkeep=ff tlast=0
+[DBG-RX] 6128000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-RX-STAB] 6128000: rxd=91900081fecaefbe rxc=00 byte_cnt=8
+[TB_RECV-BEAT] 6128000: tdata=91900081fecaefbe tkeep=ff tlast=0
+[DBG-RX-STAB] 6134000: rxd=9998979695949392 rxc=00 byte_cnt=16
+[TB_RECV-BEAT] 6134000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-RX-STAB] 6141000: rxd=a1a09f9e9d9c9b9a rxc=00 byte_cnt=24
+[TB_RECV-BEAT] 6141000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-RX-STAB] 6147000: rxd=a9a8a7a6a5a4a3a2 rxc=00 byte_cnt=32
+[TB_RECV-BEAT] 6147000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-RX-STAB] 6154000: rxd=b1b0afaeadacabaa rxc=00 byte_cnt=40
+[TB_RECV-BEAT] 6154000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-RX-STAB] 6160000: rxd=b9b8b7b6b5b4b3b2 rxc=00 byte_cnt=48
+[TB_RECV-BEAT] 6160000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-RX-STAB] 6166000: rxd=c1c0bfbebdbcbbba rxc=00 byte_cnt=56
+[TB_RECV-BEAT] 6166000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-RX-STAB] 6173000: rxd=c9c8c7c6c5c4c3c2 rxc=00 byte_cnt=64
+[TB_RECV-BEAT] 6173000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-RX-STAB] 6179000: rxd=c9c8cfcecdcccbca rxc=c0 byte_cnt=72
+[TB_RECV] Received frame: 72 bytes
+[DBG-TX] 6186000: ST_DATA → ST_FCS  (byte_cnt=72, frame_valid=0)
+[DBG-RX-STAB] 6186000: rxd=070707071e9fefcc rxc=f0 byte_cnt=80
+[DBG-TX] 6192000: ST_FCS → ST_IFG  (byte_cnt=76, frame_valid=0)
+[DBG-RX] 6198000: ST_DATA → ST_CHECK  (byte_cnt=88, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 6205000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TC6-VLAN] TC-6: FAIL — length mismatch: tx=78 rx=72
+╔══════════════════════════════════════════════╗
+║  MAC_10G Integration TB — GREEN Phase Summary ║
+╠══════════════════════════════════════════════╣
+║  PASS: 1  |  FAIL: 5                       ║
+╚══════════════════════════════════════════════╝
+RESULT: FAIL
+$finish called at time : 6262401 ps : File "C:/work/MAC_10G/sim/tb_mac_10g.sv" Line 554
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 11:44:26 2026...
+

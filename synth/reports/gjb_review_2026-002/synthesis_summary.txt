@@ -1,0 +1,10 @@
+GJB Review Synthesis Summary - TR-10G-MAC-2026-002
+Date: Wed Aug 12 13:35:51 +0800 2026
+Part: xczu15eg-ffvb1156-2-i
+Top:  mac_10g_top
+
+CRITICAL WARNINGs : 46
+WARNINGs          : 101
+ERRORs            : 0
+WNS (setup)       : 1.233 ns
+WHS (hold)        : 0.077 ns

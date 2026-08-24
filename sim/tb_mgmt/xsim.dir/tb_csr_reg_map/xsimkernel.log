@@ -1,0 +1,7 @@
+Running: xsim.dir/tb_csr_reg_map/xsimk.exe -runall -simmode gui -wdb tb_csr_reg_map.wdb -simrunnum 0 -socket 57227
+Design successfully loaded
+Design Loading Memory Usage: 9176 KB (Peak: 9176 KB)
+Design Loading CPU Usage: 0 ms
+Simulation completed
+Simulation Memory Usage: 11180 KB (Peak: 11180 KB)
+Simulation CPU Usage: 15 ms

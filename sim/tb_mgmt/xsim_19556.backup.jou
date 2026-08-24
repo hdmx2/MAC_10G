@@ -1,0 +1,13 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Thu Aug 13 02:05:14 2026
+# Process ID: 19556
+# Current directory: C:/work/MAC_10G/sim/tb_mgmt
+# Command line: xsim.exe -mode tcl -source {xsim.dir/tb_csr_reg_map_dbg/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/tb_mgmt/xsim.log
+# Journal file: C:/work/MAC_10G/sim/tb_mgmt\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/tb_csr_reg_map_dbg/xsim_script.tcl
+run -all

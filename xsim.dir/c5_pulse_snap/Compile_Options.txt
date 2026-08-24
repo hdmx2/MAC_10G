@@ -1,0 +1,1 @@
+"tb_cdc_pulse_sync_mi058c5" -snapshot "c5_pulse_snap" -debug "typical" 

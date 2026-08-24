@@ -1,0 +1,40 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Sun Aug 23 11:05:51 2026
+# Process ID: 30016
+# Current directory: C:/work/MAC_10G/sim/mi061_work
+# Command line: xsim.exe -mode tcl -source {xsim.dir/dbgvlan/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/mi061_work/xsim.log
+# Journal file: C:/work/MAC_10G/sim/mi061_work\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/dbgvlan/xsim_script.tcl
+# xsim {dbgvlan} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+[48000] IN  d=1111111100000000 k=00 mode=01 cnt=?
+[54000] IN  d=1111111100000001 k=00 mode=01 cnt=?
+[54000] OUT d=1111111100000000 k=00
+[61000] IN  d=1111111100000002 k=00 mode=01 cnt=?
+[61000] OUT d=3720008100000001 k=f0
+[67000] IN  d=1111111100000003 k=00 mode=01 cnt=?
+[67000] OUT d=0000000211111111 k=0f
+[74000] IN  d=1111111100000004 k=00 mode=01 cnt=?
+[74000] OUT d=0000000311111111 k=0f
+[80000] IN  d=1111111100000005 k=00 mode=01 cnt=?
+[80000] OUT d=0000000411111111 k=0f
+[86000] IN  d=1111111100000006 k=00 mode=01 cnt=?
+[86000] OUT d=0000000511111111 k=0f
+[93000] IN  d=1111111100000007 k=00 mode=01 cnt=?
+[93000] OUT d=0000000611111111 k=0f
+[99000] IN  d=1111111100000008 k=00 mode=01 cnt=?
+[99000] OUT d=0000000711111111 k=0f
+[106000] IN  d=1111111100000009 k=00 mode=01 cnt=?
+[106000] OUT d=0000000811111111 k=0f
+[112000] OUT d=0000000911111111 k=0f
+[118000] OUT d=0000000011111111 k=0f
+$finish called at time : 144 ns : File "C:/work/MAC_10G/sim/mi061_work/dbg_vlan.sv" Line 32
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 11:05:54 2026...

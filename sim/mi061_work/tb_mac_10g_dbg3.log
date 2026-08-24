@@ -1,0 +1,1453 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_mac_10g_mi061/xsim_script.tcl
+# xsim {tb_mac_10g_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+[DBG-XG] 445000: TX s=0 txc=ff txd=0707070707070707 | RX s=0 rxc=ff rxd=0707070707070707
+=== TC1-basic-64B ===
+[TB_SEND] Sending frame: 64 bytes
+[DBG-XG] 451000: TX s=0 txc=ff txd=0707070707070707 | RX s=0 rxc=ff rxd=0707070707070707
+[DBG-TX] 458000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-XG] 458000: TX s=1 txc=01 txd=d5555555555555fb | RX s=0 rxc=01 rxd=d5555555555555fb
+[DBG-RX] 464000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-XG] 464000: TX s=1 txc=01 txd=d5555555555555fb | RX s=1 rxc=01 rxd=d5555555555555fb
+[DBG-TX] 470000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-XG] 470000: TX s=2 txc=00 txd=addeffffffffffff | RX s=1 rxc=00 rxd=addeffffffffffff
+[DBG-RX-TRANS] 470000: direct rxd=addeffffffffffff rxc=00 state=1
+[TB_RECV-BEAT] 470000: tdata=addeffffffffffff tkeep=ff tlast=0
+[DBG-RX] 477000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-XG] 477000: TX s=2 txc=00 txd=65640008fecaefbe | RX s=2 rxc=00 rxd=65640008fecaefbe
+[DBG-CORE] 477000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 477000: tdata=65640008fecaefbe tkeep=ff tlast=0
+[DBG-XG] 483000: TX s=2 txc=00 txd=6d6c6b6a69686766 | RX s=2 rxc=00 rxd=6d6c6b6a69686766
+[DBG-CORE] 483000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 483000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-XG] 490000: TX s=2 txc=00 txd=7574737271706f6e | RX s=2 rxc=00 rxd=7574737271706f6e
+[DBG-CORE] 490000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 490000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-XG] 496000: TX s=2 txc=00 txd=7d7c7b7a79787776 | RX s=2 rxc=00 rxd=7d7c7b7a79787776
+[DBG-CORE] 496000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 496000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-XG] 502000: TX s=2 txc=00 txd=8584838281807f7e | RX s=2 rxc=00 rxd=8584838281807f7e
+[DBG-CORE] 502000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 502000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-XG] 509000: TX s=2 txc=00 txd=8d8c8b8a89888786 | RX s=2 rxc=00 rxd=8d8c8b8a89888786
+[DBG-CORE] 509000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 509000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-XG] 515000: TX s=2 txc=00 txd=9594939291908f8e | RX s=2 rxc=00 rxd=9594939291908f8e
+[DBG-CORE] 515000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 515000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-TX] 522000: ST_DATA → ST_FCS  (byte_cnt=56, frame_valid=0)
+[DBG-XG] 522000: TX s=3 txc=f0 txd=070707078d4bb3c0 | RX s=2 rxc=f0 rxd=070707078d4bb3c0
+[DBG-CORE] 522000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=f0
+[TB_RECV] Received frame: 64 bytes
+[DBG-TX] 528000: ST_FCS → ST_IFG  (byte_cnt=60, frame_valid=0)
+[DBG-XG] 528000: TX s=4 txc=ff txd=0707070707070707 | RX s=2 rxc=ff rxd=0707070707070707
+[DBG-RX] 534000: ST_DATA → ST_CHECK  (byte_cnt=72, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-XG] 534000: TX s=4 txc=ff txd=0707070707070707 | RX s=3 rxc=ff rxd=0707070707070707
+[DBG-CORE] 534000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 541000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-TC1] tx_len=64 rlen=64 | rx_buf[0:15] = ff ff ff ff ff ff de ad be ef ca fe 08 00 64 65 
+[DBG-TC1] rx_buf[48:71] = 86 87 88 89 8a 8b 8c 8d 8e 8f 90 91 92 93 94 95 xx xx xx xx xx xx xx xx 
+[DBG-TC1] tx_buf[0:15] = ff ff ff ff ff ff de ad be ef ca fe 08 00 64 65 
+[TC1-basic-64B] TC-1: PASS
+=== TC2-max-1518B ===
+[TB_SEND] Sending frame: 1518 bytes
+[DBG-TX] 605000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 611000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 618000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 624000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 624000: direct rxd=0a00fecaefbeadde rxc=00 state=1
+[TB_RECV-BEAT] 624000: tdata=0a00fecaefbeadde tkeep=ff tlast=0
+[DBG-RX] 630000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 630000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 630000: tdata=c9c800080e0d0c0b tkeep=ff tlast=0
+[DBG-CORE] 637000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 637000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 643000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 643000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 650000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 650000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 656000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 656000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 662000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 662000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 669000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 669000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 675000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 675000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 682000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 682000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 688000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 688000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 694000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 694000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 701000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 701000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 707000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 707000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 714000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 714000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 720000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 720000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 726000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 726000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 733000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 733000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 739000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 739000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 746000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 746000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 752000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 752000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 758000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 758000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 765000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 765000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 771000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 771000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 778000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 778000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 784000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 784000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 790000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 790000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 797000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 797000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 803000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 803000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 810000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 810000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 816000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 816000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 822000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 822000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 829000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 829000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 835000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 835000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 842000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 842000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 848000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 848000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 854000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 854000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 861000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 861000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 867000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 867000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 874000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 874000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 880000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 880000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 886000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 886000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 893000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 893000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 899000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 899000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 906000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 906000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 912000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 912000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 918000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 918000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 925000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 925000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 931000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 931000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 938000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 938000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 944000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 944000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 950000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 950000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 957000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 957000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 963000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 963000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 970000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 970000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 976000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 976000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 982000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 982000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 989000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 989000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 995000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 995000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 1002000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1002000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 1008000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1008000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 1014000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1014000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 1021000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1021000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 1027000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1027000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 1034000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1034000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 1040000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1040000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 1046000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1046000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 1053000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1053000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 1059000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1059000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 1066000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1066000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 1072000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1072000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 1078000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1078000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 1085000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1085000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 1091000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1091000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 1098000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1098000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 1104000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1104000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 1110000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1110000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 1117000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1117000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 1123000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1123000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 1130000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1130000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 1136000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1136000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 1142000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1142000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 1149000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1149000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 1155000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1155000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 1162000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1162000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 1168000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1168000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 1174000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1174000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 1181000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1181000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 1187000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1187000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 1194000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1194000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 1200000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1200000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 1206000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1206000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 1213000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1213000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 1219000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1219000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 1226000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1226000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 1232000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1232000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 1238000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1238000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 1245000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1245000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 1251000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1251000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 1258000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1258000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 1264000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1264000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 1270000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1270000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 1277000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1277000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 1283000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1283000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 1290000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1290000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 1296000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1296000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 1302000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1302000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 1309000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1309000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 1315000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1315000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 1322000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1322000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 1328000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1328000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 1334000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1334000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 1341000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1341000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 1347000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1347000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 1354000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1354000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 1360000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1360000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 1366000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1366000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 1373000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1373000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 1379000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1379000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 1386000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1386000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 1392000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1392000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 1398000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1398000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 1405000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1405000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 1411000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1411000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 1418000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1418000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 1424000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1424000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 1430000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1430000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 1437000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1437000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 1443000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1443000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 1450000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1450000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 1456000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1456000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 1462000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1462000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 1469000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1469000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 1475000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1475000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 1482000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1482000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 1488000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1488000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 1494000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1494000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 1501000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1501000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 1507000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1507000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 1514000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1514000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 1520000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1520000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 1526000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1526000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 1533000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1533000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 1539000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1539000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 1546000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1546000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 1552000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1552000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 1558000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1558000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 1565000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1565000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 1571000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1571000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 1578000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1578000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 1584000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1584000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 1590000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1590000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 1597000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1597000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 1603000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1603000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 1610000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1610000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 1616000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1616000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 1622000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1622000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 1629000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1629000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 1635000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1635000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 1642000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1642000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 1648000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1648000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 1654000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1654000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 1661000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1661000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 1667000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1667000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 1674000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1674000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 1680000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1680000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 1686000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1686000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 1693000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1693000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 1699000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1699000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 1706000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1706000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 1712000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1712000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 1718000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1718000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 1725000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1725000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 1731000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1731000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 1738000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1738000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 1744000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1744000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 1750000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1750000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 1757000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1757000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 1763000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1763000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 1770000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1770000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 1776000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1776000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 1782000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1782000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 1789000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1789000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 1795000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1795000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 1802000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1802000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 1808000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1808000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 1814000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1814000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 1821000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1821000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 1827000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1827000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 1834000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=c0
+[TB_RECV-BEAT] 1834000: tdata=0707a7a6a5a4a3a2 tkeep=3f tlast=0
+[DBG-TX] 1840000: ST_DATA → ST_FCS  (byte_cnt=1512, frame_valid=0)
+[DBG-CORE] 1840000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=3f rxc=f0
+[TB_RECV] Received frame: 1518 bytes
+[DBG-TX] 1846000: ST_FCS → ST_IFG  (byte_cnt=1516, frame_valid=0)
+[DBG-RX] 1846000: ST_DATA → ST_DROP  (byte_cnt=1520, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-RX] 1853000: ST_DROP → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TC2-max-1518B] TC-2: PASS
+=== TC3-min-64B ===
+[TB_SEND] Sending frame: 60 bytes
+[DBG-TX] 1923000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 1930000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 1936000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 1942000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 1942000: direct rxd=0b0a060504030201 rxc=00 state=1
+[TB_RECV-BEAT] 1942000: tdata=0b0a060504030201 tkeep=ff tlast=0
+[DBG-RX] 1949000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 1949000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1949000: tdata=3332b5880f0e0d0c tkeep=ff tlast=0
+[DBG-CORE] 1955000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1955000: tdata=3b3a393837363534 tkeep=ff tlast=0
+[DBG-CORE] 1962000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1962000: tdata=434241403f3e3d3c tkeep=ff tlast=0
+[DBG-CORE] 1968000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1968000: tdata=4b4a494847464544 tkeep=ff tlast=0
+[DBG-CORE] 1974000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1974000: tdata=535251504f4e4d4c tkeep=ff tlast=0
+[DBG-CORE] 1981000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 1981000: tdata=5b5a595857565554 tkeep=ff tlast=0
+[DBG-CORE] 1987000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=f0
+[TB_RECV] Received frame: 56 bytes
+[DBG-TX] 1994000: ST_DATA → ST_FCS  (byte_cnt=56, frame_valid=0)
+[DBG-TX] 2000000: ST_FCS → ST_IFG  (byte_cnt=60, frame_valid=0)
+[DBG-RX] 2006000: ST_DATA → ST_CHECK  (byte_cnt=72, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 2006000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 2013000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[CMP] MISMATCH at byte 56: tx=5c rx=f2
+[TC3-min-64B] TC-3: FAIL — data mismatch
+=== TC4-B2Bx5 ===
+[TB_SEND] Sending frame: 114 bytes
+[DBG-TX] 2077000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 2083000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 2090000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 2096000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 2096000: direct rxd=110000eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 2096000: tdata=110000eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 2102000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 2102000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2102000: tdata=0100000855443322 tkeep=ff tlast=0
+[DBG-CORE] 2109000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2109000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 2115000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2115000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 2122000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2122000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 2128000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2128000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 2134000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2134000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 2141000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2141000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 2147000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2147000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 2154000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2154000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 2160000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2160000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 2166000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2166000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 2173000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2173000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 2179000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2179000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 2186000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=fc
+[TB_RECV-BEAT] 2186000: tdata=0707070707076362 tkeep=03 tlast=0
+[DBG-TX] 2192000: ST_DATA → ST_FCS  (byte_cnt=112, frame_valid=0)
+[DBG-CORE] 2192000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=03 rxc=f0
+[TB_RECV] Received frame: 114 bytes
+[DBG-TX] 2198000: ST_FCS → ST_IFG  (byte_cnt=116, frame_valid=0)
+[DBG-RX] 2205000: ST_DATA → ST_CHECK  (byte_cnt=128, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 2205000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 2211000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TB_SEND] Sending frame: 389 bytes
+[DBG-TX] 2275000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 2282000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 2288000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 2294000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 2294000: direct rxd=110001eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 2294000: tdata=110001eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 2301000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 2301000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2301000: tdata=3332000855443322 tkeep=ff tlast=0
+[DBG-CORE] 2307000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2307000: tdata=3b3a393837363534 tkeep=ff tlast=0
+[DBG-CORE] 2314000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2314000: tdata=434241403f3e3d3c tkeep=ff tlast=0
+[DBG-CORE] 2320000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2320000: tdata=4b4a494847464544 tkeep=ff tlast=0
+[DBG-CORE] 2326000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2326000: tdata=535251504f4e4d4c tkeep=ff tlast=0
+[DBG-CORE] 2333000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2333000: tdata=5b5a595857565554 tkeep=ff tlast=0
+[DBG-CORE] 2339000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2339000: tdata=636261605f5e5d5c tkeep=ff tlast=0
+[DBG-CORE] 2346000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2346000: tdata=6b6a696867666564 tkeep=ff tlast=0
+[DBG-CORE] 2352000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2352000: tdata=737271706f6e6d6c tkeep=ff tlast=0
+[DBG-CORE] 2358000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2358000: tdata=7b7a797877767574 tkeep=ff tlast=0
+[DBG-CORE] 2365000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2365000: tdata=838281807f7e7d7c tkeep=ff tlast=0
+[DBG-CORE] 2371000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2371000: tdata=8b8a898887868584 tkeep=ff tlast=0
+[DBG-CORE] 2378000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2378000: tdata=939291908f8e8d8c tkeep=ff tlast=0
+[DBG-CORE] 2384000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2384000: tdata=9b9a999897969594 tkeep=ff tlast=0
+[DBG-CORE] 2390000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2390000: tdata=a3a2a1a09f9e9d9c tkeep=ff tlast=0
+[DBG-CORE] 2397000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2397000: tdata=abaaa9a8a7a6a5a4 tkeep=ff tlast=0
+[DBG-CORE] 2403000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2403000: tdata=b3b2b1b0afaeadac tkeep=ff tlast=0
+[DBG-CORE] 2410000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2410000: tdata=bbbab9b8b7b6b5b4 tkeep=ff tlast=0
+[DBG-CORE] 2416000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2416000: tdata=c3c2c1c0bfbebdbc tkeep=ff tlast=0
+[DBG-CORE] 2422000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2422000: tdata=cbcac9c8c7c6c5c4 tkeep=ff tlast=0
+[DBG-CORE] 2429000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2429000: tdata=d3d2d1d0cfcecdcc tkeep=ff tlast=0
+[DBG-CORE] 2435000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2435000: tdata=dbdad9d8d7d6d5d4 tkeep=ff tlast=0
+[DBG-CORE] 2442000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2442000: tdata=e3e2e1e0dfdedddc tkeep=ff tlast=0
+[DBG-CORE] 2448000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2448000: tdata=ebeae9e8e7e6e5e4 tkeep=ff tlast=0
+[DBG-CORE] 2454000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2454000: tdata=f3f2f1f0efeeedec tkeep=ff tlast=0
+[DBG-CORE] 2461000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2461000: tdata=fbfaf9f8f7f6f5f4 tkeep=ff tlast=0
+[DBG-CORE] 2467000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2467000: tdata=03020100fffefdfc tkeep=ff tlast=0
+[DBG-CORE] 2474000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2474000: tdata=0b0a090807060504 tkeep=ff tlast=0
+[DBG-CORE] 2480000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2480000: tdata=131211100f0e0d0c tkeep=ff tlast=0
+[DBG-CORE] 2486000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2486000: tdata=1b1a191817161514 tkeep=ff tlast=0
+[DBG-CORE] 2493000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2493000: tdata=232221201f1e1d1c tkeep=ff tlast=0
+[DBG-CORE] 2499000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2499000: tdata=2b2a292827262524 tkeep=ff tlast=0
+[DBG-CORE] 2506000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2506000: tdata=333231302f2e2d2c tkeep=ff tlast=0
+[DBG-CORE] 2512000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2512000: tdata=3b3a393837363534 tkeep=ff tlast=0
+[DBG-CORE] 2518000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2518000: tdata=434241403f3e3d3c tkeep=ff tlast=0
+[DBG-CORE] 2525000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2525000: tdata=4b4a494847464544 tkeep=ff tlast=0
+[DBG-CORE] 2531000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2531000: tdata=535251504f4e4d4c tkeep=ff tlast=0
+[DBG-CORE] 2538000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2538000: tdata=5b5a595857565554 tkeep=ff tlast=0
+[DBG-CORE] 2544000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2544000: tdata=636261605f5e5d5c tkeep=ff tlast=0
+[DBG-CORE] 2550000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2550000: tdata=6b6a696867666564 tkeep=ff tlast=0
+[DBG-CORE] 2557000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2557000: tdata=737271706f6e6d6c tkeep=ff tlast=0
+[DBG-CORE] 2563000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2563000: tdata=7b7a797877767574 tkeep=ff tlast=0
+[DBG-CORE] 2570000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2570000: tdata=838281807f7e7d7c tkeep=ff tlast=0
+[DBG-CORE] 2576000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2576000: tdata=8b8a898887868584 tkeep=ff tlast=0
+[DBG-CORE] 2582000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2582000: tdata=939291908f8e8d8c tkeep=ff tlast=0
+[DBG-CORE] 2589000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2589000: tdata=9b9a999897969594 tkeep=ff tlast=0
+[DBG-CORE] 2595000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2595000: tdata=a3a2a1a09f9e9d9c tkeep=ff tlast=0
+[DBG-CORE] 2602000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=e0
+[TB_RECV-BEAT] 2602000: tdata=070707a8a7a6a5a4 tkeep=1f tlast=0
+[DBG-TX] 2608000: ST_DATA → ST_FCS  (byte_cnt=384, frame_valid=0)
+[DBG-CORE] 2608000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=1f rxc=f0
+[TB_RECV] Received frame: 389 bytes
+[DBG-TX] 2614000: ST_FCS → ST_IFG  (byte_cnt=388, frame_valid=0)
+[DBG-RX] 2621000: ST_DATA → ST_CHECK  (byte_cnt=400, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 2621000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 2627000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TB_SEND] Sending frame: 664 bytes
+[DBG-TX] 2691000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 2698000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 2704000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 2710000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 2710000: direct rxd=110002eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 2710000: tdata=110002eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 2717000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 2717000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2717000: tdata=6564000855443322 tkeep=ff tlast=0
+[DBG-CORE] 2723000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2723000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-CORE] 2730000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2730000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-CORE] 2736000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2736000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-CORE] 2742000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2742000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-CORE] 2749000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2749000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-CORE] 2755000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2755000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-CORE] 2762000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2762000: tdata=9d9c9b9a99989796 tkeep=ff tlast=0
+[DBG-CORE] 2768000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2768000: tdata=a5a4a3a2a1a09f9e tkeep=ff tlast=0
+[DBG-CORE] 2774000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2774000: tdata=adacabaaa9a8a7a6 tkeep=ff tlast=0
+[DBG-CORE] 2781000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2781000: tdata=b5b4b3b2b1b0afae tkeep=ff tlast=0
+[DBG-CORE] 2787000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2787000: tdata=bdbcbbbab9b8b7b6 tkeep=ff tlast=0
+[DBG-CORE] 2794000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2794000: tdata=c5c4c3c2c1c0bfbe tkeep=ff tlast=0
+[DBG-CORE] 2800000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2800000: tdata=cdcccbcac9c8c7c6 tkeep=ff tlast=0
+[DBG-CORE] 2806000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2806000: tdata=d5d4d3d2d1d0cfce tkeep=ff tlast=0
+[DBG-CORE] 2813000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2813000: tdata=dddcdbdad9d8d7d6 tkeep=ff tlast=0
+[DBG-CORE] 2819000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2819000: tdata=e5e4e3e2e1e0dfde tkeep=ff tlast=0
+[DBG-CORE] 2826000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2826000: tdata=edecebeae9e8e7e6 tkeep=ff tlast=0
+[DBG-CORE] 2832000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2832000: tdata=f5f4f3f2f1f0efee tkeep=ff tlast=0
+[DBG-CORE] 2838000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2838000: tdata=fdfcfbfaf9f8f7f6 tkeep=ff tlast=0
+[DBG-CORE] 2845000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2845000: tdata=050403020100fffe tkeep=ff tlast=0
+[DBG-CORE] 2851000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2851000: tdata=0d0c0b0a09080706 tkeep=ff tlast=0
+[DBG-CORE] 2858000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2858000: tdata=1514131211100f0e tkeep=ff tlast=0
+[DBG-CORE] 2864000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2864000: tdata=1d1c1b1a19181716 tkeep=ff tlast=0
+[DBG-CORE] 2870000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2870000: tdata=2524232221201f1e tkeep=ff tlast=0
+[DBG-CORE] 2877000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2877000: tdata=2d2c2b2a29282726 tkeep=ff tlast=0
+[DBG-CORE] 2883000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2883000: tdata=3534333231302f2e tkeep=ff tlast=0
+[DBG-CORE] 2890000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2890000: tdata=3d3c3b3a39383736 tkeep=ff tlast=0
+[DBG-CORE] 2896000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2896000: tdata=4544434241403f3e tkeep=ff tlast=0
+[DBG-CORE] 2902000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2902000: tdata=4d4c4b4a49484746 tkeep=ff tlast=0
+[DBG-CORE] 2909000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2909000: tdata=5554535251504f4e tkeep=ff tlast=0
+[DBG-CORE] 2915000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2915000: tdata=5d5c5b5a59585756 tkeep=ff tlast=0
+[DBG-CORE] 2922000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2922000: tdata=6564636261605f5e tkeep=ff tlast=0
+[DBG-CORE] 2928000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2928000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-CORE] 2934000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2934000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-CORE] 2941000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2941000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-CORE] 2947000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2947000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-CORE] 2954000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2954000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-CORE] 2960000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2960000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-CORE] 2966000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2966000: tdata=9d9c9b9a99989796 tkeep=ff tlast=0
+[DBG-CORE] 2973000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2973000: tdata=a5a4a3a2a1a09f9e tkeep=ff tlast=0
+[DBG-CORE] 2979000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2979000: tdata=adacabaaa9a8a7a6 tkeep=ff tlast=0
+[DBG-CORE] 2986000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2986000: tdata=b5b4b3b2b1b0afae tkeep=ff tlast=0
+[DBG-CORE] 2992000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2992000: tdata=bdbcbbbab9b8b7b6 tkeep=ff tlast=0
+[DBG-CORE] 2998000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 2998000: tdata=c5c4c3c2c1c0bfbe tkeep=ff tlast=0
+[DBG-CORE] 3005000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3005000: tdata=cdcccbcac9c8c7c6 tkeep=ff tlast=0
+[DBG-CORE] 3011000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3011000: tdata=d5d4d3d2d1d0cfce tkeep=ff tlast=0
+[DBG-CORE] 3018000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3018000: tdata=dddcdbdad9d8d7d6 tkeep=ff tlast=0
+[DBG-CORE] 3024000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3024000: tdata=e5e4e3e2e1e0dfde tkeep=ff tlast=0
+[DBG-CORE] 3030000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3030000: tdata=edecebeae9e8e7e6 tkeep=ff tlast=0
+[DBG-CORE] 3037000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3037000: tdata=f5f4f3f2f1f0efee tkeep=ff tlast=0
+[DBG-CORE] 3043000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3043000: tdata=fdfcfbfaf9f8f7f6 tkeep=ff tlast=0
+[DBG-CORE] 3050000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3050000: tdata=050403020100fffe tkeep=ff tlast=0
+[DBG-CORE] 3056000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3056000: tdata=0d0c0b0a09080706 tkeep=ff tlast=0
+[DBG-CORE] 3062000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3062000: tdata=1514131211100f0e tkeep=ff tlast=0
+[DBG-CORE] 3069000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3069000: tdata=1d1c1b1a19181716 tkeep=ff tlast=0
+[DBG-CORE] 3075000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3075000: tdata=2524232221201f1e tkeep=ff tlast=0
+[DBG-CORE] 3082000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3082000: tdata=2d2c2b2a29282726 tkeep=ff tlast=0
+[DBG-CORE] 3088000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3088000: tdata=3534333231302f2e tkeep=ff tlast=0
+[DBG-CORE] 3094000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3094000: tdata=3d3c3b3a39383736 tkeep=ff tlast=0
+[DBG-CORE] 3101000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3101000: tdata=4544434241403f3e tkeep=ff tlast=0
+[DBG-CORE] 3107000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3107000: tdata=4d4c4b4a49484746 tkeep=ff tlast=0
+[DBG-CORE] 3114000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3114000: tdata=5554535251504f4e tkeep=ff tlast=0
+[DBG-CORE] 3120000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3120000: tdata=5d5c5b5a59585756 tkeep=ff tlast=0
+[DBG-CORE] 3126000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3126000: tdata=6564636261605f5e tkeep=ff tlast=0
+[DBG-CORE] 3133000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3133000: tdata=6d6c6b6a69686766 tkeep=ff tlast=0
+[DBG-CORE] 3139000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3139000: tdata=7574737271706f6e tkeep=ff tlast=0
+[DBG-CORE] 3146000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3146000: tdata=7d7c7b7a79787776 tkeep=ff tlast=0
+[DBG-CORE] 3152000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3152000: tdata=8584838281807f7e tkeep=ff tlast=0
+[DBG-CORE] 3158000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3158000: tdata=8d8c8b8a89888786 tkeep=ff tlast=0
+[DBG-CORE] 3165000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3165000: tdata=9594939291908f8e tkeep=ff tlast=0
+[DBG-CORE] 3171000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3171000: tdata=9d9c9b9a99989796 tkeep=ff tlast=0
+[DBG-CORE] 3178000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3178000: tdata=a5a4a3a2a1a09f9e tkeep=ff tlast=0
+[DBG-CORE] 3184000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3184000: tdata=adacabaaa9a8a7a6 tkeep=ff tlast=0
+[DBG-CORE] 3190000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3190000: tdata=b5b4b3b2b1b0afae tkeep=ff tlast=0
+[DBG-CORE] 3197000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3197000: tdata=bdbcbbbab9b8b7b6 tkeep=ff tlast=0
+[DBG-CORE] 3203000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3203000: tdata=c5c4c3c2c1c0bfbe tkeep=ff tlast=0
+[DBG-CORE] 3210000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3210000: tdata=cdcccbcac9c8c7c6 tkeep=ff tlast=0
+[DBG-CORE] 3216000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3216000: tdata=d5d4d3d2d1d0cfce tkeep=ff tlast=0
+[DBG-CORE] 3222000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3222000: tdata=dddcdbdad9d8d7d6 tkeep=ff tlast=0
+[DBG-CORE] 3229000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3229000: tdata=e5e4e3e2e1e0dfde tkeep=ff tlast=0
+[DBG-CORE] 3235000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3235000: tdata=edecebeae9e8e7e6 tkeep=ff tlast=0
+[DBG-TX] 3242000: ST_DATA → ST_FCS  (byte_cnt=656, frame_valid=0)
+[DBG-CORE] 3242000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=f0
+[TB_RECV] Received frame: 664 bytes
+[DBG-TX] 3248000: ST_FCS → ST_IFG  (byte_cnt=660, frame_valid=0)
+[DBG-RX] 3254000: ST_DATA → ST_CHECK  (byte_cnt=672, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 3254000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 3261000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TB_SEND] Sending frame: 939 bytes
+[DBG-TX] 3325000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 3331000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 3338000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 3344000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 3344000: direct rxd=110003eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 3344000: tdata=110003eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 3350000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 3350000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3350000: tdata=9796000855443322 tkeep=ff tlast=0
+[DBG-CORE] 3357000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3357000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-CORE] 3363000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3363000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-CORE] 3370000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3370000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-CORE] 3376000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3376000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-CORE] 3382000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3382000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-CORE] 3389000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3389000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-CORE] 3395000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3395000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-CORE] 3402000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3402000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-CORE] 3408000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3408000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-CORE] 3414000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3414000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-CORE] 3421000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3421000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-CORE] 3427000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3427000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-CORE] 3434000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3434000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-CORE] 3440000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3440000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-CORE] 3446000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3446000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-CORE] 3453000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3453000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-CORE] 3459000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3459000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-CORE] 3466000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3466000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-CORE] 3472000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3472000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-CORE] 3478000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3478000: tdata=3736353433323130 tkeep=ff tlast=0
+[DBG-CORE] 3485000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3485000: tdata=3f3e3d3c3b3a3938 tkeep=ff tlast=0
+[DBG-CORE] 3491000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3491000: tdata=4746454443424140 tkeep=ff tlast=0
+[DBG-CORE] 3498000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3498000: tdata=4f4e4d4c4b4a4948 tkeep=ff tlast=0
+[DBG-CORE] 3504000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3504000: tdata=5756555453525150 tkeep=ff tlast=0
+[DBG-CORE] 3510000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3510000: tdata=5f5e5d5c5b5a5958 tkeep=ff tlast=0
+[DBG-CORE] 3517000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3517000: tdata=6766656463626160 tkeep=ff tlast=0
+[DBG-CORE] 3523000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3523000: tdata=6f6e6d6c6b6a6968 tkeep=ff tlast=0
+[DBG-CORE] 3530000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3530000: tdata=7776757473727170 tkeep=ff tlast=0
+[DBG-CORE] 3536000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3536000: tdata=7f7e7d7c7b7a7978 tkeep=ff tlast=0
+[DBG-CORE] 3542000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3542000: tdata=8786858483828180 tkeep=ff tlast=0
+[DBG-CORE] 3549000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3549000: tdata=8f8e8d8c8b8a8988 tkeep=ff tlast=0
+[DBG-CORE] 3555000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3555000: tdata=9796959493929190 tkeep=ff tlast=0
+[DBG-CORE] 3562000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3562000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-CORE] 3568000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3568000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-CORE] 3574000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3574000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-CORE] 3581000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3581000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-CORE] 3587000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3587000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-CORE] 3594000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3594000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-CORE] 3600000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3600000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-CORE] 3606000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3606000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-CORE] 3613000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3613000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-CORE] 3619000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3619000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-CORE] 3626000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3626000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-CORE] 3632000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3632000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-CORE] 3638000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3638000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-CORE] 3645000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3645000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-CORE] 3651000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3651000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-CORE] 3658000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3658000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-CORE] 3664000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3664000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-CORE] 3670000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3670000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-CORE] 3677000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3677000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-CORE] 3683000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3683000: tdata=3736353433323130 tkeep=ff tlast=0
+[DBG-CORE] 3690000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3690000: tdata=3f3e3d3c3b3a3938 tkeep=ff tlast=0
+[DBG-CORE] 3696000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3696000: tdata=4746454443424140 tkeep=ff tlast=0
+[DBG-CORE] 3702000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3702000: tdata=4f4e4d4c4b4a4948 tkeep=ff tlast=0
+[DBG-CORE] 3709000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3709000: tdata=5756555453525150 tkeep=ff tlast=0
+[DBG-CORE] 3715000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3715000: tdata=5f5e5d5c5b5a5958 tkeep=ff tlast=0
+[DBG-CORE] 3722000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3722000: tdata=6766656463626160 tkeep=ff tlast=0
+[DBG-CORE] 3728000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3728000: tdata=6f6e6d6c6b6a6968 tkeep=ff tlast=0
+[DBG-CORE] 3734000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3734000: tdata=7776757473727170 tkeep=ff tlast=0
+[DBG-CORE] 3741000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3741000: tdata=7f7e7d7c7b7a7978 tkeep=ff tlast=0
+[DBG-CORE] 3747000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3747000: tdata=8786858483828180 tkeep=ff tlast=0
+[DBG-CORE] 3754000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3754000: tdata=8f8e8d8c8b8a8988 tkeep=ff tlast=0
+[DBG-CORE] 3760000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3760000: tdata=9796959493929190 tkeep=ff tlast=0
+[DBG-CORE] 3766000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3766000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-CORE] 3773000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3773000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-CORE] 3779000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3779000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-CORE] 3786000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3786000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-CORE] 3792000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3792000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-CORE] 3798000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3798000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-CORE] 3805000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3805000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-CORE] 3811000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3811000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-CORE] 3818000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3818000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-CORE] 3824000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3824000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-CORE] 3830000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3830000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-CORE] 3837000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3837000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-CORE] 3843000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3843000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-CORE] 3850000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3850000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-CORE] 3856000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3856000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-CORE] 3862000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3862000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-CORE] 3869000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3869000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-CORE] 3875000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3875000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-CORE] 3882000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3882000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-CORE] 3888000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3888000: tdata=3736353433323130 tkeep=ff tlast=0
+[DBG-CORE] 3894000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3894000: tdata=3f3e3d3c3b3a3938 tkeep=ff tlast=0
+[DBG-CORE] 3901000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3901000: tdata=4746454443424140 tkeep=ff tlast=0
+[DBG-CORE] 3907000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3907000: tdata=4f4e4d4c4b4a4948 tkeep=ff tlast=0
+[DBG-CORE] 3914000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3914000: tdata=5756555453525150 tkeep=ff tlast=0
+[DBG-CORE] 3920000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3920000: tdata=5f5e5d5c5b5a5958 tkeep=ff tlast=0
+[DBG-CORE] 3926000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3926000: tdata=6766656463626160 tkeep=ff tlast=0
+[DBG-CORE] 3933000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3933000: tdata=6f6e6d6c6b6a6968 tkeep=ff tlast=0
+[DBG-CORE] 3939000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3939000: tdata=7776757473727170 tkeep=ff tlast=0
+[DBG-CORE] 3946000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3946000: tdata=7f7e7d7c7b7a7978 tkeep=ff tlast=0
+[DBG-CORE] 3952000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3952000: tdata=8786858483828180 tkeep=ff tlast=0
+[DBG-CORE] 3958000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3958000: tdata=8f8e8d8c8b8a8988 tkeep=ff tlast=0
+[DBG-CORE] 3965000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3965000: tdata=9796959493929190 tkeep=ff tlast=0
+[DBG-CORE] 3971000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3971000: tdata=9f9e9d9c9b9a9998 tkeep=ff tlast=0
+[DBG-CORE] 3978000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3978000: tdata=a7a6a5a4a3a2a1a0 tkeep=ff tlast=0
+[DBG-CORE] 3984000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3984000: tdata=afaeadacabaaa9a8 tkeep=ff tlast=0
+[DBG-CORE] 3990000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3990000: tdata=b7b6b5b4b3b2b1b0 tkeep=ff tlast=0
+[DBG-CORE] 3997000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 3997000: tdata=bfbebdbcbbbab9b8 tkeep=ff tlast=0
+[DBG-CORE] 4003000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4003000: tdata=c7c6c5c4c3c2c1c0 tkeep=ff tlast=0
+[DBG-CORE] 4010000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4010000: tdata=cfcecdcccbcac9c8 tkeep=ff tlast=0
+[DBG-CORE] 4016000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4016000: tdata=d7d6d5d4d3d2d1d0 tkeep=ff tlast=0
+[DBG-CORE] 4022000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4022000: tdata=dfdedddcdbdad9d8 tkeep=ff tlast=0
+[DBG-CORE] 4029000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4029000: tdata=e7e6e5e4e3e2e1e0 tkeep=ff tlast=0
+[DBG-CORE] 4035000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4035000: tdata=efeeedecebeae9e8 tkeep=ff tlast=0
+[DBG-CORE] 4042000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4042000: tdata=f7f6f5f4f3f2f1f0 tkeep=ff tlast=0
+[DBG-CORE] 4048000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4048000: tdata=fffefdfcfbfaf9f8 tkeep=ff tlast=0
+[DBG-CORE] 4054000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4054000: tdata=0706050403020100 tkeep=ff tlast=0
+[DBG-CORE] 4061000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4061000: tdata=0f0e0d0c0b0a0908 tkeep=ff tlast=0
+[DBG-CORE] 4067000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4067000: tdata=1716151413121110 tkeep=ff tlast=0
+[DBG-CORE] 4074000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4074000: tdata=1f1e1d1c1b1a1918 tkeep=ff tlast=0
+[DBG-CORE] 4080000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4080000: tdata=2726252423222120 tkeep=ff tlast=0
+[DBG-CORE] 4086000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4086000: tdata=2f2e2d2c2b2a2928 tkeep=ff tlast=0
+[DBG-CORE] 4093000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=f8
+[TB_RECV-BEAT] 4093000: tdata=0707070707323130 tkeep=07 tlast=0
+[DBG-TX] 4099000: ST_DATA → ST_FCS  (byte_cnt=936, frame_valid=0)
+[DBG-CORE] 4099000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=07 rxc=f0
+[TB_RECV] Received frame: 939 bytes
+[DBG-TX] 4106000: ST_FCS → ST_IFG  (byte_cnt=940, frame_valid=0)
+[DBG-RX] 4112000: ST_DATA → ST_CHECK  (byte_cnt=952, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 4112000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 4118000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TB_SEND] Sending frame: 1214 bytes
+[DBG-TX] 4182000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[DBG-TX] 4189000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 4195000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 4202000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 4202000: direct rxd=110004eeddccbbaa rxc=00 state=1
+[TB_RECV-BEAT] 4202000: tdata=110004eeddccbbaa tkeep=ff tlast=0
+[DBG-RX] 4208000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 4208000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4208000: tdata=c9c8000855443322 tkeep=ff tlast=0
+[DBG-CORE] 4214000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4214000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 4221000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4221000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 4227000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4227000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 4234000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4234000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 4240000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4240000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 4246000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4246000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 4253000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4253000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 4259000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4259000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 4266000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4266000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 4272000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4272000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 4278000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4278000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 4285000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4285000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 4291000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4291000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 4298000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4298000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 4304000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4304000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 4310000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4310000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 4317000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4317000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 4323000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4323000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 4330000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4330000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 4336000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4336000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 4342000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4342000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 4349000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4349000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 4355000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4355000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 4362000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4362000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 4368000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4368000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 4374000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4374000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 4381000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4381000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 4387000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4387000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 4394000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4394000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 4400000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4400000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 4406000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4406000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 4413000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4413000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 4419000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4419000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 4426000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4426000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 4432000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4432000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 4438000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4438000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 4445000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4445000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 4451000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4451000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 4458000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4458000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 4464000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4464000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 4470000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4470000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 4477000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4477000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 4483000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4483000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 4490000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4490000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 4496000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4496000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 4502000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4502000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 4509000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4509000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 4515000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4515000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 4522000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4522000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 4528000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4528000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 4534000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4534000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 4541000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4541000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 4547000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4547000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 4554000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4554000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 4560000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4560000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 4566000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4566000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 4573000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4573000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 4579000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4579000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 4586000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4586000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 4592000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4592000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 4598000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4598000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 4605000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4605000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 4611000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4611000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 4618000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4618000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 4624000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4624000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 4630000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4630000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 4637000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4637000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 4643000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4643000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 4650000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4650000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 4656000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4656000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 4662000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4662000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 4669000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4669000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 4675000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4675000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 4682000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4682000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 4688000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4688000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 4694000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4694000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 4701000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4701000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 4707000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4707000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 4714000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4714000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 4720000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4720000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 4726000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4726000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 4733000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4733000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 4739000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4739000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 4746000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4746000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 4752000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4752000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 4758000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4758000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 4765000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4765000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 4771000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4771000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 4778000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4778000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 4784000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4784000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 4790000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4790000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 4797000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4797000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 4803000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4803000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 4810000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4810000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 4816000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4816000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 4822000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4822000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 4829000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4829000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 4835000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4835000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 4842000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4842000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 4848000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4848000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 4854000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4854000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 4861000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4861000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 4867000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4867000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 4874000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4874000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 4880000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4880000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 4886000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4886000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 4893000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4893000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 4899000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4899000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 4906000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4906000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 4912000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4912000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 4918000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4918000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 4925000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4925000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 4931000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4931000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 4938000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4938000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 4944000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4944000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 4950000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4950000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 4957000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4957000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 4963000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4963000: tdata=7978777675747372 tkeep=ff tlast=0
+[DBG-CORE] 4970000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4970000: tdata=81807f7e7d7c7b7a tkeep=ff tlast=0
+[DBG-CORE] 4976000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4976000: tdata=8988878685848382 tkeep=ff tlast=0
+[DBG-CORE] 4982000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4982000: tdata=91908f8e8d8c8b8a tkeep=ff tlast=0
+[DBG-CORE] 4989000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4989000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 4995000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 4995000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 5002000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5002000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 5008000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5008000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 5014000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5014000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 5021000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5021000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 5027000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5027000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 5034000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5034000: tdata=d1d0cfcecdcccbca tkeep=ff tlast=0
+[DBG-CORE] 5040000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5040000: tdata=d9d8d7d6d5d4d3d2 tkeep=ff tlast=0
+[DBG-CORE] 5046000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5046000: tdata=e1e0dfdedddcdbda tkeep=ff tlast=0
+[DBG-CORE] 5053000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5053000: tdata=e9e8e7e6e5e4e3e2 tkeep=ff tlast=0
+[DBG-CORE] 5059000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5059000: tdata=f1f0efeeedecebea tkeep=ff tlast=0
+[DBG-CORE] 5066000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5066000: tdata=f9f8f7f6f5f4f3f2 tkeep=ff tlast=0
+[DBG-CORE] 5072000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5072000: tdata=0100fffefdfcfbfa tkeep=ff tlast=0
+[DBG-CORE] 5078000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5078000: tdata=0908070605040302 tkeep=ff tlast=0
+[DBG-CORE] 5085000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5085000: tdata=11100f0e0d0c0b0a tkeep=ff tlast=0
+[DBG-CORE] 5091000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5091000: tdata=1918171615141312 tkeep=ff tlast=0
+[DBG-CORE] 5098000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5098000: tdata=21201f1e1d1c1b1a tkeep=ff tlast=0
+[DBG-CORE] 5104000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5104000: tdata=2928272625242322 tkeep=ff tlast=0
+[DBG-CORE] 5110000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5110000: tdata=31302f2e2d2c2b2a tkeep=ff tlast=0
+[DBG-CORE] 5117000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5117000: tdata=3938373635343332 tkeep=ff tlast=0
+[DBG-CORE] 5123000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5123000: tdata=41403f3e3d3c3b3a tkeep=ff tlast=0
+[DBG-CORE] 5130000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5130000: tdata=4948474645444342 tkeep=ff tlast=0
+[DBG-CORE] 5136000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5136000: tdata=51504f4e4d4c4b4a tkeep=ff tlast=0
+[DBG-CORE] 5142000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5142000: tdata=5958575655545352 tkeep=ff tlast=0
+[DBG-CORE] 5149000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5149000: tdata=61605f5e5d5c5b5a tkeep=ff tlast=0
+[DBG-CORE] 5155000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5155000: tdata=6968676665646362 tkeep=ff tlast=0
+[DBG-CORE] 5162000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 5162000: tdata=71706f6e6d6c6b6a tkeep=ff tlast=0
+[DBG-CORE] 5168000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=c0
+[TB_RECV-BEAT] 5168000: tdata=0707777675747372 tkeep=3f tlast=0
+[DBG-TX] 5174000: ST_DATA → ST_FCS  (byte_cnt=1208, frame_valid=0)
+[DBG-CORE] 5174000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=3f rxc=f0
+[TB_RECV] Received frame: 1214 bytes
+[DBG-TX] 5181000: ST_FCS → ST_IFG  (byte_cnt=1212, frame_valid=0)
+[DBG-RX] 5187000: ST_DATA → ST_CHECK  (byte_cnt=1224, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 5187000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 5194000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TC4-B2Bx5] TC-4: PASS
+=== TC5-PAUSE ===
+[DBG-TX] 5258000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[TB_SEND] Sending frame: 56 bytes
+[DBG-TX] 5290000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 5296000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 5302000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 5302000: direct rxd=adde010000c28001 rxc=00 state=1
+[DBG-RX] 5309000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 5309000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5315000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5322000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5328000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5334000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5341000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5347000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-CORE] 5354000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[DBG-TX] 5360000: ST_DATA → ST_FCS  (byte_cnt=64, frame_valid=0)
+[DBG-CORE] 5360000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=f0
+[DBG-TX] 5366000: ST_FCS → ST_IFG  (byte_cnt=68, frame_valid=0)
+[DBG-RX] 5373000: ST_DATA → ST_CHECK  (byte_cnt=80, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 5373000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 5379000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-TX] 5443000: ST_IFG → ST_IDLE  (byte_cnt=0, frame_valid=0)
+[PAUSE] rx_pause_cnt = 0, pause_active = 0
+[TC5-PAUSE] TC-5: FAIL — rx_pause_cnt expected 1, got 0
+=== TC6-VLAN ===
+[TB_SEND] Sending frame: 78 bytes
+[DBG-TX] 6109000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, frame_valid=0)
+[DBG-RX] 6115000: ST_IDLE → ST_PREAMBLE  (byte_cnt=0, rx_en=1, rxc=01, rx_valid=1)
+[DBG-TX] 6122000: ST_PREAMBLE → ST_DATA  (byte_cnt=0, frame_valid=1)
+[DBG-RX-TRANS] 6122000: direct rxd=addeffffffffffff rxc=00 state=1
+[TB_RECV-BEAT] 6122000: tdata=addeffffffffffff tkeep=ff tlast=0
+[DBG-RX] 6128000: ST_PREAMBLE → ST_DATA  (byte_cnt=8, rx_en=1, rxc=00, rx_valid=1)
+[DBG-CORE] 6128000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6128000: tdata=91900081fecaefbe tkeep=ff tlast=0
+[DBG-CORE] 6134000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6134000: tdata=9998979695949392 tkeep=ff tlast=0
+[DBG-CORE] 6141000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6141000: tdata=a1a09f9e9d9c9b9a tkeep=ff tlast=0
+[DBG-CORE] 6147000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6147000: tdata=a9a8a7a6a5a4a3a2 tkeep=ff tlast=0
+[DBG-CORE] 6154000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6154000: tdata=b1b0afaeadacabaa tkeep=ff tlast=0
+[DBG-CORE] 6160000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6160000: tdata=b9b8b7b6b5b4b3b2 tkeep=ff tlast=0
+[DBG-CORE] 6166000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6166000: tdata=c1c0bfbebdbcbbba tkeep=ff tlast=0
+[DBG-CORE] 6173000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=00
+[TB_RECV-BEAT] 6173000: tdata=c9c8c7c6c5c4c3c2 tkeep=ff tlast=0
+[DBG-CORE] 6179000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=ff rxc=c0
+[TB_RECV-BEAT] 6179000: tdata=0707cfcecdcccbca tkeep=3f tlast=0
+[DBG-TX] 6186000: ST_DATA → ST_FCS  (byte_cnt=72, frame_valid=0)
+[DBG-CORE] 6186000: rx_eng_tvalid=1 addr_pass=1 tvalid_o=1 tkeep=3f rxc=f0
+[TB_RECV] Received frame: 78 bytes
+[DBG-TX] 6192000: ST_FCS → ST_IFG  (byte_cnt=76, frame_valid=0)
+[DBG-RX] 6198000: ST_DATA → ST_CHECK  (byte_cnt=88, rx_en=1, rxc=ff, rx_valid=1)
+[DBG-CORE] 6198000: rx_eng_tvalid=1 addr_pass=0 tvalid_o=0 tkeep=00 rxc=ff
+[DBG-RX] 6205000: ST_CHECK → ST_IDLE  (byte_cnt=0, rx_en=1, rxc=ff, rx_valid=1)
+[TC6-VLAN] TC-6: PASS
+╔══════════════════════════════════════════════╗
+║  MAC_10G Integration TB — GREEN Phase Summary ║
+╠══════════════════════════════════════════════╣
+║  PASS: 4  |  FAIL: 2                       ║
+╚══════════════════════════════════════════════╝
+RESULT: FAIL
+$finish called at time : 6262401 ps : File "C:/work/MAC_10G/sim/tb_mac_10g.sv" Line 554
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 11:50:43 2026...
+

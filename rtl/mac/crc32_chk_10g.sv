@@ -4,8 +4,10 @@
 // WBS-2.3 | Phase 2 | IEEE 802.3 CRC32 residual checker
 //
 // Features:
-//   - 64-bit parallel CRC32 using mac_10g_pkg::crc64b (MSB-first straight CRC)
-//   - Residual comparison against CRC_MAGIC = 32'h6904BB59
+//   - 64-bit parallel CRC32 using mac_10g_pkg::crc64k (MSB-first straight CRC)
+//   - MI-061-B3 / CRT-201: 残差魔数修正为 CRC_MAGIC = 32'hC704DD7B
+//     (pkg CRC32_MAGIC; 独立参考实现证实大端补码 FCS 序下恒为该值,
+//      旧值 0x6904BB59 错误, 导致所有正确 FCS 帧误判)
 //   - Frame detection via data_valid_i transitions
 //   - Single-cycle pass/fail output after frame end
 //
@@ -13,8 +15,6 @@
 //   - fcs_pass_o and fcs_fail_o are mutually exclusive
 //   - Both pass/fail outputs are one-shot pulses
 //=============================================================================
-
-`timescale 1ns / 1ps
 
 module crc32_chk_10g (
     input  logic        clk,
@@ -28,11 +28,14 @@ module crc32_chk_10g (
 
     import mac_10g_pkg::*;
 
-    localparam logic [31:0] CRC_MAGIC = 32'h6904BB59;
+    localparam logic [31:0] CRC_MAGIC = 32'hC704DD7B;  // MI-061-B3: = pkg CRC32_MAGIC
 
     typedef enum logic [1:0] {IDLE = 2'b00, ACTIVE = 2'b01, CHECK = 2'b10} state_t;
     state_t     state;
     logic [31:0] crc_reg;
+
+    // MI-061-B3 / CRT-201: keep 感知 CRC (keep_i 语义: 1=控制, 0=数据)
+    //   仅处理 ~keep_i=1 的数据 lane; 旧实现零填充非数据字节污染残差
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -46,13 +49,13 @@ module crc32_chk_10g (
                     fcs_pass_o <= 1'b0;
                     fcs_fail_o <= 1'b0;
                     if (data_valid_i) begin
-                        crc_reg <= crc64b(CRC32_INIT, data_i);
+                        crc_reg <= crc64k(CRC32_INIT, data_i, ~keep_i);
                         state   <= ACTIVE;
                     end
                 end
                 ACTIVE: begin
                     if (data_valid_i)
-                        crc_reg <= crc64b(crc_reg, data_i);
+                        crc_reg <= crc64k(crc_reg, data_i, ~keep_i);
                     else
                         state <= CHECK;
                 end

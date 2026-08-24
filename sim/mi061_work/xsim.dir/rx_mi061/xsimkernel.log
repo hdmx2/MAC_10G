@@ -1,0 +1,7 @@
+Running: xsim.dir/rx_mi061/xsimk.exe -runall -simmode gui -wdb rx_mi061.wdb -simrunnum 0 -socket 51581
+Design successfully loaded
+Design Loading Memory Usage: 11752 KB (Peak: 11752 KB)
+Design Loading CPU Usage: 31 ms
+Simulation completed
+Simulation Memory Usage: 12672 KB (Peak: 12672 KB)
+Simulation CPU Usage: 46 ms

@@ -1,0 +1,1 @@
+-sv "pcs_gearbox_tb_min" -s "pcs_gearbox_tb_min" -debug "typical" 

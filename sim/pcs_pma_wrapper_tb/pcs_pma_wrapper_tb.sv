@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // pcs_pma_wrapper_tb.sv — WBS-5-B.1 TB rebuild: 10 self-checking TC
-`timescale 1ns / 1ps
+// MI-059-C / P2-016: 移除重复 timescale 声明
 
 module pcs_pma_wrapper_tb;
     localparam XGMII_DATA_WIDTH  = 64;
@@ -23,9 +23,11 @@ module pcs_pma_wrapper_tb;
     wire [GTY_CHARISK_WIDTH-1:0]gty_tx_charisk_o;
     reg  [GTY_DATA_WIDTH-1:0]   gty_rx_data_i;
     reg  [GTY_CHARISK_WIDTH-1:0]gty_rx_charisk_i;
-    reg                         gt_pll_locked_i;
-    reg                         tx_resetdone_i;
-    reg                         rx_resetdone_i;
+    // MI-061-B1 / CRT-209 同步: pcs_pma_wrapper 端口已由 input 改 output
+    //   (gt_pll_locked_i/tx_resetdone_i/rx_resetdone_i → pll_locked_o/tx_resetdone_o/rx_resetdone_o)
+    wire                        pll_locked_o;
+    wire                        tx_resetdone_o;
+    wire                        rx_resetdone_o;
     wire                        txreset_o;
     wire                        rxreset_o;
     wire                        txuserrdy_o;
@@ -56,9 +58,9 @@ module pcs_pma_wrapper_tb;
         .gty_tx_charisk_o(gty_tx_charisk_o),
         .gty_rx_data_i  (gty_rx_data_i),
         .gty_rx_charisk_i(gty_rx_charisk_i),
-        .gt_pll_locked_i(gt_pll_locked_i),
-        .tx_resetdone_i (tx_resetdone_i),
-        .rx_resetdone_i (rx_resetdone_i),
+        .pll_locked_o   (pll_locked_o),
+        .tx_resetdone_o (tx_resetdone_o),
+        .rx_resetdone_o (rx_resetdone_o),
         .txreset_o      (txreset_o),
         .rxreset_o      (rxreset_o),
         .txuserrdy_o    (txuserrdy_o),
@@ -98,9 +100,6 @@ module pcs_pma_wrapper_tb;
         tc_pass = 0; tc_fail = 0;
         xgmii_txd_i = '0; xgmii_txc_i = '0; xgmii_tx_valid_i = 1'b0;
         loopback_i = 2'b00;
-        gt_pll_locked_i = 1'b0;
-        tx_resetdone_i  = 1'b0;
-        rx_resetdone_i  = 1'b0;
 
         // Reset
         rst_n = 1'b0;
@@ -119,14 +118,15 @@ module pcs_pma_wrapper_tb;
         else if (pcs_ready_o !== 1'b0) tc_fail_msg("pcs_ready not 0 after reset");
         else tc_done();
 
-        // TC03: GTY PLL + resets — DUT remains stable
+        // TC03: GTY PLL + resets — DUT-generated status outputs remain stable
+        //   MI-061-B1 / CRT-209: pll_locked/tx_resetdone/rx_resetdone 已改为 DUT
+        //   output (由 reset FSM 产生), TB 不再驱动, 改为监视非 X
         tc_start(3, "GTY PLL+resets — DUT stable");
-        gt_pll_locked_i = 1'b1;
-        repeat(10) @(posedge pcs_clk);
-        tx_resetdone_i = 1'b1;
-        rx_resetdone_i = 1'b1;
-        repeat(100) @(posedge pcs_clk);
-        tc_done();
+        repeat(110) @(posedge pcs_clk);
+        if ($isunknown(pll_locked_o) || $isunknown(tx_resetdone_o) || $isunknown(rx_resetdone_o))
+            tc_fail_msg("status outputs are X");
+        else
+            tc_done();
 
         // TC04: block_lock — DUT processes rxd data
         tc_start(4, "RX path — DUT processes rxd");

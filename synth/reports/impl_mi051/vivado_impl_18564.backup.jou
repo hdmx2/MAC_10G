@@ -1,0 +1,12 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 18:00:43 2026
+# Process ID: 18564
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source c:\work\MAC_10G\sim\run_impl_mi051.tcl -log c:\work\MAC_10G\synth\reports\impl_mi051\vivado_impl.log -journal c:\work\MAC_10G\synth\reports\impl_mi051\vivado_impl.jou
+# Log file: c:/work/MAC_10G/synth/reports/impl_mi051/vivado_impl.log
+# Journal file: c:\work\MAC_10G\synth\reports\impl_mi051\vivado_impl.jou
+#-----------------------------------------------------------
+source {c:\work\MAC_10G\sim\run_impl_mi051.tcl}

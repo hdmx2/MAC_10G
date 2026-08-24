@@ -1,0 +1,19 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/work.tb_mac_10g_top/xsim_script.tcl
+# xsim {work.tb_mac_10g_top} -autoloadwcfg -tclbatch {run_tb.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run_tb.tcl
+## run 2 ms
+
+========================================
+TC1: Reset sequen������ assert/de-assert, check stability
+========================================
+Reset de-asserted at t=636800000 ps
+## exit
+INFO: [Common 17-206] Exiting xsim at Wed Aug 12 06:31:02 2026...

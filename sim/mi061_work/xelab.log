@@ -1,0 +1,10 @@
+Vivado Simulator 2020.2
+Copyright 1986-1999, 2001-2020 Xilinx, Inc. All Rights Reserved.
+Running: C:/Xilinx/Vivado/2020.2/bin/unwrapped/win64.o/xelab.exe -L xil_defaultlib -L unisims -L unimacro -L secureip xil_defaultlib.tb_pma_gtys_wrapper -snapshot gtw_mi061 -debug typical -timescale 1ns/1ps 
+Multi-threading is on. Using 14 slave threads.
+Starting static elaboration
+Pass Through NonSizing Optimizer
+ERROR: [VRFC 10-2063] Module <IBUFDS_GTE4> not found while processing module instance <ibufds_gtrefclk> [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:51]
+ERROR: [VRFC 10-2063] Module <GTHE4_COMMON> not found while processing module instance <u_gthe4_common> [C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv:65]
+ERROR: [VRFC 10-2063] Module <GTHE4_CHANNEL> not found while processing module instance <u_gthe4_channel> [C:/work/MAC_10G/rtl/pma/pma_gtye4_real.sv:116]
+ERROR: [XSIM 43-3322] Static elaboration of top level Verilog design unit(s) in library work failed.

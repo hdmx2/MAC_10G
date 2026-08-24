@@ -1,18 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_305c8961954211f1b6b5525400287e28
-    ReservedCode1: KUSnnxgxGOD1TLq3MySHlaiRvbWIpqMa+anAfhqRifjYzbJKPWSSxDkGicvZp6qJeWs4qREpWW5/+zNL0gPKSrAjDWwC4m4n87oH7T7QqisD6v7OAFynpolVALbmS90FBAhLP3GGwYIQPFpdM+RA7Dr3CjWy4pNat62gk7IcDT5RP95AKt4RQ1Y6f7g=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_305c8961954211f1b6b5525400287e28
-    ReservedCode2: KUSnnxgxGOD1TLq3MySHlaiRvbWIpqMa+anAfhqRifjYzbJKPWSSxDkGicvZp6qJeWs4qREpWW5/+zNL0gPKSrAjDWwC4m4n87oH7T7QqisD6v7OAFynpolVALbmS90FBAhLP3GGwYIQPFpdM+RA7Dr3CjWy4pNat62gk7IcDT5RP95AKt4RQ1Y6f7g=
----
-
-
-
-
-
 # Lessons Learned（经验教训）文档
 
 > **项目名称**: MAC_10G — 10G 以太网 MAC + TCP/IP 协议栈 FPGA IP 核
@@ -616,7 +601,6 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 ---
 
 **Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) = 共 16 条**
-*（内容由AI生成，仅供参考）*
 
 ## LL-016: SVA 旁路透传断言需考虑寄存器输出延迟
 
@@ -659,7 +643,6 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 ---
 
 **Lessons Learned 累计: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) + Phase 4 descrambler 新增 1 条 (LL-017) = 共 18 条**
-*（内容由AI生成，仅供参考）*
 
 ---
 
@@ -688,9 +671,6 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 - 所有 MI/LL 条目在 commit 修复完成后必须逐条核对 hash 值
 
 > **版本**: V1.5 | 2026-08-11（Phase 4 C-04-03 修复后新增）
-*（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*
 
 
 ---
@@ -740,4 +720,3 @@ RTL 中 `crc64b()` 对帧数据计算后得到的是直通 CRC 值（`crc_reg`�
 **Lessons Learned 累计**: Phase 1 共 8 条 + Phase 2 新增 3 条 (LL-008~011) + Phase 3 Batch 1 新增 4 条 (LL-012~015) + Phase 3 scrambler 新增 1 条 (LL-016) + Phase 4 descrambler 新增 1 条 (LL-017) + Phase 4 PMA 新增 3 条 (LL-018~020) + Phase 4 全链路集成新增 6 条 (LL-021~026) + Phase 4 审计修复新增 4 条 (LL-027~030) + Phase 5 Batch 1 新增 3 条 (LL-031~033) = **共 33 条**
 
 > **版本**: V1.6 | 2026-08-11 (Phase 5 Batch 1 三模块 TDD 完成)
-*（内容由AI生成，仅供参考）*

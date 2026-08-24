@@ -18,7 +18,7 @@ module pcs_gearbox #(
     input  logic        rx_valid_i,
     output logic [65:0] rx_block_o,
     output logic        rx_valid_o,
-    input  logic [5:0]  block_sync_offset_i,
+    input  logic [6:0]  block_sync_offset_i,  // MI-058-C6/P1-017: 6-bit→7-bit 与 pcs_block_sync 一致
     input  logic        block_lock_i
 );
 
@@ -95,10 +95,13 @@ module pcs_gearbox #(
 
 
 `ifdef XSIM
-    // SVA-GB-01: TX valid_o implies recent data inflow (valid_i or buffer active)
-    property p_tx_active;
-        @(posedge clk) disable iff(!rst_n)
-        tx_valid_o |-> $past(tx_valid_i || tx_bits >= 32, 1);
+    // SVA-GB-01: TX valid_o implies recent data inflow (valid_i or buffer active)
+    // MI-059-C / P2-014: tx_valid_o 为寄存器输出 (反映上一拍 tx_bits_loaded>=32 的决策),
+    // $past 采样上一拍的寄存器值 tx_bits 与 tx_valid_i, 与 tx_valid_o 的决策周期一致, 逻辑正确。
+    // 移除冗余 $past 第二参数 (默认值=1)。
+    property p_tx_active;
+        @(posedge clk) disable iff(!rst_n)
+        tx_valid_o |-> $past(tx_valid_i || tx_bits >= 32);
     endproperty
     a_tx_active: assert property(p_tx_active) else $error("SVA-GB-01 FAIL: tx_valid_o without prior data");
 

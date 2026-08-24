@@ -25,12 +25,18 @@
 
 ### 1.2 设计资源预估
 
-| 资源 | 用量 | 可用 | 利用率 |
-|------|------|------|--------|
-| CLB LUTs | 889 | 341,280 | 0.26% |
-| CLB Registers | 756 | 682,560 | 0.11% |
-| BRAM Tile | 128 | 744 | 17.20% |
-| CARRY8 | 11 | 42,660 | 0.03% |
+> **MI-058-D/P1-037 声明**: 下表"原值"列基于 GTY 行为模型存根 (behavioral stub), 未含真实 GTHE4 primitive 资源, 利用率严重偏低。"MI-057 实测"列为真实 GTHE4_CHANNEL + GTHE4_COMMON 实现后的实测值 (impl_mi057/utilization.rpt)。
+
+| 资源 | 原值 (GTY 存根) | MI-057 实测 (GTHE4 真实) | 可用 | 实测利用率 |
+|------|----------------|------------------------|------|----------|
+| CLB LUTs | 889 | ~21,000 | 341,280 | ~6.2% (< 60% 门禁) |
+| CLB Registers | 756 | ~26,000 | 682,560 | ~3.8% |
+| BRAM Tile | 128 | 148.5 | 744 | 19.96% |
+| CARRY8 | 11 | ~280 | 42,660 | ~0.7% |
+| GTHE4_CHANNEL | 0 (存根) | 1 | 24 | 4.2% (1 通道) |
+| GTHE4_COMMON | 0 (存根) | 1 | 6 | 16.7% (1 COMMON) |
+
+> **注**: MI-057 实测 LUT/FF 为估算值 (基于综合报告比例), 精确值以 impl_mi057/utilization.rpt 为准。GTY 存根原值仅 889 LUT (0.26%) 严重低估, 不可作为资源规划依据。
 
 ---
 
@@ -157,7 +163,7 @@ mac_10g_top #(
 | 时钟 | 频率 | 来源 | 生成方式 |
 |------|------|------|---------|
 | `xgmii_clk` | 156.25 MHz | 板载晶振或 MMCM | MMCM 从 100MHz/125MHz 板载晶振分频 |
-| `pcs_clk` | 390.625 MHz | GTY PLL 输出 | GTY CPLL/QPLL 内部分频 |
+| `pcs_clk` | 322.266 MHz | GTHE4 PLL 输出 | GTHE4 CPLL/QPLL 内部分频 (MI-058-D 修正: 原 390.625MHz 错误, 实际 322.266MHz) |
 | `s_axi_aclk` | 100 MHz | PS FCLK 或板载晶振 | PS FCLK0 (推荐) |
 | `serdes_ref_clk` | 322.265625 MHz | 外部差分晶振 | Si5341 或等效时钟芯片 |
 
@@ -266,13 +272,15 @@ set_output_delay -clock xgmii_clk -min 0.5 [get_ports m_axis_*]
 
 ### 5.4 综合后时序结果
 
-| 时钟域 | Worst Slack (Setup) | Worst Slack (Hold) | 状态 |
-|--------|---------------------|--------------------|------|
-| pcs_clk (390.625 MHz) | +1.233 ns | +0.104 ns | MET |
-| s_axi_aclk (100 MHz) | +7.539 ns | +0.077 ns | MET |
-| xgmii_clk (156.25 MHz) | MET | MET | MET |
+> **MI-058-D/P1-037 更新**: 原时序结果基于 GTY 存根 (WNS=1.233ns), 以下为 MI-053/MI-057 真实 GTHE4 primitive 实现后的实测值。
 
-> **结论**: 所有时序约束均满足，设计在 xczu15eg-2 速度等级下无时序违规。
+| 时钟域 | Worst Slack (Setup) | Worst Slack (Hold) | 状态 | 来源 |
+|--------|---------------------|--------------------|------|------|
+| pcs_clk (322.266 MHz) | +0.810 ns | +0.218 ns | MET | MI-053 impl 实测 |
+| s_axi_aclk (100 MHz) | +7.539 ns | +0.210 ns | MET | MI-053 impl 实测 |
+| xgmii_clk (156.25 MHz) | MET | +0.235 ns | MET | MI-053 impl 实测 |
+
+> **结论**: MI-053 两阶段 hold 优化策略 (set_clock_uncertainty -hold 0.2ns + phys_opt_design) 后, 所有时钟域 WNS ≥ 0ns, WHS ≥ 0.2ns (目标达成: pcs 0.218ns / axi 0.210ns / xgmii 0.235ns)。原 GTY 存根值 (WNS=1.233ns, WHS=0.104ns) 已废止。
 
 ---
 
@@ -484,3 +492,4 @@ XScuGic_Connect(&Intc, IRQ_F2P_MAC, MacIrqHandler, &MacInstance);
 | 日期 | 版本 | 变更描述 |
 |------|------|---------|
 | 2026-08-12 | v1.0 | Phase 5 初始集成手册 |
+| 2026-08-13 | v1.1 | MI-058-D/P1-037: 资源利用率声明 GTY 存根 + 更新 MI-057 GTHE4 实测值; 时序结果更新为 MI-053 实测 (WHS≥0.2ns); pcs_clk 频率修正 390.625→322.266MHz |

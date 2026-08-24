@@ -1,0 +1,7 @@
+Running: xsim.dir/phy_adapt_10g_tb/xsimk.exe -runall -simmode gui -wdb phy_adapt_10g_tb.wdb -simrunnum 0 -socket 52023
+Design successfully loaded
+Design Loading Memory Usage: 9616 KB (Peak: 9616 KB)
+Design Loading CPU Usage: 15 ms
+Simulation completed
+Simulation Memory Usage: 11576 KB (Peak: 11576 KB)
+Simulation CPU Usage: 15 ms

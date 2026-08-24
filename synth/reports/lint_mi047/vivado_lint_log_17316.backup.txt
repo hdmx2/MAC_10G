@@ -1,0 +1,93 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 15:43:11 2026
+# Process ID: 17316
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source sim/run_lint_check.tcl -log synth/reports/lint_mi047/vivado_lint_log.txt -journal synth/reports/lint_mi047/vivado_lint.jou
+# Log file: C:/work/MAC_10G/synth/reports/lint_mi047/vivado_lint_log.txt
+# Journal file: C:/work/MAC_10G\synth/reports/lint_mi047/vivado_lint.jou
+#-----------------------------------------------------------
+source sim/run_lint_check.tcl
+# set proj_name    "lint_check_mi047"
+# set proj_dir     "C:/work/MAC_10G/synth/lint_proj"
+# set part         "xczu15eg-ffvb1156-2-i"
+# set top_module   "mac_10g_top"
+# set report_dir   "C:/work/MAC_10G/synth/reports/lint_mi047"
+# set rtl_dir      "C:/work/MAC_10G/rtl"
+# file mkdir $report_dir
+# puts "============================================================"
+============================================================
+# puts "Layer 1: xvlog syntax check (per-file)"
+Layer 1: xvlog syntax check (per-file)
+# puts "============================================================"
+============================================================
+# set pkg_files [glob -nocomplain \
+#     $rtl_dir/mac/mac_10g_pkg.sv \
+#     $rtl_dir/top/mac_10g_pkg.sv \
+# ]
+# set rtl_files [glob -nocomplain \
+#     $rtl_dir/cdc/*.sv \
+#     $rtl_dir/interface/*.sv \
+#     $rtl_dir/mac/*.sv \
+#     $rtl_dir/mgmt/*.sv \
+#     $rtl_dir/pcs/*.sv \
+#     $rtl_dir/pma/*.sv \
+#     $rtl_dir/top/*.sv \
+# ]
+# array set pkg_set {}
+# foreach f $pkg_files {
+#     set pkg_set([file normalize $f]) 1
+# }
+# set filtered_rtl {}
+# foreach f $rtl_files {
+#     set nf [file normalize $f]
+#     if {![info exists pkg_set($nf)]} {
+#         lappend filtered_rtl $f
+#     }
+# }
+# set xvlog_log "$report_dir/xvlog_lint.log"
+# set xvlog_fid [open $xvlog_log w]
+# set syntax_error_count 0
+# set syntax_warn_count 0
+# set files_with_errors {}
+# foreach f $pkg_files {
+#     set fname [file tail $f]
+#     puts "  Checking (pkg): $fname"
+#     puts $xvlog_fid "=== $fname (pkg) ==="
+#     if {[catch {exec xvlog -sv $f 2>@1} tmp_out]} {
+#         # xvlog 退出码�?0�?, catch 会捕获输�?
+#         puts $xvlog_fid $tmp_out
+#     } else {
+#         puts $xvlog_fid $tmp_out
+#     }
+#     set err_lines [regexp -all -line {^ERROR} $tmp_out]
+#     set warn_lines [regexp -all -line {^WARNING} $tmp_out]
+#     set syntax_error_count [expr {$syntax_error_count + $err_lines}]
+#     set syntax_warn_count [expr {$syntax_warn_count + $warn_lines}]
+#     if {$err_lines > 0} {
+#         puts "    ERROR: $err_lines errors"
+#         lappend files_with_errors $fname
+#     }
+# }
+  Checking (pkg): mac_10g_pkg.sv
+# foreach f $filtered_rtl {
+#     set fname [file tail $f]
+#     puts "  Checking: $fname"
+#     puts $xvlog_fid "=== $fname ==="
+#     if {[catch {exec xvlog -sv $f 2>@1} tmp_out]} {
+#         puts $xvlog_fid $tmp_out
+#     } else {
+#         puts $xvlog_fid $tmp_out
+#     }
+#     set err_lines [regexp -all -line {^ERROR} $tmp_out]
+#     set warn_lines [regexp -all -line {^WARNING} $tmp_out]
+#     set syntax_error_count [expr {$syntax_error_count + $err_lines}]
+#     set syntax_warn_count [expr {$syntax_warn_count + $warn_lines}]
+#     if {$err_lines > 0} {
+#         puts "    ERROR: $err_lines errors"
+#         lappend files_with_errors $fname
+#     }
+# }
+  Checking: cdc_async_fifo.sv

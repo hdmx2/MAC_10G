@@ -1,0 +1,100 @@
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/addr_filter_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module addr_filter_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/crc32_chk_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module crc32_chk_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/crc32_gen_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module crc32_gen_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/flow_ctrl_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module flow_ctrl_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv" into library xil_defaultlib
+WARNING: [VRFC 10-3264] design element 'mac_10g_pkg' is previously defined, ignoring this definition [C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv:7]
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/mac_core_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module mac_core_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/rx_engine_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module rx_engine_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/stats_block_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module stats_block_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/tx_engine_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module tx_engine_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/vlan_tag_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module vlan_tag_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module cdc_async_fifo
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/cdc_handshake_sync.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module cdc_handshake_sync
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/cdc_pulse_sync.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module cdc_pulse_sync
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module cdc_sync_2ff
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/clk_gen.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module clk_gen
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/reset_sync.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module reset_sync
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/cdc/stats_cdc_bridge.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module stats_cdc_bridge
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/interface/axis_if_rx.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module axis_if_rx
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/interface/axis_if_tx.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module axis_if_tx
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/interface/axi_lite_if.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module axi_lite_if
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/interface/xgmii_if.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module xgmii_if
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_64b66b_dec
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_64b66b_enc
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_ber_monitor.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_ber_monitor
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_block_sync
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_descrambler.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_descrambler
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_gearbox.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_gearbox
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_pma_wrapper.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_pma_wrapper
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_rx_elastic_buffer.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_rx_elastic_buffer
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_scrambler.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_scrambler
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/phy_adapt_10g.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module phy_adapt_10g
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_gtye4_real.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_gthe4_real
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_gtys_behavioral.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_gtys_behavioral
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_gtys_wrapper
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_link_monitor.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_link_monitor
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_loopback_mux.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_loopback_mux
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_qpll_wrapper.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_qpll_wrapper
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pma/pma_reset_controller.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pma_reset_controller
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/clk_gate_ctrl.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module clk_gate_ctrl
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/clock_monitor.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module clock_monitor
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/csr_reg_map.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module csr_reg_map
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/intr_ctrl.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module intr_ctrl
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/mdio_master_45.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module mdio_master_45
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/pcs_csr_if.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module pcs_csr_if
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/sec_boot_protect.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module sec_boot_protect
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/stats_collector.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module stats_collector
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/thermal_protect.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module thermal_protect
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mgmt/wdt_hb_monitor.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module wdt_hb_monitor
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/top/mac_10g_top.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module mac_10g_top
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module tb_pma_gtys_wrapper

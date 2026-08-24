@@ -1,0 +1,49 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Tue Aug 11 11:36:54 2026
+# Process ID: 4340
+# Current directory: C:/work/MAC_10G/sim/tb_fullchain
+# Command line: xsim.exe -mode tcl -source {xsim.dir/tb_fullchain/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/tb_fullchain/xsim.log
+# Journal file: C:/work/MAC_10G/sim/tb_fullchain\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/tb_fullchain/xsim_script.tcl
+# xsim {tb_fullchain} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+  [TC PASS] TC01 â€” clock running
+  [TC PASS] TC01 â€” system reset de-asserted
+--- TC02: PMA startup ---
+  [TC PASS] TC02 â€” GTY PLL locked
+  [TC FAIL] TC02 â€” PMA reset controller reports pcs_ready
+--- TC03: Block lock verification ---
+  [TC FAIL] TC03 â€” block_sync locked on IDLE stream
+--- TC04: Decoder receives IDLE ---
+  [TC FAIL] TC04 â€” decoder IDLE txc=0xFF
+  [TC FAIL] TC04 â€” decoder IDLE data byte matches
+--- TC05: Raw data block loopback ---
+  [TC PASS] TC05 â€” decoder data txc=0x00
+  [TC FAIL] TC05 â€” decoder data matches
+--- TC06: Encoderâ†’Decoder data pipeline ---
+  [TC PASS] TC06 â€” encoderÿÿ’decoder data txc=0x00
+  [TC FAIL] TC06 â€” encodeÿÿÿ’decoder data matches
+--- TC07: Encoderâ†’Decoder /S/ start block ---
+  [TC FAIL] TC07 â€” encodeÿÿÿ’decoder /S/ txc=0x80
+  [TC FAIL] TC07 â€” encoderÿÿ’decoder /S/ data byte
+--- TC08: PMA link monitor ---
+  [TC FAIL] TC08 â€” pma_link_monitor reports LINK_UP
+--- TC09: Complete frame sequence ---
+  [TC FAIL] TC09 â€” decoder /T/ txc=0x01
+  [TC FAIL] TC09 â€” decoder /T/ data byte matches
+--- TC10: Encoder error block ---
+  [TC FAIL] TC10 â€” decoder ctrl_err asserted for error block
+--- TC11: Block lock persistence ---
+  [TC FAIL] TC11 â€” block_lock persists after full traffic sequence
+=== FULLCHAIN RESULT: 5 PASS, 13 FAIL ===
+WBS-4-C.6: PCS+PMA Fullchain Integration
+$finish called at time : 29492 ns : File "C:/work/MAC_10G/sim/tb_fullchain/tb_mac_10g_fullchain.sv" Line 402
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Aug 11 11:36:56 2026...

@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.dbg_vlan" -snapshot "dbgvlan" -debug "typical" -timescale "1ns/1ps" 

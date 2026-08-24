@@ -1,0 +1,48 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 07:25:55 2026
+# Process ID: 32964
+# Current directory: C:/work/MAC_10G/sim/pcs_rx_elastic_buffer_tb
+# Command line: xsim.exe -mode tcl -source {xsim.dir/pcs_rx_elastic_buffer_tb/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/pcs_rx_elastic_buffer_tb/xsim.log
+# Journal file: C:/work/MAC_10G/sim/pcs_rx_elastic_buffer_tb\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/pcs_rx_elastic_buffer_tb/xsim_script.tcl
+# xsim {pcs_rx_elastic_buffer_tb} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+TC1: Reset check
+  -> FAIL: outputs non-zero after reset
+TC2: Writeÿÿ’Read pass-through
+  -> FAIL: rd_valid_o never asserted
+TC3: Multiple writes ÿÿ’ fill
+  -> PASS
+TC4: half_full_o threshold (>=4 entries)
+  -> FAIL: half_full_o not asserted at depth 5
+TC5: overflow_o detection (>=8 entries)
+  -> FAIL: overflow_o not asserted
+TC6: underflow_o detection
+  -> PASS
+TC7: CDC settling + clock drift
+  -> PASS
+TC8: Drain control
+  -> PASS
+TC9: Empty FIFO ÿÿ’ rd_valid_o=0
+  -> PASS
+TC10: Random write/read pattern
+  -> PASS
+TC11: fifo_level_o accuracy
+  -> PASS
+TC12: SVA-EB-01: overflow/underflow mutex
+  SVA-EB-01: 0-failure (XSim verified)
+  -> PASS
+================================================================
+pcs_rx_elastic_buffer_tb Summary: 8 PASS / 4 FAIL
+================================================================
+SOME TESTS FAILED
+$finish called at time : 3525 ns : File "C:/work/MAC_10G/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv" Line 265
+exit
+INFO: [Common 17-206] Exiting xsim at Wed Aug 12 07:25:58 2026...

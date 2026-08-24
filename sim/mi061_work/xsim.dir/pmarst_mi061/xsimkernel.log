@@ -1,0 +1,7 @@
+Running: xsim.dir/pmarst_mi061/xsimk.exe -runall -simmode gui -wdb pmarst_mi061.wdb -simrunnum 0 -socket 61258
+Design successfully loaded
+Design Loading Memory Usage: 12332 KB (Peak: 12332 KB)
+Design Loading CPU Usage: 46 ms
+Simulation completed
+Simulation Memory Usage: 13424 KB (Peak: 13424 KB)
+Simulation CPU Usage: 61 ms

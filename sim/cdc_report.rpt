@@ -12,3 +12,9 @@ Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 
 CDC Report
 
+# MI-059-C / P2-003: 本报告为 2026-08-07 使用 -severity Warning 过滤生成。
+# 当时无 Warning 级 CDC 违例 (仅有 Critical/Info 级), 故报告体为空。
+# 完整 CDC 报告 (含所有严重级别, 9 条 CDC 路径, No ASYNC_REG=0) 见:
+# synth/reports/synth_verify_mi058e/cdc_impl.rpt (2026-08-13, MI-058-E)
+# synth/reports/synth_verify_mi058e/cdc_synth.rpt (综合阶段)
+

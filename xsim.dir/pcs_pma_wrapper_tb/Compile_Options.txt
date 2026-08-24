@@ -1,0 +1,1 @@
+-sv "pcs_pma_wrapper_tb" -s "pcs_pma_wrapper_tb" -debug "typical" 

@@ -1,0 +1,1 @@
+-sv "wdt_hb_monitor_tb" --debug "typical" 

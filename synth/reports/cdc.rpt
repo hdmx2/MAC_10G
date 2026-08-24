@@ -1,7 +1,7 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 -----------------------------------------------------------------------------------------
 | Tool Version      : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
-| Date              : Wed Aug 12 06:54:48 2026
+| Date              : Wed Aug 12 15:23:52 2026
 | Host              : SmartBoy running 64-bit major release  (build 9200)
 | Command           : report_cdc -file C:/work/MAC_10G/synth/reports/cdc.rpt
 | Design            : mac_10g_top
@@ -12,11 +12,13 @@ Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 
 CDC Report
 
-Severity  Source Clock      Destination Clock  CDC Type                 Exceptions           Endpoints  Safe  Unsafe  Unknown  No ASYNC_REG  
---------  ----------------  -----------------  -----------------------  -------------------  ---------  ----  ------  -------  ------------  
-Warning   input port clock  pcs_clk            No Common Primary Clock  False Path                   1     1       0        0             1  
-Warning   input port clock  s_axi_aclk         No Common Primary Clock  False Path                   1     1       0        0             1  
-Warning   xgmii_clk         s_axi_aclk         No Common Primary Clock  Asynch Clock Groups         14    14       0        0            14  
-Warning   input port clock  xgmii_clk          No Common Primary Clock  False Path                   1     1       0        0             1  
-Warning   s_axi_aclk        xgmii_clk          No Common Primary Clock  Asynch Clock Groups         31    31       0        0            31  
+Severity  Source Clock      Destination Clock  CDC Type                 Exceptions               Endpoints  Safe  Unsafe  Unknown  No ASYNC_REG  
+--------  ----------------  -----------------  -----------------------  -----------------------  ---------  ----  ------  -------  ------------  
+Warning   pcs_clk           s_axi_aclk         No Common Primary Clock  None                             1     1       0        0             0  
+Warning   xgmii_clk         s_axi_aclk         No Common Primary Clock  None                            15    15       0        0             0  
+Warning   s_axi_aclk        xgmii_clk          No Common Primary Clock  Max Delay Datapath Only         31    31       0        0             0  
+Info      input port clock  gt_refclk          No Common Primary Clock  False Path                       1     1       0        0             0  
+Info      input port clock  pcs_clk            No Common Primary Clock  False Path                       1     1       0        0             0  
+Info      input port clock  s_axi_aclk         No Common Primary Clock  False Path                       1     1       0        0             0  
+Info      input port clock  xgmii_clk          No Common Primary Clock  False Path                       1     1       0        0             0  
 

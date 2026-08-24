@@ -19,11 +19,14 @@ module stats_collector (
     input  logic         link_up,
     input  logic [5:0]   rx_block_bytes,
 
-    input  logic         csr_wr_en,
-    input  logic         csr_rd_en,
-    input  logic [31:0]  csr_addr,
-    input  logic [31:0]  csr_wr_data,
-    output logic [31:0]  csr_rd_data
+    input  logic         csr_wr_en,
+    input  logic         csr_rd_en,
+    input  logic [31:0]  csr_addr,
+    input  logic [31:0]  csr_wr_data,
+    output logic [31:0]  csr_rd_data,
+    // MI-058-C5 / P1-031: 读有效脉冲 (供 stats_cdc_bridge 握手, 1 周期延迟)
+    //   capture_req 当周期捕获影子, 下一周期 csr_rd_valid_o=1 且 csr_rd_data 稳定
+    output logic         csr_rd_valid_o
 );
 
     //===================================================================
@@ -101,30 +104,42 @@ module stats_collector (
         endcase
     end
 
-    //===================================================================
-    // Main sequential logic
-    //===================================================================
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            rx_block_cnt         <= 64'h0;
-            rx_valid_block_cnt   <= 64'h0;
-            rx_invalid_block_cnt <= 64'h0;
-            hi_ber_cnt           <= 64'h0;
-            lock_loss_cnt        <= 64'h0;
-            reset_cnt            <= 32'h0;
-            link_up_duration     <= 64'h0;
-            rx_total_bytes       <= 64'h0;
-
-            sh_rx_block     <= 64'h0;
-            sh_rx_valid     <= 64'h0;
-            sh_rx_invalid   <= 64'h0;
-            sh_hi_ber       <= 64'h0;
-            sh_lock_loss    <= 64'h0;
-            sh_reset_cnt    <= 32'h0;
-            sh_link_up_dur  <= 64'h0;
-            sh_rx_bytes     <= 64'h0;
-
-            {valid_d1, invalid_d1, hi_ber_d1, lock_loss_d1, reset_d1} <= '0;
+    //===================================================================
+    // MI-058-C5 / P1-031: 读有效延迟寄存器 (capture_req 后 1 周期置位)
+    //===================================================================
+    logic capture_d1;
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            capture_d1 <= 1'b0;
+        else
+            capture_d1 <= capture_req;
+    end
+    assign csr_rd_valid_o = capture_d1;
+
+    //===================================================================
+    // Main sequential logic
+    //===================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            rx_block_cnt         <= 64'h0;
+            rx_valid_block_cnt   <= 64'h0;
+            rx_invalid_block_cnt <= 64'h0;
+            hi_ber_cnt           <= 64'h0;
+            lock_loss_cnt        <= 64'h0;
+            reset_cnt            <= 32'h0;
+            link_up_duration     <= 64'h0;
+            rx_total_bytes       <= 64'h0;
+
+            sh_rx_block     <= 64'h0;
+            sh_rx_valid     <= 64'h0;
+            sh_rx_invalid   <= 64'h0;
+            sh_hi_ber       <= 64'h0;
+            sh_lock_loss    <= 64'h0;
+            sh_reset_cnt    <= 32'h0;
+            sh_link_up_dur  <= 64'h0;
+            sh_rx_bytes     <= 64'h0;
+
+            {valid_d1, invalid_d1, hi_ber_d1, lock_loss_d1, reset_d1} <= '0;
         end else begin
             // --- Update delayed signals for edge detection ---
             valid_d1      <= rx_block_valid;

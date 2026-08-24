@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.tb_rx_engine_10g" -snapshot "rx_mi061" -debug "typical" -timescale "1ns/1ps" 

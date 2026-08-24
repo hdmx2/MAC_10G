@@ -1,0 +1,15 @@
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+[TC          1] PASS: SLVERR 在 BRESP 期间锁存稳定
+[TC          2] PASS: 读未映射地址返回 SLVERR
+[TC          3] PASS: 写安全关键地址返回 SLVERR
+[TC          4] PASS: 解锁后写返回 OKAY
+[TC          5] PASS: 写已映射地址返回 OKAY
+[TC          6] PASS: 读已映射地址返回 OKAY
+==================================================
+MI-056 TDD 结果: PASS=6 / FAIL=0 (总计 6)
+状态: GREEN (全部通过)
+==================================================
+$finish called at time : 360 ns : File "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv" Line 359
+ERROR: 仿真超时
+$finish called at time : 20 us : File "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv" Line 368

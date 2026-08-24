@@ -10,6 +10,33 @@ sim/webtalk*.jou
 sim/webtalk*.log
 sim/webtalk_*.backup.*
 
+# MI-047-A: 临时日志与编译产物 (MAJ-022)
+sim/xelab*.log
+sim/xelab*.txt
+sim/xvlog*.log
+sim/xvlog*.txt
+sim/xsim*.txt
+sim/sim_*.log
+sim/sim_*.txt
+sim/synth_*.rpt
+
+# MI-047-A: 多版本/迭代残留波形库 (MAJ-021)
+sim/**/*_green.wdb
+sim/**/*_refactor.wdb
+sim/**/*_v2.wdb
+sim/**/*_v3.wdb
+sim/**/*_ref.wdb
+sim/**/*_ref2.wdb
+sim/**/*_snap.wdb
+sim/**/tb_debug.wdb
+sim/**/work.*.wdb
+
+# MI-047-A: 时间戳副本 (MAJ-021)
+sim/**/*_20*.sv
+sim/**/*_20*.sv.bak
+rtl/**/*_20*.sv
+rtl/**/*.sv.bak
+
 # XSIM coverage
 sim/coverage/
 sim/cov_project/

@@ -1,0 +1,49 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Tue Aug 11 22:01:50 2026
+# Process ID: 27112
+# Current directory: C:/work/MAC_10G/tb/thermal_protect_tb
+# Command line: xsim.exe -mode tcl -source {xsim.dir/work.thermal_protect_tb/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/tb/thermal_protect_tb/xsim.log
+# Journal file: C:/work/MAC_10G/tb/thermal_protect_tb\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/work.thermal_protect_tb/xsim_script.tcl
+# xsim {work.thermal_protect_tb} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+============================================================
+WBS-5-C.2 thermal_protect TB (RED phase)
+============================================================
+[TC1] Reset state check
+[TC1 PASS]
+[TC2] Normal temperature — no alarm
+[TC2 PASS]
+[TC3] Temperature crosses alarm threshold
+[TC3 PASS]
+[TC4] Temperature crosses throttle threshold
+[TC4 PASS]
+[TC5] Temperature crosses shutdown threshold → latch
+
+Time: 1145 ns Started: 1145 ns Scope: /thermal_protect_tb/dut File: C:/work/MAC_10G/rtl/mgmt/thermal_protect.sv Line:108
+Error: SVA-03 FAIL: shutdown asserted below critical threshold
+Time: 1145 ns  Iteration: 2  Process: /thermal_protect_tb/dut//thermal_protect_tb/dut  Scope: thermal_protect_tb.dut  File: C:/work/MAC_10G/rtl/mgmt/thermal_protect.sv Line: 111
+[TC5 PASS]
+[TC6] Hysteresis — temp oscillates near alarm threshold
+[TC6 PASS]
+[TC7] ctrl_i disable — alarm_en=0 suppresses alarm
+
+Time: 2385 ns Started: 2385 ns Scope: /thermal_protect_tb/dut File: C:/work/MAC_10G/rtl/mgmt/thermal_protect.sv Line:108
+Error: SVA-03 FAIL: shutdown asserted below critical threshold
+Time: 2385 ns  Iteration: 1  Process: /thermal_protect_tb/dut//thermal_protect_tb/dut  Scope: thermal_protect_tb.dut  File: C:/work/MAC_10G/rtl/mgmt/thermal_protect.sv Line: 111
+[TC7 PASS]
+[TC8] Temperature ramp — sequential threshold crossing
+[TC8 PASS]
+============================================================
+ RED phase: stub expected to FAIL
+============================================================
+$finish called at time : 3096 ns : File "C:/work/MAC_10G/tb/thermal_protect_tb/thermal_protect_tb.sv" Line 291
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Aug 11 22:01:52 2026...

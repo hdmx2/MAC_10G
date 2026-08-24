@@ -79,6 +79,22 @@ puts "\[INFO\] Source files added: [llength [get_files -of_objects [get_filesets
 set xdc_files [glob -nocomplain ${constraints_dir}/mac_10g.xdc]
 if {[llength $xdc_files] > 0} { add_files -fileset constrs_1 $xdc_files }
 
+# MI-044 修复: 加载缺失的 CDC 时序约束
+# MI-046 修复: 不加载 pma_gtys_wrapper.xdc — 该 XDC 使用 get_ports 引用
+#   pma_gtys_wrapper 内部端口, 在顶层综合时这些端口不是顶层端口,
+#   导致 44 个 Critical Warning。该 XDC 仅用于 pma_gtys_wrapper OOC 综合。
+set cdc_xdc "C:/work/MAC_10G/constraints/cdc_timing.xdc"
+if {[file exists $cdc_xdc]} {
+    add_files -fileset constrs_1 $cdc_xdc
+    puts "\[INFO\] Loaded CDC timing constraints: $cdc_xdc"
+}
+# pma_gtys_wrapper.xdc 已移除 — 仅用于 OOC 模式, 不在顶层综合中加载
+# set pma_xdc "C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.xdc"
+# if {[file exists $pma_xdc]} {
+#     add_files -fileset constrs_1 $pma_xdc
+#     puts "\[INFO\] Loaded PMA constraints: $pma_xdc"
+# }
+
 puts "\[INFO\] Constraints added"
 
 #---------------------------------------------------------------------
@@ -130,6 +146,15 @@ puts "\[INFO\] DRC report written: ${report_dir}/drc.rpt"
 # CDC report (critical for 5-clock-domain design)
 report_cdc -file ${report_dir}/cdc.rpt
 puts "\[INFO\] CDC report written: ${report_dir}/cdc.rpt"
+
+# MI-046: Methodology report (检查设计方法论违例)
+report_methodology -file ${report_dir}/methodology.rpt
+puts "\[INFO\] Methodology report written: ${report_dir}/methodology.rpt"
+
+# MI-046: Critical Warning 统计 — 从综合日志中解析 (脚本外部验证)
+# Vivado summary 行格式: "X Infos, Y Warnings, Z Critical Warnings and W Errors"
+# 使用外部命令统计: Select-String -Pattern "CRITICAL WARNING" synth_mi046_v3.log | Measure-Object
+puts "\[INFO\] See synthesis log for Critical Warning count"
 
 #---------------------------------------------------------------------
 # Quick timing check

@@ -24,11 +24,18 @@ module tb_tx_engine_10g;
     logic          xgmii_tx_valid_o;
     logic          tx_enable_i;
     logic          fcs_insert_i;
-    logic          pad_insert_i;
+    logic          pad_enable_i;
     logic [15:0]   max_frame_len_i;
     logic          tx_busy_o;
     logic          tx_frame_done_o;
     logic [31:0]   tx_frame_cnt_o;
+    // MI-060-G fix: tx_engine_10g REFACTOR added these ports; undeclared
+    //   signals broke the implicit .* connection (VRFC 10-2996 on pad_enable_i
+    //   and these). pad_insert_i was also renamed to pad_enable_i to match RTL.
+    logic [7:0]    ifg_delay_i;
+    logic [7:0]    ifg_deficit_i;
+    logic          jumbo_enable_i;
+    wire           tx_underrun_o;
 
     int pass_cnt, fail_cnt;
     string test_name;
@@ -42,9 +49,10 @@ module tb_tx_engine_10g;
     initial begin
         pass_cnt=0; fail_cnt=0;
 
-        rst_n=0; tx_enable_i=0; fcs_insert_i=1; pad_insert_i=1;
+        rst_n=0; tx_enable_i=0; fcs_insert_i=1; pad_enable_i=1;
         axis_tvalid_i=0; axis_tdata_i=0; axis_tkeep_i=0; axis_tlast_i=0; axis_tuser_i=0;
         max_frame_len_i=1518;
+        ifg_delay_i=8'd12; ifg_deficit_i=8'd0; jumbo_enable_i=1'b0;
         #(50); rst_n=1; #(20);
 
         tc1_normal_frame();
@@ -125,7 +133,7 @@ module tb_tx_engine_10g;
         test_name="TC-4 Pad insertion 14B→64B";
         $display("\n=== %s ===", test_name);
 
-        pad_insert_i=1;
+        pad_enable_i=1;
         exp_cnt = tx_frame_cnt_o + 1;
         send_frame(14, 16'h0800);
         #(200);

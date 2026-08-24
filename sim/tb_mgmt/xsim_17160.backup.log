@@ -1,0 +1,53 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Sun Aug 23 10:10:01 2026
+# Process ID: 17160
+# Current directory: C:/work/MAC_10G/sim/tb_mgmt
+# Command line: xsim.exe -mode tcl -source {xsim.dir/tb_csr_reg_map_dbg/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/tb_mgmt/xsim.log
+# Journal file: C:/work/MAC_10G/sim/tb_mgmt\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/tb_csr_reg_map_dbg/xsim_script.tcl
+# xsim {tb_csr_reg_map_dbg} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+=== GREEN PHASE: All TC should PASS ===
+  [TC PASS] TC01 — PCS_CTRL = 0 after reset
+  [TC PASS] TC01 — PCS_VERSION = 0x0101_0001
+  [TC PASS] TC01 — PMA_STATUS = 0 after reset
+  [TC PASS] TC02 — PCS_CTRL R/W round-trip
+  [TC PASS] TC03 — block_lock=1
+  [TC PASS] TC03 — pll_locked=1
+  [TC PASS] TC03 — link_up=1
+  [TC PASS] TC04 — VERSION = 0x0101_0001
+  [TC PASS] TC05 — PMA_CTRL R/W round-trip
+  [TC PASS] TC06 — mdio_start pulsed
+  [TC PASS] TC06 — mdio_op = C22 Read
+  [TC PASS] TC07 — busy=1
+  [TC PASS] TC07 — done=0
+  [TC PASS] TC08 — INTR_ENABLE = 0xAAAA5555
+  [TC PASS] TC09 — bit0 set
+  [TC PASS] TC09 — bit0 cleared
+  [TC PASS] TC10 — stats rd_en asserted
+  [TC PASS] TC10 — rd_data routed from stats
+  [TC PASS] TC11 — mac_addr_o = 0 after reset
+  [TC PASS] TC11 — MAC_ADDR_LOW R/W round-trip
+  [TC PASS] TC11 — MAC_ADDR_HIGH R/W round-trip
+  [TC PASS] TC11 — mac_addr_o aggregate = 0x1234_DEADBEEF
+  [TC PASS] TC12 — hash_table_o = 0 after reset
+  [TC PASS] TC12 — HASH_TABLE_LOW R/W round-trip
+  [TC PASS] TC12 — HASH_TABLE_HIGH R/W round-trip
+  [TC PASS] TC12 — hash_table_o aggregate = 0x55667788_11223344
+  [TC PASS] TC13 — MAC_ADDR_HIGH upper 16 bits masked
+  [TC PASS] TC13 — mac_addr_o[47:32] = 0x5678
+  [DEBUG] TC14 after write 0 to PCS_CTRL: rdata=0x00000000
+  [DEBUG] TC14 after write MAC_ADDR_LOW: rdata=0x00000000
+  [TC PASS] TC14 — PCS_CTRL unaffected by MAC write
+=== RESULT: 29 PASS, 0 FAIL ===
+GREEN PHASE: All tests should PASS
+$finish called at time : 786 ns : File "C:/work/MAC_10G/sim/tb_mgmt/tb_csr_reg_map.sv" Line 320
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 10:10:06 2026...

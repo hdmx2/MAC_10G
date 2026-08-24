@@ -1,0 +1,39 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_rx_engine_10g_mi061/xsim_script.tcl
+# xsim {tb_rx_engine_10g_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+TC-1: Normal 64B, correct FCS
+[DBG-RX-TRANS] 112000: direct rxd=aaaa000000000001 rxc=00 state=1
+TC-1 PASS
+TC-2: 48B frame, expect frame_err
+[DBG-RX-TRANS] 317000: direct rxd=feed000000000001 rxc=00 state=1
+TC-2 PASS
+TC-3: 64B frame, wrong FCS
+[DBG-RX-TRANS] 509000: direct rxd=dead000000000001 rxc=00 state=1
+TC-3 PASS
+TC-4: Back-to-back x2
+[DBG-RX-TRANS] 714000: direct rxd=1000100010001001 rxc=00 state=1
+[DBG-RX-TRANS] 797000: direct rxd=2000200020002001 rxc=00 state=1
+TC-4 PASS
+TC-5: RX disable/re-enable
+[DBG-RX-TRANS] 1130000: direct rxd=beef000000000001 rxc=00 state=1
+TC-5 PASS
+TC-6: Preamble with SFD at lane 3
+[DBG-RX-TRANS] 1334000: direct rxd=cccc000000000001 rxc=00 state=1
+TC-6 PASS (alignment not checked)
+
+========================================
+  ALL 6 TESTS PASSED
+========================================
+
+$finish called at time : 1526400 ps : File "C:/work/MAC_10G/sim/tb_rx_engine_10g.sv" Line 203
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 12:02:28 2026...
+

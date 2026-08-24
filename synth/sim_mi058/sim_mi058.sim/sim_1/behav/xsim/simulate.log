@@ -1,0 +1,175 @@
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+======================================================
+MI-058 TDD: XGMII TX CDC FIFO (LL-R-040)
+  替换: 2 级同步器 → cdc_async_fifo (FWFT, 72-bit)
+  时钟: xgmii_clk=156.25MHz, pcs_clk=322.27MHz
+======================================================
+[TC1 PASS] 复位后 empty=1
+
+Time: 57350 ps Started: 48050 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 57350 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC2 PASS] 写入后 empty=0, FWPT 生效
+[TC3 PASS] 数据匹配: txd=1122334455667788 txc=ab
+
+Time: 110050 ps Started: 100750 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 110050 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 112 ns Started: 92800 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 112 ns  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 122450 ps Started: 113150 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 122450 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 134850 ps Started: 125550 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 134850 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 147250 ps Started: 137950 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 147250 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC4 PASS] 数据匹配: txd=deadbeefdeadbeef txc=01
+[TC4 PASS] 数据匹配: txd=cafebabecafebabe txc=02
+[TC4 PASS] 数据匹配: txd=123456789abcdef0 txc=03
+[TC4 PASS] 数据匹配: txd=fedcba9876543210 txc=04
+
+Time: 227200 ps Started: 208 ns Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 227200 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 233600 ps Started: 214400 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 233600 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 240 ns Started: 220800 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 240 ns  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 243350 ps Started: 234050 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 243350 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 246400 ps Started: 227200 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 246400 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 249550 ps Started: 240250 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 249550 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 255750 ps Started: 246450 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 255750 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 265050 ps Started: 255750 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 265050 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 271250 ps Started: 261950 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 271250 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 277450 ps Started: 268150 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 277450 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 283650 ps Started: 274350 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 283650 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 289850 ps Started: 280550 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 289850 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdddd txc=0f
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccddde txc=10
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdddf txc=11
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdde0 txc=12
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdde1 txc=13
+
+Time: 400 ns Started: 380800 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 400 ns  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdde2 txc=14
+
+Time: 406400 ps Started: 387200 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 406400 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdde3 txc=15
+
+Time: 412800 ps Started: 393600 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 412800 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC5 PASS] 数据匹配: txd=aaaabbbbccccdde4 txc=16
+
+Time: 419200 ps Started: 400 ns Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 419200 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 425600 ps Started: 406400 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 425600 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 432 ns Started: 412800 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 432 ns  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 435550 ps Started: 426250 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 435550 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 438400 ps Started: 419200 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 438400 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 444800 ps Started: 425600 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 444800 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC6 PASS] 数据匹配: txd=0000000000000000 txc=00
+
+Time: 482050 ps Started: 472750 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 482050 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 483200 ps Started: 464 ns Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 483200 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC7 PASS] 数据匹配: txd=ffffffffffffffff txc=ff
+
+Time: 525450 ps Started: 516150 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 525450 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 528 ns Started: 508800 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 528 ns  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC8 PASS] 数据匹配: txd=aaaaaaaaaaaaaaaa txc=aa
+
+Time: 571950 ps Started: 562650 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 571950 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+
+Time: 572800 ps Started: 553600 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 572800 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC8 PASS] 数据匹配: txd=5555555555555555 txc=55
+[TC9 PASS] 读空后 empty=1
+
+Time: 661850 ps Started: 652550 ps Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 661850 ps  Iteration: 2  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_wptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_wptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TC10 PASS] 数据匹配: txd=9999888877776666 txc=99
+======================================================
+MI-058 TDD 汇总: PASS=21, FAIL=0
+结果: ALL PASS (GREEN)
+======================================================
+$finish called at time : 688200 ps : File "C:/work/MAC_10G/sim/tb_pcs_pma_tx_cdc_mi058.sv" Line 338
+
+Time: 707200 ps Started: 688 ns Scope: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line:67
+Error: [cdc_sync_2ff] Output not stable within 4 cycles
+Time: 707200 ps  Iteration: 1  Process: /tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync//tb_pcs_pma_tx_cdc_mi058/u_tx_cdc_fifo/u_rptr_sync  Scope: tb_pcs_pma_tx_cdc_mi058.u_tx_cdc_fifo.u_rptr_sync  File: C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv Line: 68
+[TIMEOUT] 仿真超时, 强制结束
+$finish called at time : 32 us : File "C:/work/MAC_10G/sim/tb_pcs_pma_tx_cdc_mi058.sv" Line 347

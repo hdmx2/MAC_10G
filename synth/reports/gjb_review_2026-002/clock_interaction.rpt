@@ -1,0 +1,27 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+-----------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date              : Wed Aug 12 13:35:43 2026
+| Host              : SmartBoy running 64-bit major release  (build 9200)
+| Command           : report_clock_interaction -file C:/work/MAC_10G/synth/reports/gjb_review_2026-002/clock_interaction.rpt
+| Design            : mac_10g_top
+| Device            : xczu15eg-ffvb1156
+| Speed File        : -2  PRODUCTION 1.29 08-03-2020
+| Temperature Grade : I
+-----------------------------------------------------------------------------------------------------------------------------
+
+Clock Interaction Report
+
+Clock Interaction Table
+-----------------------
+
+                            WNS                            TNS Failing  TNS Total    WNS Path         Clock-Pair           Inter-Clock          
+From Clock    To Clock      Clock Edges  WNS(ns)  TNS(ns)    Endpoints    Endpoints  Requirement(ns)  Classification       Constraints          
+------------  ------------  -----------  -------  -------  -----------  -----------  ---------------  -------------------  -------------------  
+pcs_clk       pcs_clk       rise - rise     1.23     0.00            0         1297             3.10  Clean                Timed                
+s_axi_aclk    s_axi_aclk    rise - rise     7.54     0.00            0         1879            10.00  Clean                Timed                
+s_axi_aclk    xgmii_clk                                              0           32                   Ignored              Asynchronous Groups  
+xgmii_clk     s_axi_aclk                                             0           14                   Ignored              Asynchronous Groups  
+xgmii_clk     xgmii_clk     rise - rise     3.21     0.00            0          259             6.40  Clean                Timed                
+
+

@@ -4,8 +4,6 @@
 // Architecture: edge-detect on clk_i domain → period counter → loss counter → output
 // Parameters: CLK_LOST_THRESH=100, MONITOR_PERIOD=1000
 
-`timescale 1ns/1ps
-
 module clock_monitor #(
     parameter CLK_LOST_THRESH = 100,
     parameter MONITOR_PERIOD  = 1000
@@ -20,8 +18,11 @@ module clock_monitor #(
 );
 
     // Edge detection registers (2-FF for clean sampling)
-    logic xgmii_d1, xgmii_d2;
-    logic pcs_d1,   pcs_d2;
+    // MI-051-B: 添加 ASYNC_REG 属性 (clock-as-data CDC, GJB 7400 defense-in-depth)
+    (* ASYNC_REG = "TRUE" *) logic xgmii_d1;
+    (* ASYNC_REG = "TRUE" *) logic xgmii_d2;
+    (* ASYNC_REG = "TRUE" *) logic pcs_d1;
+    (* ASYNC_REG = "TRUE" *) logic pcs_d2;
 
     // Period counter and toggle detection flags
     logic [31:0] period_cnt;

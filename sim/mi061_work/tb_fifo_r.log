@@ -1,0 +1,62 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_cdc_async_fifo_mi054_mi061/xsim_script.tcl
+# xsim {tb_cdc_async_fifo_mi054_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+========================================
+ tb_cdc_async_fifo_mi054 — MI-054 TDD
+ CRT-101: empty/full 寄存器化验证
+========================================
+[Phase 1] 复位行为验证
+  TC1: ��������� empty=1 - PASS
+  TC2: ��������� full=0 - PASS
+  TC3: ��������� almost_full=0 - PASS
+  TC4: ��������� almost_empty=1 - PASS
+  TC5: ��������� prog_empty=1 - PASS
+[Phase 2] 基本写读 + FWFT
+  TC6: ��������� empty=0 - PASS
+  TC7: FWFT rd_dat�������� - PASS
+  TC8: ��������� empty=1 - PASS
+  TC9: ��������� full=0 - PASS
+  TC10: ��������� rd_count=0 - PASS
+[Phase 3] FIFO 满检测 + 寄存器化
+  TC11: ������������ ful�������������� (����������, ������0) - PASS
+  TC12: ������������ full ������=1 - PASS
+  TC13: ������ wr_count=FIFO_DEPTH - PASS
+  TC14: ��������������������� (wr_count�������) - PASS
+  TC15: ���FIF���� empty=0�����������) - PASS
+[Phase 4] FIFO 空检测 + 寄存器化
+  TC16: ������������� empty=0 - PASS
+  TC17: ��������� empt�������������� (����������, ������0) - PASS
+  TC18: ��������� empty ������=1 - PASS
+  TC19: ������ rd_count=0 - PASS
+  TC20: ������ full=0 - PASS
+[Phase 5] 回绕测试
+  TC21: ���1��������� full=1 - PASS
+  TC22: ������������� empty=1 - PASS
+  TC23: ������������������� full=1 - PASS
+  TC24: ���2������������ empty=0 - PASS
+  TC25: ������������������� empty=1 - PASS
+[Phase 6] 数据完整性验证
+  TC26: 8������������������������ - PASS
+  TC27: FW������������������������ - PASS
+  TC28: FWFT empty=0 (���������������) - PASS
+  TC29: ��������������� empty=���������������) - PASS
+  TC30: ��������������� full=0 - PASS
+[Phase 7] 安全验证
+  TC31: ������������: full=1 - PASS
+  TC32: ������������: empty=1 �������) - PASS
+========================================
+ RESULT: 32/32 PASS, 0 FAIL
+========================================
+ GREEN PHASE: 全部 PASS — 修复验证通过
+$finish called at time : 6829 ns : File "C:/work/MAC_10G/sim/tb_cdc_async_fifo_mi054.sv" Line 449
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 12:03:57 2026...
+

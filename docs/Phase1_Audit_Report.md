@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f34c9de6920711f18e22525400f8a581
-    ReservedCode1: 4RzhbrZiCUlAIFpB76inspHFCENJoGyHPXtbko2uw8pI8g/GLLH55yR6PfjgmnG+0apc70IHyn2ABonYRD6EUzoY3RlCnrBSNffv07gfJB1ZdMf0v7GV7m9ql6DIZHwnAAtSUNnVzar0zMZGoDlLtmUQ0wA0T4G/S0owd50uBHf1DBRjkE1nXAsmhVg=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f34c9de6920711f18e22525400f8a581
-    ReservedCode2: 4RzhbrZiCUlAIFpB76inspHFCENJoGyHPXtbko2uw8pI8g/GLLH55yR6PfjgmnG+0apc70IHyn2ABonYRD6EUzoY3RlCnrBSNffv07gfJB1ZdMf0v7GV7m9ql6DIZHwnAAtSUNnVzar0zMZGoDlLtmUQ0wA0T4G/S0owd50uBHf1DBRjkE1nXAsmhVg=
----
-
 # MAC_10G Phase 1 全过程审计报告
 
 > **审计编号**: MAC_10G-AUDIT-001
@@ -335,4 +324,3 @@ Phase 1 在以下维度存在不可接受的缺陷：
 ---
 
 > **审计说明**：本报告由独立监督组（QA / Test / Security / PM 四角色联合）基于开发产出物和 git 历史客观编制，与开发组无利益关联。审计结论"不通过"基于当前证据的独立判定，不受项目进度压力影响。整改完成后可申请复审。
-*（内容由AI生成，仅供参考）*

@@ -1,15 +1,18 @@
 `timescale 1ns / 1ps
-//===========================================================================
-// Module:     intr_ctrl
-// WBS:        WBS-4-C.4
-// Phase:      GREEN — full implementation
-// Description: Interrupt controller aggregating 32 edge-sensitive sources.
-//              STATUS bits = edge-triggered latch. intr_out = OR(STATUS & ENABLE).
-//              Registers:
-//               0x000 INTR_STATUS[31:0]  RO — pulse-to-set, cleared by INTR_CLEAR
-//               0x004 INTR_ENABLE[31:0]  RW — per-bit interrupt enable
-//               0x008 INTR_SET[31:0]     WO — write-1 to set STATUS (test)
-//               0x00C INTR_CLEAR[31:0]  WO — write-1 to clear STATUS
+//===========================================================================
+// Module:     intr_ctrl
+// WBS:        WBS-4-C.4
+// Phase:      GREEN — full implementation
+// Description: Interrupt controller aggregating 32 level-sensitive sources.
+//              MI-058-C4 / P1-027: 修复电平型中断源 — 改为电平锁存
+//                原设计用边沿检测, 状态持续期间仅触发一次 (丢失中断)
+//                新设计: STATUS = src_i (电平直通) OR test_set, CLEAR 仍可清
+//                但当 src_i 仍为高时, 下一周期重新置位 (符合电平中断语义)
+//              Registers:
+//               0x000 INTR_STATUS[31:0]  RO — level-latched, cleared by INTR_CLEAR
+//               0x004 INTR_ENABLE[31:0]  RW — per-bit interrupt enable
+//               0x008 INTR_SET[31:0]     WO — write-1 to set STATUS (test)
+//               0x00C INTR_CLEAR[31:0]  WO — write-1 to clear STATUS
 //===========================================================================
 module intr_ctrl #(
     parameter NUM_SOURCES = 32
@@ -31,9 +34,8 @@ module intr_ctrl #(
     //===================================================================
     // Local registers
     //===================================================================
-    logic [NUM_SOURCES-1:0] status;     // interrupt status (edge-latched)
+    logic [NUM_SOURCES-1:0] status;     // interrupt status (level-latched)
     logic [NUM_SOURCES-1:0] enable;     // per-source enable (RW)
-    logic [NUM_SOURCES-1:0] src_d1;     // intr_src_i delayed for edge detect
 
     //===================================================================
     // Address decode
@@ -63,38 +65,35 @@ module intr_ctrl #(
         if (hit_enable) csr_rd_data = { {(32-NUM_SOURCES){1'b0}}, enable };
     end
 
-    //===================================================================
-    // Combinational helpers
-    //===================================================================
-    logic [NUM_SOURCES-1:0] edge_rise;
-    logic [NUM_SOURCES-1:0] csr_wr_data_set;
-    logic [NUM_SOURCES-1:0] csr_wr_data_clear;
-
-    always_comb begin
-        edge_rise        = intr_src_i & ~src_d1;
-        csr_wr_data_set  = hit_set  ? csr_wr_data[NUM_SOURCES-1:0] : '0;
-        csr_wr_data_clear = hit_clear ? csr_wr_data[NUM_SOURCES-1:0] : '0;
-    end
-
-    //===================================================================
-    // Main sequential logic
-    //===================================================================
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            status  <= '0;
-            enable  <= '0;
-            src_d1  <= '0;
-        end else begin
-            // --- Edge detection: 0→1 on intr_src_i sets STATUS ---
-            src_d1 <= intr_src_i;
-
-            // status bit set on rising edge of intr_src_i, or via INTR_SET
-            status <= (status & ~csr_wr_data_clear) | edge_rise | csr_wr_data_set;
-
-            // INTR_ENABLE: RW
-            if (wr_hit_enable)
-                enable <= csr_wr_data[NUM_SOURCES-1:0];
-        end
+    //===================================================================
+    // Combinational helpers
+    //===================================================================
+    logic [NUM_SOURCES-1:0] csr_wr_data_set;
+    logic [NUM_SOURCES-1:0] csr_wr_data_clear;
+
+    always_comb begin
+        csr_wr_data_set  = hit_set  ? csr_wr_data[NUM_SOURCES-1:0] : '0;
+        csr_wr_data_clear = hit_clear ? csr_wr_data[NUM_SOURCES-1:0] : '0;
+    end
+
+    //===================================================================
+    // Main sequential logic
+    // MI-058-C4 / P1-027: 电平型中断 — src_i 高电平持续期间保持置位
+    //===================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            status  <= '0;
+            enable  <= '0;
+        end else begin
+            // MI-058-C4 / P1-027: 电平锁存
+            //   src_i=1 时 status 强制置位 (即使 CLEAR 也立即重置)
+            //   src_i=0 时 CLEAR 可清除, SET 可测试置位
+            status <= (intr_src_i | (status & ~csr_wr_data_clear) | csr_wr_data_set);
+
+            // INTR_ENABLE: RW
+            if (wr_hit_enable)
+                enable <= csr_wr_data[NUM_SOURCES-1:0];
+        end
     end
 
     //===================================================================

@@ -1,0 +1,4 @@
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/pcs/pcs_ber_monitor.sv" into library work
+INFO: [VRFC 10-311] analyzing module pcs_ber_monitor
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv" into library work
+INFO: [VRFC 10-311] analyzing module pcs_ber_monitor_tb

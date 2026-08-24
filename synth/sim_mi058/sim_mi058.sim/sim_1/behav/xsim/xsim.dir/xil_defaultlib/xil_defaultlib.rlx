@@ -1,0 +1,8 @@
+0.7
+2020.2
+Nov 18 2020
+09:47:47
+C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv,1786541587,systemVerilog,,C:/work/MAC_10G/sim/tb_pcs_pma_tx_cdc_mi058.sv,,cdc_async_fifo,,uvm,,,,,,
+C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv,1786517485,systemVerilog,,C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv,,cdc_sync_2ff,,uvm,,,,,,
+C:/work/MAC_10G/sim/tb_pcs_pma_tx_cdc_mi058.sv,1786548430,systemVerilog,,,,tb_pcs_pma_tx_cdc_mi058,,uvm,,,,,,
+C:/work/MAC_10G/synth/sim_mi058/sim_mi058.sim/sim_1/behav/xsim/glbl.v,1605673889,verilog,,,,glbl,,uvm,,,,,,

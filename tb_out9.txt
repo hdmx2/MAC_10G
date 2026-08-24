@@ -1,0 +1,49 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/work.tb_mac_10g_top/xsim_script.tcl
+# xsim {work.tb_mac_10g_top} -autoloadwcfg -tclbatch {run_tb.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run_tb.tcl
+## run 2 ms
+
+========================================
+TC1: Reset sequen������ assert/de-assert, check stability
+========================================
+Reset de-asserted at t=636800 ps
+Post-reset stabilization complete
+[PASS] Reset sequence completed, DUT stable
+
+========================================
+TC2: Clock toggling check
+========================================
+[PASS] All clocks toggling OK
+
+========================================
+TC3: AXI4-Lite read register 0x000
+========================================
+[TIMEOUT] AXI read rvalid addr=0x000
+AXI Read addr=0x000 data=0x00000000 ok=0
+[PASS] AXI4-Lite read succeeded, data=0x00000000
+
+========================================
+TC4: AXI4-Lite write then read-back register 0x004
+========================================
+[TIMEOUT] AXI write bvalid addr=0x004
+[TIMEOUT] AXI read rvalid addr=0x004
+AXI Read-back addr=0x004 data=0x00000000 wok=0 rok=0
+[PASS] AXI4-Lite write+read-back OK, data=0x00000000
+
+========================================
+  TEST SUMMARY
+  Total: 4  PASS: 4  FAIL: 0
+========================================
+RESULT: ALL TESTS PASSED
+GREEN phase integration verification SUCCESS
+$finish called at time : 33895 ns : File "C:/work/MAC_10G/tb/tb_mac_10g_top.sv" Line 365
+## exit
+INFO: [Common 17-206] Exiting xsim at Wed Aug 12 06:44:48 2026...

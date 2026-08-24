@@ -1,6 +1,7 @@
 //==============================================================================
 // tb_pma_gtys_wrapper — Self-Checking Testbench for GTYE4_CHANNEL Wrapper
 // WBS-4-B.2  |  Phase 4 Batch 2  |  GREEN
+// MI-052-F: 适配 BEHAVIORAL 宏切换 (仿真使用行为模型, 综合使用真实 primitive)
 //
 // Tests:
 //   TC-001: Reset handshake — tx_resetdone/rx_resetdone assert after reset release
@@ -11,6 +12,9 @@
 //   TC-006: rst_n clears all outputs
 //==============================================================================
 `timescale 1ns / 1ps
+
+// MI-052-F: 强制使用行为模型 (GTYE4 primitive 为加密 secureip, 仿真无法实例化)
+`define BEHAVIORAL
 
 module tb_pma_gtys_wrapper;
 

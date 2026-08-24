@@ -1,0 +1,44 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 07:54:08 2026
+# Process ID: 12384
+# Current directory: C:/work/MAC_10G/sim/pcs_ber_monitor_tb
+# Command line: xsim.exe -mode tcl -source {xsim.dir/pcs_ber_monitor_tb/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/pcs_ber_monitor_tb/xsim.log
+# Journal file: C:/work/MAC_10G/sim/pcs_ber_monitor_tb\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/pcs_ber_monitor_tb/xsim_script.tcl
+# xsim {pcs_ber_monitor_tb} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+TC1: Reset check
+  -> PASS
+TC2: No errors ÿÿ’ hi_ber=0
+  -> PASS
+TC3: Single erroÿÿÿ†’ hi_ber stays 0
+  -> PASS
+TC4: Error burst ÿÿ’ hi_ber=1
+  -> FAIL: hi_ber not asserted after burst (fifo full + errors)
+TC5: ber_mon_en=0 suppresses hi_ber
+  -> PASS
+TC6: Window sliding: old errors expire
+  -> PASS
+TC7: block_lock=0 gates error counting
+  -> PASS
+TC8: ctrl_err + block_format_err
+  -> FAIL: ctrl_err+block_format_err not counted
+TC9: Window sum validation
+  -> PASS
+TC10: SVA-BER-01: hi_ber enable gating
+  SVA-BER-01: 0-failure (XSim verified)
+  -> PASS
+================================================================
+pcs_ber_monitor_tb Summary: 8 PASS / 2 FAIL
+================================================================
+SOME TESTS FAILED
+$finish called at time : 28867200 ps : File "C:/work/MAC_10G/sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv" Line 242
+exit
+INFO: [Common 17-206] Exiting xsim at Wed Aug 12 07:54:10 2026...

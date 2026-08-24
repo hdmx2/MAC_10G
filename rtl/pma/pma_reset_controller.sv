@@ -3,7 +3,8 @@
 // pma_reset_controller — GTY Reset Sequence Controller
 // WBS-4-B.1  |  Phase 4 Batch 2  |  GREEN
 //
-// Detailed Design §9.1: 6-state FSM for GTYE4_CHANNEL reset sequencing
+// Detailed Design §9.1: 6-state FSM for GTHE4_CHANNEL reset sequencing
+// MI-057-B: GTYE4→GTHE4 (xczu15eg 仅有 GTHE4)
 //   IDLE → WAIT_PLL → PMA_RST → PCS_RST → WAIT_SYNC → READY
 //
 // Features:
@@ -13,8 +14,6 @@
 //   - WAIT_SYNC timeout → fallback to WAIT_PLL
 //   - READY → IDLE on PLL or block_lock loss
 //==============================================================================
-`timescale 1ns / 1ps
-
 module pma_reset_controller #(
     parameter PLL_TIMEOUT_CYCLES      = 200,
     parameter PMA_RST_PULSE_CYCLES    = 32,
@@ -23,22 +22,72 @@ module pma_reset_controller #(
     input  logic        clk,
     input  logic        rst_n,
 
-    input  logic        gt_pll_locked,
-    input  logic        tx_resetdone,
-    input  logic        rx_resetdone,
-    input  logic        tx_userrdy_done,
-    input  logic        rx_userrdy_done,
-    input  logic        block_lock,
-
-    output logic        tx_reset,
-    output logic        rx_reset,
-    output logic        tx_userrdy,
-    output logic        rx_userrdy,
-    output logic        pcs_ready
-);
-
-    //--------------------------------------------------------------------------
-    // FSM State Encoding
+    input  logic        gt_pll_locked,
+    input  logic        tx_resetdone,
+    input  logic        rx_resetdone,
+    input  logic        tx_userrdy_done,
+    input  logic        rx_userrdy_done,
+    input  logic        block_lock,
+
+    output logic        tx_reset,
+    output logic        rx_reset,
+    output logic        tx_userrdy,
+    output logic        rx_userrdy,
+    output logic        pcs_ready,
+    // MI-058-C4 / P1-033: 暴露 FSM 状态供 CSR 可观测
+    output logic [2:0]  fsm_state_o
+);
+
+    //--------------------------------------------------------------------------
+    // MI-058-C2 / P1-014: 跨域输入 2-FF 同步器
+    //   tx_resetdone/rx_resetdone/tx_userrdy_done/rx_userrdy_done/block_lock
+    //   来自 GTHE4 域 (txusrclk2/rxusrclk2), FSM 运行在 pcs_clk 域
+    //   原设计无同步器, 违反 GJB 7400 CDC
+    //   修复: 使用 cdc_sync_2ff (3-FF, ASYNC_REG) 同步后供 FSM 使用
+    //--------------------------------------------------------------------------
+    logic tx_resetdone_sync;
+    logic rx_resetdone_sync;
+    logic tx_userrdy_done_sync;
+    logic rx_userrdy_done_sync;
+    logic block_lock_sync;
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_tx_resetdone (
+        .clk_dst    (clk),
+        .rst_n_dst  (rst_n),
+        .signal_in  (tx_resetdone),
+        .signal_out (tx_resetdone_sync)
+    );
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rx_resetdone (
+        .clk_dst    (clk),
+        .rst_n_dst  (rst_n),
+        .signal_in  (rx_resetdone),
+        .signal_out (rx_resetdone_sync)
+    );
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_tx_userrdy (
+        .clk_dst    (clk),
+        .rst_n_dst  (rst_n),
+        .signal_in  (tx_userrdy_done),
+        .signal_out (tx_userrdy_done_sync)
+    );
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rx_userrdy (
+        .clk_dst    (clk),
+        .rst_n_dst  (rst_n),
+        .signal_in  (rx_userrdy_done),
+        .signal_out (rx_userrdy_done_sync)
+    );
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_block_lock (
+        .clk_dst    (clk),
+        .rst_n_dst  (rst_n),
+        .signal_in  (block_lock),
+        .signal_out (block_lock_sync)
+    );
+
+    //--------------------------------------------------------------------------
+    // FSM State Encoding
     //--------------------------------------------------------------------------
     typedef enum logic [2:0] {
         IDLE       = 3'd0,
@@ -128,21 +177,21 @@ module pma_reset_controller #(
                     next_state = PCS_RST;
             end
 
-            PCS_RST: begin
-                if (tx_userrdy_done && rx_userrdy_done)
-                    next_state = WAIT_SYNC;
-            end
-
-            WAIT_SYNC: begin
-                if (block_lock)
-                    next_state = READY;
-                else if (sync_timeout_cnt >= SYNC_TIMEOUT_CYCLES - 1)
-                    next_state = WAIT_PLL;  // fallback on timeout
-            end
-
-            READY: begin
-                if (!gt_pll_locked || !block_lock)
-                    next_state = WAIT_PLL;  // fallback on link loss
+            PCS_RST: begin
+                if (tx_userrdy_done_sync && rx_userrdy_done_sync)
+                    next_state = WAIT_SYNC;
+            end
+
+            WAIT_SYNC: begin
+                if (block_lock_sync)
+                    next_state = READY;
+                else if (sync_timeout_cnt >= SYNC_TIMEOUT_CYCLES - 1)
+                    next_state = WAIT_PLL;  // fallback on timeout
+            end
+
+            READY: begin
+                if (!gt_pll_locked || !block_lock_sync)
+                    next_state = WAIT_PLL;  // fallback on link loss
             end
 
             default: begin
@@ -151,11 +200,16 @@ module pma_reset_controller #(
         endcase
     end
 
-    //--------------------------------------------------------------------------
-    // Output logic — registered to avoid glitches
-    //--------------------------------------------------------------------------
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
+    //--------------------------------------------------------------------------
+    // MI-058-C4 / P1-033: FSM 状态输出 (供 CSR 可观测)
+    //--------------------------------------------------------------------------
+    assign fsm_state_o = state;
+
+    //--------------------------------------------------------------------------
+    // Output logic — registered to avoid glitches
+    //--------------------------------------------------------------------------
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             tx_reset   <= 1'b0;
             rx_reset   <= 1'b0;
             tx_userrdy <= 1'b0;

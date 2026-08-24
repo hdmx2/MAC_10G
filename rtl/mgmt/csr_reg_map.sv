@@ -29,9 +29,10 @@ module csr_reg_map (
     input  logic         link_up_i,
     input  logic [2:0]   reset_fsm_state_i,
 
-    // Statistics sub-module interface
-    output logic         stats_csr_rd_en_o,
-    output logic [31:0]  stats_csr_addr_o,
+    // Statistics sub-module interface
+    output logic         stats_csr_rd_en_o,
+    output logic         stats_csr_wr_en_o,   // MI-056 (P0-019): 统计清零写使能
+    output logic [31:0]  stats_csr_addr_o,
     input  logic [31:0]  stats_csr_rd_data_i,
 
     // Interrupt sub-module interface
@@ -51,23 +52,32 @@ module csr_reg_map (
     input  logic         mdio_busy_i,
     input  logic         mdio_done_i,
     input  logic         mdio_err_i,
-    input  logic [15:0]  mdio_rd_data_i
+    input  logic [15:0]  mdio_rd_data_i,
+
+    // MI-059-C3 / P2-017: MAC 地址过滤配置输出 (s_axi_aclk 域)
+    //   由 MAC 区域寄存器 (0x600-0x60F) 聚合而成, 供顶层 CDC 同步至 xgmii_clk
+    output logic [47:0]  mac_addr_o,        // {MAC_ADDR_HIGH[15:0], MAC_ADDR_LOW[31:0]}
+    output logic [63:0]  hash_table_o       // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
 );
 
-    //===================================================================
-    // Address partition constants
-    //===================================================================
-    localparam ADDR_MASK_PCS   = 12'h000;   // 0x000-0x0FF
-    localparam ADDR_MASK_PMA   = 12'h100;   // 0x100-0x1FF
-    localparam ADDR_MASK_MDIO  = 12'h200;   // 0x200-0x2FF
-    localparam ADDR_MASK_INTR  = 12'h300;   // 0x300-0x3FF
-    localparam ADDR_MASK_STATS = 12'h400;   // 0x400-0x5FF
-
-    wire in_pcs   = (bus_addr[11:8] == 4'h0);
-    wire in_pma   = (bus_addr[11:8] == 4'h1);
-    wire in_mdio  = (bus_addr[11:8] == 4'h2);
-    wire in_intr  = (bus_addr[11:8] == 4'h3);
-    wire in_stats = (bus_addr[11:8] >= 4'h4) && (bus_addr[11:8] <= 4'h5);
+    //===================================================================
+    // Address partition constants
+    //===================================================================
+    localparam ADDR_MASK_PCS   = 12'h000;   // 0x000-0x0FF
+    localparam ADDR_MASK_PMA   = 12'h100;   // 0x100-0x1FF
+    localparam ADDR_MASK_MDIO  = 12'h200;   // 0x200-0x2FF
+    localparam ADDR_MASK_INTR  = 12'h300;   // 0x300-0x3FF
+    localparam ADDR_MASK_STATS = 12'h400;   // 0x400-0x5FF
+    // MI-059-C3 / P2-017: MAC 区域 (0x600-0x6FF)
+    localparam ADDR_MASK_MAC   = 12'h600;   // 0x600-0x6FF
+
+    wire in_pcs   = (bus_addr[11:8] == 4'h0);
+    wire in_pma   = (bus_addr[11:8] == 4'h1);
+    wire in_mdio  = (bus_addr[11:8] == 4'h2);
+    wire in_intr  = (bus_addr[11:8] == 4'h3);
+    wire in_stats = (bus_addr[11:8] >= 4'h4) && (bus_addr[11:8] <= 4'h5);
+    // MI-059-C3 / P2-017: MAC 区域译码
+    wire in_mac   = (bus_addr[11:8] == 4'h6);
 
     //===================================================================
     // PCS register file (0x000-0x0FF, 64 entries × 32-bit)
@@ -76,12 +86,26 @@ module csr_reg_map (
     logic [31:0] pcs_regs [0:PCS_REG_COUNT-1];
     wire [5:0]   pcs_idx = bus_addr[7:2];
 
-    //===================================================================
-    // PMA register file (0x100-0x1FF, 64 entries × 32-bit)
-    //===================================================================
-    localparam int PMA_REG_COUNT = 64;
-    logic [31:0] pma_regs [0:PMA_REG_COUNT-1];
-    wire [5:0]   pma_idx = bus_addr[7:2];
+    //===================================================================
+    // PMA register file (0x100-0x1FF, 64 entries × 32-bit)
+    //===================================================================
+    localparam int PMA_REG_COUNT = 64;
+    logic [31:0] pma_regs [0:PMA_REG_COUNT-1];
+    wire [5:0]   pma_idx = bus_addr[7:2];
+
+    //===================================================================
+    // MI-059-C3 / P2-017: MAC register file (0x600-0x6FF, 4 entries)
+    //   idx 0: MAC_ADDR_LOW   (0x600) mac_addr[31:0]
+    //   idx 1: MAC_ADDR_HIGH  (0x604) mac_addr[47:32] in bits[15:0], [31:16] reserved
+    //   idx 2: HASH_TABLE_LOW (0x608) hash_table[31:0]
+    //   idx 3: HASH_TABLE_HIGH(0x60C) hash_table[63:32]
+    //   注: 使用独立命名寄存器 (非数组), 避免 XSim 2020.2 数组元素在
+    //       continuous assign 中可能的求值问题
+    //===================================================================
+    localparam int MAC_REG_COUNT = 4;
+    logic [31:0] mac_addr_low_reg, mac_addr_high_reg;
+    logic [31:0] hash_table_low_reg, hash_table_high_reg;
+    wire [1:0]   mac_idx = bus_addr[3:2];
 
     //===================================================================
     // MDIO local registers (0x200-0x20F)
@@ -101,24 +125,28 @@ module csr_reg_map (
     //===================================================================
     wire stats_rd = in_stats && bus_rd_en;
 
-    //===================================================================
-    // PCS register write / read
-    //===================================================================
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            pcs_regs[0]  <= 32'h0;   // PCS_CTRL
-            pcs_regs[1]  <= 32'h0;   // PCS_STATUS (RO, overridden by mirror)
-            pcs_regs[2]  <= 32'h0101_0001; // PCS_VERSION (RO)
-            pcs_regs[3]  <= 32'h0000_0064; // PCS_BER_CONFIG: thresh=100, window=100
-            pcs_regs[4]  <= 32'h0;   // PCS_BER_STATUS (RO)
-            // remaining 5..63 = reserved, read 0
-        end else if (in_pcs && bus_wr_en && pcs_idx < 6'd58) begin
-            case (pcs_idx)
-                6'd0: pcs_regs[0] <= bus_wr_data;       // PCS_CTRL
-                6'd3: pcs_regs[3] <= bus_wr_data;       // PCS_BER_CONFIG
-                default: ;  // RO registers ignore writes
-            endcase
-        end
+    //===================================================================
+    // PCS register write / read
+    // MI-058-C4 / P1-026: 保留寄存器复位初始化 (避免读 X)
+    //===================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pcs_regs[0]  <= 32'h0;   // PCS_CTRL
+            pcs_regs[1]  <= 32'h0;   // PCS_STATUS (RO, overridden by mirror)
+            pcs_regs[2]  <= 32'h0101_0001; // PCS_VERSION (RO)
+            pcs_regs[3]  <= 32'h0000_0064; // PCS_BER_CONFIG: thresh=100, window=100
+            pcs_regs[4]  <= 32'h0;   // PCS_BER_STATUS (RO)
+            // MI-058-C4 / P1-026: 保留寄存器初始化为 0 (避免仿真读 X)
+            for (int i = 5; i < PCS_REG_COUNT; i++) begin
+                pcs_regs[i] <= 32'h0;
+            end
+        end else if (in_pcs && bus_wr_en && pcs_idx < 6'd58) begin
+            case (pcs_idx)
+                6'd0: pcs_regs[0] <= bus_wr_data;       // PCS_CTRL
+                6'd3: pcs_regs[3] <= bus_wr_data;       // PCS_BER_CONFIG
+                default: ;  // RO registers ignore writes
+            endcase
+        end
     end
 
     // Live PCS_STATUS mirror (combinational, overrides reg_file[1])
@@ -137,32 +165,65 @@ module csr_reg_map (
         block_lock_i                        // [0]   block_lock
     };
 
-    //===================================================================
-    // PMA register write / read
-    //===================================================================
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            pma_regs[0]  <= 32'h0;   // PMA_CTRL
-            pma_regs[1]  <= 32'h0;   // PMA_STATUS (RO)
-        end else if (in_pma && bus_wr_en && pma_idx < 6'd58) begin
-            case (pma_idx)
-                6'd0: pma_regs[0] <= bus_wr_data;       // PMA_CTRL
-                default: ;  // RO registers
-            endcase
-        end
+    //===================================================================
+    // PMA register write / read
+    // MI-058-C4 / P1-026: 保留寄存器复位初始化 (避免读 X)
+    //===================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pma_regs[0]  <= 32'h0;   // PMA_CTRL
+            pma_regs[1]  <= 32'h0;   // PMA_STATUS (RO)
+            // MI-058-C4 / P1-026: 保留寄存器初始化为 0
+            for (int i = 2; i < PMA_REG_COUNT; i++) begin
+                pma_regs[i] <= 32'h0;
+            end
+        end else if (in_pma && bus_wr_en && pma_idx < 6'd58) begin
+            case (pma_idx)
+                6'd0: pma_regs[0] <= bus_wr_data;       // PMA_CTRL
+                default: ;  // RO registers
+            endcase
+        end
     end
 
-    // Live PMA_STATUS mirror
-    wire [31:0] pma_status_mirror = {
-        28'h0,                              // [31:4] Reserved
-        pcs_ready_i,                        // [3]   pcs_ready (echo)
-        pll_locked_i,                       // [2]   pll_locked
-        rx_resetdone_i,                     // [1]   rx_resetdone
-        tx_resetdone_i                      // [0]   tx_resetdone
-    };
-
-    //===================================================================
-    // MDIO local register management (0x200-0x20F)
+    // Live PMA_STATUS mirror
+    wire [31:0] pma_status_mirror = {
+        28'h0,                              // [31:4] Reserved
+        pcs_ready_i,                        // [3]   pcs_ready (echo)
+        pll_locked_i,                       // [2]   pll_locked
+        rx_resetdone_i,                     // [1]   rx_resetdone
+        tx_resetdone_i                      // [0]   tx_resetdone
+    };
+
+    //===================================================================
+    // MI-059-C3 / P2-017: MAC register write (0x600-0x60F)
+    //   MAC_ADDR_HIGH 仅保留 [15:0], 高 16 位为保留位 (写入忽略, 读出为 0)
+    //===================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            mac_addr_low_reg    <= 32'h0;
+            mac_addr_high_reg   <= 32'h0;
+            hash_table_low_reg  <= 32'h0;
+            hash_table_high_reg <= 32'h0;
+        end else if (in_mac && bus_wr_en) begin
+            // MI-059-C3: 直接使用 bus_addr[3:2] 而非 wire mac_idx, 避免 delta-cycle
+            //   竞争 (wire 更新滞后于 bus_addr blocking 赋值, always_ff 可能看到
+            //   新 bus_addr 但旧 mac_idx, 导致写错寄存器)
+            case (bus_addr[3:2])
+                2'd0: mac_addr_low_reg    <= bus_wr_data;                  // MAC_ADDR_LOW
+                2'd1: mac_addr_high_reg   <= {16'h0, bus_wr_data[15:0]};   // MAC_ADDR_HIGH (高16位屏蔽)
+                2'd2: hash_table_low_reg  <= bus_wr_data;                  // HASH_TABLE_LOW
+                2'd3: hash_table_high_reg <= bus_wr_data;                  // HASH_TABLE_HIGH
+                default: ;
+            endcase
+        end
+    end
+
+    // MI-059-C3 / P2-017: 聚合输出 (组合逻辑, 直接由寄存器读出)
+    assign mac_addr_o     = {mac_addr_high_reg[15:0], mac_addr_low_reg};
+    assign hash_table_o   = {hash_table_high_reg,     hash_table_low_reg};
+
+    //===================================================================
+    // MDIO local register management (0x200-0x20F)
     //===================================================================
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -256,16 +317,25 @@ module csr_reg_map (
                     6'd2: bus_rd_data = mdio_status_mirror;
                     default: bus_rd_data = 32'h0;
                 endcase
-            end else if (in_intr) begin
-                case (bus_addr[7:2])
-                    6'd0: bus_rd_data = intr_status_reg;
-                    6'd1: bus_rd_data = intr_enable_reg;
-                    default: bus_rd_data = intr_csr_rd_data_i;
-                endcase
-            end else if (in_stats) begin
-                bus_rd_data = stats_csr_rd_data_i;
-            end
-        end
+            end else if (in_intr) begin
+                case (bus_addr[7:2])
+                    6'd0: bus_rd_data = intr_status_reg;
+                    6'd1: bus_rd_data = intr_enable_reg;
+                    default: bus_rd_data = intr_csr_rd_data_i;
+                endcase
+            end else if (in_stats) begin
+                bus_rd_data = stats_csr_rd_data_i;
+            end else if (in_mac) begin
+                // MI-059-C3 / P2-017: MAC 区域读出 (直接用 bus_addr[3:2] 避免 delta-cycle)
+                case (bus_addr[3:2])
+                    2'd0: bus_rd_data = mac_addr_low_reg;
+                    2'd1: bus_rd_data = mac_addr_high_reg;
+                    2'd2: bus_rd_data = hash_table_low_reg;
+                    2'd3: bus_rd_data = hash_table_high_reg;
+                    default: bus_rd_data = 32'h0;
+                endcase
+            end
+        end
     end
 
 `ifdef XSIM
@@ -281,8 +351,9 @@ module csr_reg_map (
     // SVA-2: PCS_VERSION never changes after reset is released
     `CSR_ASSERT(clk, rst_n, $stable(pcs_regs[2]), "PCS_VERSION stable");
 
-    // SVA-3: RO PCS_STATUS write ignored — register file unchanged
-    logic [31:0] pcs_status_reg_before;
+    // SVA-3: RO PCS_STATUS write ignored — register file unchanged
+    // MI-045: SVA 影子寄存器, 无复位 (仅在断言中比较相对变化, 复位期间不检查)
+    logic [31:0] pcs_status_reg_before;
     always_ff @(posedge clk) pcs_status_reg_before <= pcs_regs[1];
     `CSR_ASSERT(clk, rst_n,
         (in_pcs && bus_wr_en && pcs_idx == 6'd1)
@@ -297,9 +368,10 @@ module csr_reg_map (
         $stable(pcs_regs[2]),
         "RO PCS_VERSION write ignored");
 
-    // SVA-5: Address decode mutual exclusion — at most one region active
-    `CSR_ASSERT(clk, rst_n,
-        $onehot0({in_pcs, in_pma, in_mdio, in_intr, in_stats}),
+    // SVA-5: Address decode mutual exclusion — at most one region active
+    // MI-059-C3 / P2-017: 加入 in_mac 区域
+    `CSR_ASSERT(clk, rst_n,
+        $onehot0({in_pcs, in_pma, in_mdio, in_intr, in_stats, in_mac}),
         "address decode one-hot0");
 
     // SVA-6: bus_rd_en with in_stats drives stats_csr_rd_en_o

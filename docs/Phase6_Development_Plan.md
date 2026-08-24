@@ -535,4 +535,3 @@ Batch 1 (Bitstream+IBERT) ──▶ Batch 2 (引脚+STA) ──▶ Batch 3 (板�
 > - [经验教训库](C:\work\MAC_10G\docs\Lessons_Learned.md)
 >
 > *（Phase 6 计划是动态文档，随开发迭代持续更新。建议每个 Batch 结束后刷新进度与风险状态。）*
-> *（内容由AI生成，仅供参考）*

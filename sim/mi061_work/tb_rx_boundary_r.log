@@ -1,0 +1,55 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_rx_boundary_mi047d_mi061/xsim_script.tcl
+# xsim {tb_rx_boundary_mi047d_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+
+=== TC-1 Runt frame (< 64B) ===
+[DBG-RX-TRANS] 125000: direct rxd=0100000000000180 rxc=00 state=1
+  PASS: rx_runt_cnt=1
+
+=== TC-2 Jabber frame (> 1518B) ===
+[DBG-RX-TRANS] 317000: direct rxd=dead000000000000 rxc=00 state=1
+  PASS: rx_jabber_cnt=1
+
+=== TC-3 CRC error frame ===
+[DBG-RX-TRANS] 1763000: direct rxd=aaaa000000000001 rxc=00 state=1
+  PASS: rx_fcs_err_cnt=1
+
+=== TC-4 Good frame (64B, correct FCS) ===
+[DBG-RX-TRANS] 1974000: direct rxd=bbbb000000000001 rxc=00 state=1
+  PASS: rx_good_cnt=1
+
+=== TC-5 PAUSE frame ===
+[DBG-RX-TRANS] 2186000: direct rxd=010000c280010000 rxc=00 state=1
+  PASS: rx_good_cnt=2 (PAUSE received as good)
+
+=== TC-6 VLAN tagged frame ===
+[DBG-RX-TRANS] 2397000: direct rxd=ffffffffff000000 rxc=00 state=1
+  PASS: rx_good_cnt=3 (VLAN received as good)
+
+=== TC-7 Counter accumulation ===
+  rx_frame_cnt   = 5
+  rx_runt_cnt    = 1
+  rx_jabber_cnt  = 1
+  rx_fcs_err_cnt = 1
+  rx_good_cnt    = 3
+  PASS: All counters accumulated correctly
+
+============================================================
+  MI-047-D Boundary Case TB Summary:
+    PASS: 7
+    FAIL: 0
+    Result: ALL TESTS PASSED
+============================================================
+
+$finish called at time : 2588800 ps : File "C:/work/MAC_10G/sim/tb_rx_boundary_mi047d.sv" Line 363
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 12:01:18 2026...
+

@@ -1,0 +1,11 @@
+# compile verilog/system verilog design source files
+sv xil_defaultlib  \
+"../../../../../../rtl/cdc/cdc_sync_2ff.sv" \
+"../../../../../../rtl/cdc/cdc_async_fifo.sv" \
+"../../../../../../sim/tb_pcs_pma_tx_cdc_mi058.sv" \
+
+# compile glbl module
+verilog xil_defaultlib "glbl.v"
+
+# Do not sort compile order
+nosort

@@ -6,8 +6,6 @@
 // T2 (throttle):  temp >= thresh_low_i   → throttle_o (hysteresis: recover at TEMP_RECOVER)
 // T3 (shutdown):  temp >= thresh_crit_i  → shutdown_o (LATCHED, only reset clears)
 //=========================================================================
-`timescale 1ns/1ps
-
 module thermal_protect #(
     parameter [15:0] TEMP_ALARM    = 16'd850,   // 85.0°C (x10)
     parameter [15:0] TEMP_CRIT     = 16'd950,   // 95.0°C (x10)
@@ -41,26 +39,33 @@ module thermal_protect #(
     reg throttle_thresh_active;    // temp crossed throttle threshold (sticky with hysteresis)
 
     //=========================================================================
-    // alarm_thresh_active: set when temp >= thresh_high_i, clear when < TEMP_RECOVER
+    // alarm_thresh_active: set when temp >= thresh_high_i, clear when < (thresh_high_i - HYSTERESIS)
+    // MI-058-C4 / P1-029: 滞回点跟随阈值 (thresh_high_i - HYSTERESIS)
+    //   原设计用固定 TEMP_RECOVER, 与阈值无关, 违反滞回语义
     //=========================================================================
+    wire [15:0] alarm_recover_thresh  = (thresh_high_i > HYSTERESIS) ?
+                                        (thresh_high_i - HYSTERESIS) : 16'h0;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n)
             alarm_thresh_active <= 1'b0;
         else if (temp_i >= thresh_high_i)
             alarm_thresh_active <= 1'b1;
-        else if (temp_i < TEMP_RECOVER)
+        else if (temp_i < alarm_recover_thresh)
             alarm_thresh_active <= 1'b0;
     end
 
     //=========================================================================
-    // throttle_thresh_active: set when temp >= thresh_low_i, clear when < TEMP_RECOVER
+    // throttle_thresh_active: set when temp >= thresh_low_i, clear when < (thresh_low_i - HYSTERESIS)
+    // MI-058-C4 / P1-029: 滞回点跟随阈值
     //=========================================================================
+    wire [15:0] throttle_recover_thresh = (thresh_low_i > HYSTERESIS) ?
+                                         (thresh_low_i - HYSTERESIS) : 16'h0;
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n)
             throttle_thresh_active <= 1'b0;
         else if (temp_i >= thresh_low_i)
             throttle_thresh_active <= 1'b1;
-        else if (temp_i < TEMP_RECOVER)
+        else if (temp_i < throttle_recover_thresh)
             throttle_thresh_active <= 1'b0;
     end
 

@@ -42,10 +42,10 @@ module pcs_ber_monitor #(
 
     localparam FIFO_ADDR_W = $clog2(WINDOW_DEPTH);
     logic [FIFO_ADDR_W-1:0] wr_ptr, rd_ptr;
-    logic [19:0]            fifo_mem [0:WINDOW_DEPTH-1];
+    (* ram_style = "block" *) logic [19:0] fifo_mem [0:WINDOW_DEPTH-1];
     logic                   wr_en;
-    logic [19:0]            new_entry;
-    logic [19:0]            old_entry;
+    logic [19:0]            new_entry;
+    (* DONT_TOUCH = "true" *) logic [19:0]            old_entry;
 
     assign wr_en = (gran_cnt == (WINDOW_GRANULARITY - 1));
 
@@ -56,12 +56,18 @@ module pcs_ber_monitor #(
             new_entry <= agg_err_cnt + (per_cycle_err ? 20'd1 : 20'd0);
     end
 
-    always_ff @(posedge clk) begin
-        if (wr_en) fifo_mem[wr_ptr] <= new_entry;
-    end
-
-    always_ff @(posedge clk) begin
-        old_entry <= fifo_mem[rd_ptr];
+    // MI-045: 存储器写入无异步复位 — 允许 Vivado 推理 Block RAM
+    //   (BRAM 推理要求写端口敏感列表不含 negedge rst_n)
+    always_ff @(posedge clk) begin
+        if (wr_en) fifo_mem[wr_ptr] <= new_entry;
+    end
+
+    // MI-045: 统一异步复位风格 (old_entry 是普通寄存器, 非 BRAM)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            old_entry <= '0;
+        else
+            old_entry <= fifo_mem[rd_ptr];
     end
 
     always_ff @(posedge clk or negedge rst_n) begin

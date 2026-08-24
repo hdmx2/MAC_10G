@@ -7,17 +7,19 @@
 //   data_valid_i falling edge. Single always_ff block to avoid XSim
 //   cross-block NBA issues (per LL-008 experience).
 //
-// CRC algorithm: MSB-first straight CRC via mac_10g_pkg::crc64b()
-//   poly=0x04C11DB7, init=0xFFFFFFFF, data+FCS residual=0x6904BB59
-//   FCS = ~CRC32, byte-reversed for XGMII lane ordering:
-//     lane0(d[7:0])=~crc[31:24], lane3(d[31:24])=~crc[7:0]
+// CRC algorithm: MSB-first straight CRC via mac_10g_pkg::crc64k()
+//   poly=0x04C11DB7, init=0xFFFFFFFF, data+FCS residual=0xC704DD7B (pkg CRC32_MAGIC)
+//   MI-061-B3 / CRT-201: FCS 字节序修正为 IEEE 802.3 真实线序 (大端补码):
+//     先上线字节 (lane0) = ~crc[31:24], 末字节 (lane3) = ~crc[7:0]
+//     fcs_o = {~crc[7:0], ~crc[15:8], ~crc[23:16], ~crc[31:24]} (字节反转字)
+//     独立参考证实: 该序下 chk 残差恒为 0xC704DD7B
+//   MI-061-B3 / CRT-201: 部分 keep beat 用 crc64k 跳过无效 lane
+//     (旧实现零填充无效字节, 0 字节污染 CRC, 60B 帧 FCS 错误)
 //
 // SVA (REFACTOR):
 //   - fcs_valid_o is one-shot (no back-to-back assertions without frame)
 //   - No CRC spill-over between frames (crc_reg reset to INIT in IDLE)
 //=============================================================================
-
-`timescale 1ns / 1ps
 
 module crc32_gen_10g (
     input  logic        clk,
@@ -35,6 +37,10 @@ module crc32_gen_10g (
     state_t     state;
     logic [31:0] crc_reg;
 
+    // MI-061-B3 / CRT-201: keep 感知 CRC (tkeep: 1=valid)
+    //   旧实现将无效 lane 零填充后喂 crc64b — 0 字节污染 CRC;
+    //   新实现 crc64k 仅处理 keep_i=1 的 lane, keep=8'hFF 时与 crc64b 等价
+
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state       <= IDLE;
@@ -47,14 +53,16 @@ module crc32_gen_10g (
                 IDLE: begin
                     fcs_o <= 32'h0;
                     if (data_valid_i) begin
-                        crc_reg <= crc64b(CRC32_INIT, data_i);
+                        crc_reg <= crc64k(CRC32_INIT, data_i, keep_i);
                         state   <= ACTIVE;
                     end
                 end
                 ACTIVE: begin
                     if (data_valid_i) begin
-                        crc_reg <= crc64b(crc_reg, data_i);
+                        crc_reg <= crc64k(crc_reg, data_i, keep_i);
                     end else begin
+                        // MI-061-B3 / CRT-201: IEEE 802.3 真实线序 (大端补码)
+                        //   lane0 (fcs_o[7:0]) = ~crc[31:24] 先上线
                         fcs_o <= {~crc_reg[7:0],  ~crc_reg[15:8],
                                   ~crc_reg[23:16], ~crc_reg[31:24]};
                         fcs_valid_o <= 1'b1;

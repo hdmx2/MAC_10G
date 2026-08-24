@@ -1,0 +1,1426 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Thu Aug 13 01:20:44 2026
+# Process ID: 25288
+# Current directory: C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1
+# Command line: vivado.exe -log mac_10g_top.vdi -applog -product Vivado -messageDb vivado.pb -mode batch -source mac_10g_top.tcl -notrace
+# Log file: C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top.vdi
+# Journal file: C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1\vivado.jou
+#-----------------------------------------------------------
+source mac_10g_top.tcl -notrace
+Command: link_design -top mac_10g_top -part xczu15eg-ffvb1156-2-i
+Design is defaulting to srcset: sources_1
+Design is defaulting to constrset: constrs_1
+INFO: [Device 21-403] Loading part xczu15eg-ffvb1156-2-i
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.041 . Memory (MB): peak = 1640.949 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 514 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+INFO: [Project 1-479] Netlist was created with Vivado 2020.2
+INFO: [Project 1-570] Preparing netlist for logic optimization
+Parsing XDC File [C:/work/MAC_10G/constraints/mac_10g.xdc]
+Finished Parsing XDC File [C:/work/MAC_10G/constraints/mac_10g.xdc]
+Parsing XDC File [C:/work/MAC_10G/constraints/cdc_timing.xdc]
+Finished Parsing XDC File [C:/work/MAC_10G/constraints/cdc_timing.xdc]
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 1682.324 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+  A total of 119 instances were transformed.
+  IBUF => IBUF (IBUFCTRL, INBUF): 113 instances
+  RAM32M16 => RAM32M16 (RAMD32(x14), RAMS32(x2)): 6 instances
+
+7 Infos, 0 Warnings, 0 Critical Warnings and 0 Errors encountered.
+link_design completed successfully
+link_design: Time (s): cpu = 00:00:07 ; elapsed = 00:00:12 . Memory (MB): peak = 1682.324 ; gain = 538.121
+Command: opt_design -directive Explore
+INFO: [Vivado_Tcl 4-136] Directive used for opt_design is: Explore
+Attempting to get a license for feature 'Implementation' and/or device 'xczu15eg'
+INFO: [Common 17-349] Got license for feature 'Implementation' and/or device 'xczu15eg'
+Running DRC as a precondition to command opt_design
+
+Starting DRC Task
+INFO: [DRC 23-27] Running DRC with 2 threads
+WARNING: [DRC RPBF-3] IO port buffering is incomplete: Device port mdio expects both input and output buffering but the buffers are incomplete.
+INFO: [Project 1-461] DRC finished with 0 Errors, 1 Warnings
+INFO: [Project 1-462] Please refer to the DRC report (report_drc) for more information.
+
+Time (s): cpu = 00:00:02 ; elapsed = 00:00:00.779 . Memory (MB): peak = 1712.355 ; gain = 30.031
+
+Starting Logic Optimization Task
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+INFO: [Timing 38-2] Deriving generated clocks
+
+Phase 1 Retarget
+INFO: [Opt 31-138] Pushed 7 inverter(s) to 3778 load pin(s).
+INFO: [Opt 31-49] Retargeted 0 cell(s).
+Phase 1 Retarget | Checksum: 92556ef4
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+INFO: [Opt 31-389] Phase Retarget created 0 cells and removed 9 cells
+INFO: [Opt 31-1021] In phase Retarget, 184 netlist objects are constrained preventing optimization. Please run opt_design with -debug_log to get more detail. 
+
+Phase 2 Constant propagation
+INFO: [Opt 31-138] Pushed 0 inverter(s) to 0 load pin(s).
+Phase 2 Constant propagation | Checksum: 1184a5a4c
+
+Time (s): cpu = 00:00:05 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+INFO: [Opt 31-389] Phase Constant propagation created 0 cells and removed 0 cells
+INFO: [Opt 31-1021] In phase Constant propagation, 210 netlist objects are constrained preventing optimization. Please run opt_design with -debug_log to get more detail. 
+
+Phase 3 Sweep
+Phase 3 Sweep | Checksum: 11aa8dd69
+
+Time (s): cpu = 00:00:05 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+INFO: [Opt 31-389] Phase Sweep created 0 cells and removed 41 cells
+INFO: [Opt 31-1021] In phase Sweep, 326 netlist objects are constrained preventing optimization. Please run opt_design with -debug_log to get more detail. 
+
+Phase 4 BUFG optimization
+INFO: [Opt 31-1077] Phase BUFG optimization inserted 0 global clock buffer(s) for CLOCK_LOW_FANOUT.
+Phase 4 BUFG optimization | Checksum: 11aa8dd69
+
+Time (s): cpu = 00:00:05 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+INFO: [Opt 31-662] Phase BUFG optimization created 0 cells of which 0 are BUFGs and removed 0 cells.
+
+Phase 5 Shift Register Optimization
+INFO: [Opt 31-1064] SRL Remap converted 0 SRLs to 0 registers and converted 0 registers of register chains to 0 SRLs
+Phase 5 Shift Register Optimization | Checksum: 11aa8dd69
+
+Time (s): cpu = 00:00:05 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+INFO: [Opt 31-389] Phase Shift Register Optimization created 0 cells and removed 0 cells
+
+Phase 6 Post Processing Netlist
+Phase 6 Post Processing Netlist | Checksum: 11aa8dd69
+
+Time (s): cpu = 00:00:05 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+INFO: [Opt 31-389] Phase Post Processing Netlist created 0 cells and removed 0 cells
+INFO: [Opt 31-1021] In phase Post Processing Netlist, 181 netlist objects are constrained preventing optimization. Please run opt_design with -debug_log to get more detail. 
+Opt_design Change Summary
+=========================
+
+
+-------------------------------------------------------------------------------------------------------------------------
+|  Phase                        |  #Cells created  |  #Cells Removed  |  #Constrained objects preventing optimizations  |
+-------------------------------------------------------------------------------------------------------------------------
+|  Retarget                     |               0  |               9  |                                            184  |
+|  Constant propagation         |               0  |               0  |                                            210  |
+|  Sweep                        |               0  |              41  |                                            326  |
+|  BUFG optimization            |               0  |               0  |                                              0  |
+|  Shift Register Optimization  |               0  |               0  |                                              0  |
+|  Post Processing Netlist      |               0  |               0  |                                            181  |
+-------------------------------------------------------------------------------------------------------------------------
+
+
+
+Starting Connectivity Check Task
+
+Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.006 . Memory (MB): peak = 2171.965 ; gain = 0.000
+Ending Logic Optimization Task | Checksum: ecee85ea
+
+Time (s): cpu = 00:00:05 ; elapsed = 00:00:04 . Memory (MB): peak = 2171.965 ; gain = 268.238
+
+Starting Final Cleanup Task
+Ending Final Cleanup Task | Checksum: ecee85ea
+
+Time (s): cpu = 00:00:00 ; elapsed = 00:00:00 . Memory (MB): peak = 2171.965 ; gain = 0.000
+
+Starting Netlist Obfuscation Task
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 2171.965 ; gain = 0.000
+Ending Netlist Obfuscation Task | Checksum: ecee85ea
+
+Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 2171.965 ; gain = 0.000
+INFO: [Common 17-83] Releasing license: Implementation
+30 Infos, 1 Warnings, 0 Critical Warnings and 0 Errors encountered.
+opt_design completed successfully
+opt_design: Time (s): cpu = 00:00:07 ; elapsed = 00:00:06 . Memory (MB): peak = 2171.965 ; gain = 489.641
+INFO: [Timing 38-480] Writing timing data to binary archive.
+INFO: [Common 17-1381] The checkpoint 'C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_opt.dcp' has been generated.
+INFO: [runtcl-4] Executing : report_drc -file mac_10g_top_drc_opted.rpt -pb mac_10g_top_drc_opted.pb -rpx mac_10g_top_drc_opted.rpx
+Command: report_drc -file mac_10g_top_drc_opted.rpt -pb mac_10g_top_drc_opted.pb -rpx mac_10g_top_drc_opted.rpx
+INFO: [IP_Flow 19-234] Refreshing IP repositories
+INFO: [IP_Flow 19-1704] No user IP repositories specified
+INFO: [IP_Flow 19-2313] Loaded Vivado IP repository 'C:/Xilinx/Vivado/2020.2/data/ip'.
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+INFO: [DRC 23-27] Running DRC with 2 threads
+INFO: [Coretcl 2-168] The results of DRC are in file C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_drc_opted.rpt.
+report_drc completed successfully
+report_drc: Time (s): cpu = 00:00:21 ; elapsed = 00:00:23 . Memory (MB): peak = 3914.031 ; gain = 1742.066
+Command: place_design -directive Explore
+Attempting to get a license for feature 'Implementation' and/or device 'xczu15eg'
+INFO: [Common 17-349] Got license for feature 'Implementation' and/or device 'xczu15eg'
+INFO: [DRC 23-27] Running DRC with 2 threads
+INFO: [Vivado_Tcl 4-198] DRC finished with 0 Errors
+INFO: [Vivado_Tcl 4-199] Please refer to the DRC report (report_drc) for more information.
+Running DRC as a precondition to command place_design
+INFO: [DRC 23-27] Running DRC with 2 threads
+WARNING: [DRC RPBF-3] IO port buffering is incomplete: Device port mdio expects both input and output buffering but the buffers are incomplete.
+INFO: [Vivado_Tcl 4-198] DRC finished with 0 Errors, 1 Warnings
+INFO: [Vivado_Tcl 4-199] Please refer to the DRC report (report_drc) for more information.
+
+Starting Placer Task
+INFO: [Place 46-5] The placer was invoked with the 'Explore' directive.
+INFO: [Place 30-611] Multithreading enabled for place_design using a maximum of 2 CPUs
+
+Phase 1 Placer Initialization
+
+Phase 1.1 Placer Initialization Netlist Sorting
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 1.1 Placer Initialization Netlist Sorting | Checksum: 20590349
+
+Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.013 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 1.2 IO Placement/ Clock Placement/ Build Placer Device
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+Phase 1.2 IO Placement/ Clock Placement/ Build Placer Device | Checksum: 8b112acc
+
+Time (s): cpu = 00:00:02 ; elapsed = 00:00:02 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 1.3 Build Placer Netlist Model
+Phase 1.3 Build Placer Netlist Model | Checksum: 136523ab7
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 1.4 Constrain Clocks/Macros
+Phase 1.4 Constrain Clocks/Macros | Checksum: 136523ab7
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 1 Placer Initialization | Checksum: 136523ab7
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2 Global Placement
+
+Phase 2.1 Floorplanning
+
+Phase 2.1.1 Partition Driven Placement
+
+Phase 2.1.1.1 PBP: Partition Driven Placement
+Phase 2.1.1.1 PBP: Partition Driven Placement | Checksum: 138a8474c
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.1.1.2 PBP: Clock Region Placement
+Phase 2.1.1.2 PBP: Clock Region Placement | Checksum: 114168c61
+
+Time (s): cpu = 00:00:09 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.1.1.3 PBP: Discrete Incremental
+Phase 2.1.1.3 PBP: Discrete Incremental | Checksum: 1034a4c10
+
+Time (s): cpu = 00:00:09 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.1.1.4 PBP: Compute Congestion
+Phase 2.1.1.4 PBP: Compute Congestion | Checksum: 1034a4c10
+
+Time (s): cpu = 00:00:09 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.1.1.5 PBP: Macro Placement
+Phase 2.1.1.5 PBP: Macro Placement | Checksum: fff6e85e
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:08 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.1.1.6 PBP: UpdateTiming
+Phase 2.1.1.6 PBP: UpdateTiming | Checksum: 1f60e2fba
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:08 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.1.1.7 PBP: Add part constraints
+Phase 2.1.1.7 PBP: Add part constraints | Checksum: 1f60e2fba
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:08 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 2.1.1 Partition Driven Placement | Checksum: 1f60e2fba
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:08 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 2.1 Floorplanning | Checksum: 1f60e2fba
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:08 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.2 Update Timing before SLR Path Opt
+Phase 2.2 Update Timing before SLR Path Opt | Checksum: 1f60e2fba
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:08 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.3 Global Placement Core
+
+Phase 2.3.1 Physical Synthesis In Placer
+INFO: [Physopt 32-1035] Found 0 LUTNM shape to break, 643 LUT instances to create LUTNM shape
+INFO: [Physopt 32-1044] Break lutnm for timing: one critical 0, two critical 0, total 0, new lutff created 0
+INFO: [Physopt 32-775] End 1 Pass. Optimized 262 nets or cells. Created 0 new cell, deleted 262 existing cells and moved 0 existing cell
+INFO: [Physopt 32-1030] Pass 1. Identified 3 candidate driver sets for equivalent driver rewiring.
+INFO: [Physopt 32-661] Optimized 2 nets.  Re-placed 10 instances.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 2 nets or cells. Created 0 new cell, deleted 16 existing cells and moved 10 existing cells
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.010 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Physopt 32-65] No nets found for high-fanout optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+INFO: [Physopt 32-456] No candidate cells for DSP register optimization found in the design.
+INFO: [Physopt 32-775] End 2 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+INFO: [Physopt 32-1123] No candidate cells found for Shift Register to Pipeline optimization
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+INFO: [Physopt 32-677] No candidate cells for Shift Register optimization found in the design
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+INFO: [Physopt 32-526] No candidate cells for BRAM register optimization found in the design
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+INFO: [Physopt 32-846] No candidate cells for URAM register optimization found in the design
+INFO: [Physopt 32-775] End 2 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+INFO: [Physopt 32-949] No candidate nets found for dynamic/static region interface net replication
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Summary of Physical Synthesis Optimizations
+============================================
+
+
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+|  Optimization                                     |  Added Cells  |  Removed Cells  |  Optimized Cells/Nets  |  Dont Touch  |  Iterations  |  Elapsed   |
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+|  LUT Combining                                    |            0  |            262  |                   262  |           0  |           1  |  00:00:00  |
+|  Equivalent Driver Rewiring                       |            0  |             16  |                     2  |           0  |           1  |  00:00:00  |
+|  Very High Fanout                                 |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  DSP Register                                     |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  Shift Register to Pipeline                       |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  Shift Register                                   |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  BRAM Register                                    |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  URAM Register                                    |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  Dynamic/Static Region Interface Net Replication  |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  Total                                            |            0  |            278  |                   264  |           0  |           9  |  00:00:00  |
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+Phase 2.3.1 Physical Synthesis In Placer | Checksum: 1fb67811f
+
+Time (s): cpu = 00:00:27 ; elapsed = 00:00:22 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 2.3 Global Placement Core | Checksum: 145b3c42d
+
+Time (s): cpu = 00:00:28 ; elapsed = 00:00:23 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 2 Global Placement | Checksum: 145b3c42d
+
+Time (s): cpu = 00:00:28 ; elapsed = 00:00:23 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3 Detail Placement
+
+Phase 3.1 Commit Multi Column Macros
+Phase 3.1 Commit Multi Column Macros | Checksum: 21cac83da
+
+Time (s): cpu = 00:00:29 ; elapsed = 00:00:24 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.2 Commit Most Macros & LUTRAMs
+Phase 3.2 Commit Most Macros & LUTRAMs | Checksum: 23f783128
+
+Time (s): cpu = 00:00:29 ; elapsed = 00:00:24 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.3 Small Shape DP
+
+Phase 3.3.1 Small Shape Clustering
+Phase 3.3.1 Small Shape Clustering | Checksum: 210394f78
+
+Time (s): cpu = 00:00:32 ; elapsed = 00:00:26 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.3.2 Flow Legalize Slice Clusters
+Phase 3.3.2 Flow Legalize Slice Clusters | Checksum: 193115e69
+
+Time (s): cpu = 00:00:32 ; elapsed = 00:00:27 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.3.3 Slice Area Swap
+Phase 3.3.3 Slice Area Swap | Checksum: 19dcaf84a
+
+Time (s): cpu = 00:00:33 ; elapsed = 00:00:27 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 3.3 Small Shape DP | Checksum: 290897d7f
+
+Time (s): cpu = 00:00:34 ; elapsed = 00:00:29 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.4 Re-assign LUT pins
+Phase 3.4 Re-assign LUT pins | Checksum: 1aef093e8
+
+Time (s): cpu = 00:00:35 ; elapsed = 00:00:29 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.5 Pipeline Register Optimization
+Phase 3.5 Pipeline Register Optimization | Checksum: 142fd7322
+
+Time (s): cpu = 00:00:35 ; elapsed = 00:00:29 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 3.6 Fast Optimization
+Phase 3.6 Fast Optimization | Checksum: 200b4c0fa
+
+Time (s): cpu = 00:00:38 ; elapsed = 00:00:32 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 3 Detail Placement | Checksum: 200b4c0fa
+
+Time (s): cpu = 00:00:38 ; elapsed = 00:00:32 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 4 Post Placement Optimization and Clean-Up
+
+Phase 4.1 Post Commit Optimization
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+
+Phase 4.1.1 Post Placement Optimization
+Post Placement Optimization Initialization | Checksum: 21e1a77dc
+
+Phase 4.1.1.1 BUFG Insertion
+
+Starting Physical Synthesis Task
+
+Phase 1 Physical Synthesis Initialization
+INFO: [Physopt 32-721] Multithreading enabled for phys_opt_design using a maximum of 2 CPUs
+INFO: [Physopt 32-619] Estimated Timing Summary | WNS=-0.198 | TNS=-2.569 |
+Phase 1 Physical Synthesis Initialization | Checksum: 232c1a43b
+
+Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.245 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Place 46-34] Processed net u_rst_pcs/sync_rst_n_out_r, BUFG insertion was skipped due to possible timing degradation.
+INFO: [Place 46-56] BUFG insertion identified 1 candidate nets. Inserted BUFG: 0, Replicated BUFG Driver: 0, Skipped due to Placement/Routing Conflicts: 0, Skipped due to Timing Degradation: 1, Skipped due to Illegal Netlist: 0.
+Ending Physical Synthesis Task | Checksum: 1bbc38b24
+
+Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.701 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 4.1.1.1 BUFG Insertion | Checksum: 21e1a77dc
+
+Time (s): cpu = 00:00:44 ; elapsed = 00:00:37 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Place 30-746] Post Placement Timing Summary WNS=-0.192. For the most accurate timing information please run report_timing.
+
+Time (s): cpu = 00:01:05 ; elapsed = 00:01:09 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 4.1 Post Commit Optimization | Checksum: 18334a613
+
+Time (s): cpu = 00:01:05 ; elapsed = 00:01:09 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.004 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 4.2 Post Placement Cleanup
+Phase 4.2 Post Placement Cleanup | Checksum: 200b5e6eb
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:01:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 4.3 Placer Reporting
+
+Phase 4.3.1 Print Estimated Congestion
+INFO: [Place 30-612] Post-Placement Estimated Congestion 
+ ________________________________________________________________________
+|           | Global Congestion | Long Congestion   | Short Congestion  |
+| Direction | Region Size       | Region Size       | Region Size       |
+|___________|___________________|___________________|___________________|
+|      North|                1x1|                1x1|                1x1|
+|___________|___________________|___________________|___________________|
+|      South|                1x1|                1x1|                2x2|
+|___________|___________________|___________________|___________________|
+|       East|                1x1|                1x1|                1x1|
+|___________|___________________|___________________|___________________|
+|       West|                1x1|                1x1|                2x2|
+|___________|___________________|___________________|___________________|
+
+Phase 4.3.1 Print Estimated Congestion | Checksum: 200b5e6eb
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:01:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 4.3 Placer Reporting | Checksum: 200b5e6eb
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:01:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 4.4 Final Placement Cleanup
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:01:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 4 Post Placement Optimization and Clean-Up | Checksum: 19760bb31
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:01:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Ending Placer Task | Checksum: 19009f18d
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:01:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Common 17-83] Releasing license: Implementation
+78 Infos, 2 Warnings, 0 Critical Warnings and 0 Errors encountered.
+place_design completed successfully
+place_design: Time (s): cpu = 00:01:11 ; elapsed = 00:01:13 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Timing 38-480] Writing timing data to binary archive.
+Writing placer database...
+Writing XDEF routing.
+Writing XDEF routing logical nets.
+Writing XDEF routing special nets.
+Write XDEF Complete: Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.495 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_placed.dcp' has been generated.
+INFO: [runtcl-4] Executing : report_io -file mac_10g_top_io_placed.rpt
+report_io: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.088 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [runtcl-4] Executing : report_utilization -file mac_10g_top_utilization_placed.rpt -pb mac_10g_top_utilization_placed.pb
+INFO: [runtcl-4] Executing : report_control_sets -verbose -file mac_10g_top_control_sets_placed.rpt
+report_control_sets: Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.012 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Command: phys_opt_design -directive Explore
+Attempting to get a license for feature 'Implementation' and/or device 'xczu15eg'
+INFO: [Common 17-349] Got license for feature 'Implementation' and/or device 'xczu15eg'
+INFO: [Vivado_Tcl 4-137] Directive used for phys_opt_design is: Explore
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Starting Physical Synthesis Task
+
+Phase 1 Physical Synthesis Initialization
+INFO: [Physopt 32-721] Multithreading enabled for phys_opt_design using a maximum of 2 CPUs
+INFO: [Physopt 32-619] Estimated Timing Summary | WNS=-0.192 | TNS=-2.449 |
+Phase 1 Physical Synthesis Initialization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:02 ; elapsed = 00:00:01 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2 SLR Crossing Optimization
+Phase 2 SLR Crossing Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:02 ; elapsed = 00:00:01 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Physopt 32-619] Estimated Timing Summary | WNS=-0.192 | TNS=-2.449 |
+
+Phase 3 Fanout Optimization
+INFO: [Physopt 32-64] No nets found for fanout-optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 3 Fanout Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:02 ; elapsed = 00:00:01 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 4 Single Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 74 candidate nets for placement-based optimization.
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[35]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[31].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[31]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[29].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[29]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[33].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[33]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[34].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[34]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[30].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[30]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[32].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[32]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[28].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[28]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[27].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[27]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[25].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[25]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[26].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[26]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[24].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[24]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[23].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[23]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[21].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[21]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[22].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[22]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[20].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[20]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[19].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[19]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[17].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[17]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[18].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[18]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_5_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_5
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[16].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[16]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[15].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[15]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[13].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[13]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/old_entry[0].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[14].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[14]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[12].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[12]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_26_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_13
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 4 Single Cell Placement Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 5 Multi Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 43 candidate nets for placement-based optimization.
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 5 Multi Cell Placement Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 6 Rewire
+INFO: [Physopt 32-246] Starting Signal Push optimization...
+INFO: [Physopt 32-241] No nets found for rewiring () optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 6 Rewire | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 7 Critical Cell Optimization
+INFO: [Physopt 32-46] Identified 15 candidate nets for critical-cell optimization.
+INFO: [Physopt 32-571] Net u_pcs_pma/u_ber_mon/window_sum[23]_i_9_n_0 was not replicated.
+INFO: [Physopt 32-571] Net u_pcs_pma/u_ber_mon/window_sum[15]_i_9_n_0 was not replicated.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 7 Critical Cell Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 8 Fanout Optimization
+INFO: [Physopt 32-64] No nets found for fanout-optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 8 Fanout Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 9 Single Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 74 candidate nets for placement-based optimization.
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[35]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[31].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[31]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[29].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[29]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[33].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[33]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[34].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[34]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[30].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[30]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[32].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[32]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[28].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[28]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[27].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[27]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[25].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[25]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[26].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[26]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[24].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[24]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[23].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[23]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[21].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[21]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[22].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[22]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[20].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[20]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[19].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[19]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[17].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[17]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[18].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[18]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_5_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_5
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[16].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[16]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[15].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[15]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[13].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[13]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/old_entry[0].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[14].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[14]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[12].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[12]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_26_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_13
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 9 Single Cell Placement Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 10 Multi Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 43 candidate nets for placement-based optimization.
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 10 Multi Cell Placement Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 11 Rewire
+INFO: [Physopt 32-246] Starting Signal Push optimization...
+INFO: [Physopt 32-241] No nets found for rewiring () optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 11 Rewire | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 12 Critical Cell Optimization
+INFO: [Physopt 32-46] Identified 13 candidate nets for critical-cell optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 12 Critical Cell Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 13 SLR Crossing Optimization
+Phase 13 SLR Crossing Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 14 Fanout Optimization
+INFO: [Physopt 32-64] No nets found for fanout-optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 14 Fanout Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:06 ; elapsed = 00:00:05 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 15 Single Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 74 candidate nets for placement-based optimization.
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[35]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[31].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[31]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[29].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[29]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[33].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[33]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[34].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[34]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[30].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[30]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[32].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[32]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[28].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[28]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[27].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[27]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[25].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[25]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[26].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[26]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[24].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[24]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[23].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[23]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[21].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[21]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[22].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[22]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[20].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[20]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[19].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[19]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[17].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[17]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[18].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[18]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_5_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_5
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[16].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[16]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[15].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[15]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[13].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[13]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/old_entry[0].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[14].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[14]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[12].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[12]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_26_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_13
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.002 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 15 Single Cell Placement Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 16 Multi Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 43 candidate nets for placement-based optimization.
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 16 Multi Cell Placement Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 17 Rewire
+INFO: [Physopt 32-246] Starting Signal Push optimization...
+INFO: [Physopt 32-241] No nets found for rewiring () optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 17 Rewire | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 18 Critical Cell Optimization
+INFO: [Physopt 32-46] Identified 13 candidate nets for critical-cell optimization.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 18 Critical Cell Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 19 DSP Register Optimization
+INFO: [Physopt 32-456] No candidate cells for DSP register optimization found in the design.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 19 DSP Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 20 BRAM Register Optimization
+INFO: [Physopt 32-526] No candidate cells for BRAM register optimization found in the design
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 20 BRAM Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 21 URAM Register Optimization
+INFO: [Physopt 32-846] No candidate cells for URAM register optimization found in the design
+INFO: [Physopt 32-775] End 2 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 21 URAM Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 22 Shift Register Optimization
+INFO: [Physopt 32-677] No candidate cells for Shift Register optimization found in the design
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 22 Shift Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 23 DSP Register Optimization
+INFO: [Physopt 32-456] No candidate cells for DSP register optimization found in the design.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 23 DSP Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 24 BRAM Register Optimization
+INFO: [Physopt 32-526] No candidate cells for BRAM register optimization found in the design
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 24 BRAM Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 25 URAM Register Optimization
+INFO: [Physopt 32-846] No candidate cells for URAM register optimization found in the design
+INFO: [Physopt 32-775] End 2 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 25 URAM Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 26 Shift Register Optimization
+INFO: [Physopt 32-677] No candidate cells for Shift Register optimization found in the design
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 26 Shift Register Optimization | Checksum: 1a6a1863f
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 27 Critical Pin Optimization
+INFO: [Physopt 32-606] Identified 7 candidate nets for critical-pin optimization.
+INFO: [Physopt 32-608] Optimized 2 nets.  Swapped 154 pins.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 2 nets or cells. Created 0 new cell, deleted 0 existing cell and moved 154 existing cells
+INFO: [Physopt 32-619] Estimated Timing Summary | WNS=-0.136 | TNS=-1.528 |
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 27 Critical Pin Optimization | Checksum: 1970d180c
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:09 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 28 Very High Fanout Optimization
+INFO: [Physopt 32-76] Pass 1. Identified 2 candidate nets for fanout optimization.
+INFO: [Physopt 32-572] Net u_pcs_pma/u_elastic_buf/rd_ptr_bin_reg[0] was not replicated.
+Resolution: phys_opt_design can be forced to replicate a net driver using the option -force_replication_on_nets <list of net objects>.
+INFO: [Physopt 32-232] Optimized 0 net. Created 0 new instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.003 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 28 Very High Fanout Optimization | Checksum: 1c841e220
+
+Time (s): cpu = 00:00:11 ; elapsed = 00:00:10 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 29 Single Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 74 candidate nets for placement-based optimization.
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[35]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[31].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[31]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[29].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[29]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[33].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[33]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[34].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[34]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[30].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[30]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[32].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[32]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[28].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[28]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[27].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[27]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[25].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[25]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[26].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[26]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[24].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[24]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[23].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[23]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[21].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[21]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_8_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_8
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_16_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_16
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[22].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[22]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_14_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_14
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[20].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[20]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_7_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_7
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_15_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_15
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[19].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[19]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[17].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[17]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[18].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[18]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_17_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_17
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_20_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_20
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[16].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[16]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_24_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_24
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/old_entry[0].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_21_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_21
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_5_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_5
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_23_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_23
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[15].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[15]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[13].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[13]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_25_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_25
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_12_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_12
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[14].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[14]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_2_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_2
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_9_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_9
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_26_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_26
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[35]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[35]_i_13
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_19_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[15]_i_19
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum_reg_n_0_[12].  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum_reg[12]
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_4_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_4
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_11_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_11
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_3_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_3
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_10_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_10
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_22_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_22
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_6
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[7]_i_13_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[7]_i_13
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 29 Single Cell Placement Optimization | Checksum: 170f79892
+
+Time (s): cpu = 00:00:13 ; elapsed = 00:00:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 30 Multi Cell Placement Optimization
+INFO: [Physopt 32-660] Identified 43 candidate nets for placement-based optimization.
+INFO: [Physopt 32-661] Optimized 0 net.  Re-placed 0 instance.
+INFO: [Physopt 32-775] End 1 Pass. Optimized 0 net or cell. Created 0 new cell, deleted 0 existing cell and moved 0 existing cell
+Phase 30 Multi Cell Placement Optimization | Checksum: 170f79892
+
+Time (s): cpu = 00:00:13 ; elapsed = 00:00:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 31 SLR Crossing Optimization
+Phase 31 SLR Crossing Optimization | Checksum: 170f79892
+
+Time (s): cpu = 00:00:13 ; elapsed = 00:00:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 32 Critical Path Optimization
+INFO: [Physopt 32-619] Estimated Timing Summary | WNS=-0.136 | TNS=-1.528 |
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[35]. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/fifo_mem_reg_1_2_n_131. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum_reg[31]_i_1_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum_reg[23]_i_1_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_14_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_6
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum0[18]. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum_reg[23]_i_18_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum_reg[15]_i_18_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_24_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum_reg[35]_i_1_n_12. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net pcs_clk_IBUF_inst/OUT. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net pcs_clk. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[35]. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/fifo_mem_reg_1_2_n_131. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_14_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-662] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0.  Did not re-place instance u_pcs_pma/u_ber_mon/window_sum[23]_i_6
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[23]_i_6_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum0[18]. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum[15]_i_24_n_0. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net u_pcs_pma/u_ber_mon/window_sum_reg[35]_i_1_n_12. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net pcs_clk_IBUF_inst/OUT. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-702] Processed net pcs_clk. Optimizations did not improve timing on the net.
+INFO: [Physopt 32-619] Estimated Timing Summary | WNS=-0.136 | TNS=-1.528 |
+Phase 32 Critical Path Optimization | Checksum: 170f79892
+
+Time (s): cpu = 00:00:13 ; elapsed = 00:00:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 33 BRAM Enable Optimization
+Phase 33 BRAM Enable Optimization | Checksum: 170f79892
+
+Time (s): cpu = 00:00:13 ; elapsed = 00:00:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Physopt 32-960] Skip hold-fix as initial WHS does not violate hold threshold 250 ps
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Physopt 32-603] Post Physical Optimization Timing Summary | WNS=-0.136 | TNS=-1.528 |
+
+Summary of Physical Synthesis Optimizations
+============================================
+
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|  Optimization            |  WNS Gain (ns)  |  TNS Gain (ns)  |  Added Cells  |  Removed Cells  |  Optimized Cells/Nets  |  Dont Touch  |  Iterations  |  Elapsed   |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+|  Fanout                  |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           3  |  00:00:00  |
+|  Single Cell Placement   |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           4  |  00:00:07  |
+|  Multi Cell Placement    |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           4  |  00:00:00  |
+|  Rewire                  |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           3  |  00:00:00  |
+|  Critical Cell           |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           3  |  00:00:00  |
+|  SLR Crossing            |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           3  |  00:00:00  |
+|  DSP Register            |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           2  |  00:00:00  |
+|  BRAM Register           |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           2  |  00:00:00  |
+|  URAM Register           |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           2  |  00:00:00  |
+|  Shift Register          |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           2  |  00:00:00  |
+|  Critical Pin            |          0.056  |          0.921  |            0  |              0  |                     2  |           0  |           1  |  00:00:02  |
+|  Very High Fanout        |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           1  |  00:00:01  |
+|  BRAM Enable             |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  Critical Path           |          0.000  |          0.000  |            0  |              0  |                     0  |           0  |           1  |  00:00:00  |
+|  Total                   |          0.056  |          0.921  |            0  |              0  |                     2  |           0  |          32  |  00:00:11  |
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Ending Physical Synthesis Task | Checksum: 1b7f0cf25
+
+Time (s): cpu = 00:00:14 ; elapsed = 00:00:12 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Common 17-83] Releasing license: Implementation
+493 Infos, 2 Warnings, 0 Critical Warnings and 0 Errors encountered.
+phys_opt_design completed successfully
+phys_opt_design: Time (s): cpu = 00:00:17 ; elapsed = 00:00:15 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Timing 38-480] Writing timing data to binary archive.
+Writing placer database...
+Writing XDEF routing.
+Writing XDEF routing logical nets.
+Writing XDEF routing special nets.
+Write XDEF Complete: Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.456 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_physopt.dcp' has been generated.
+Command: route_design -directive Explore
+Attempting to get a license for feature 'Implementation' and/or device 'xczu15eg'
+INFO: [Common 17-349] Got license for feature 'Implementation' and/or device 'xczu15eg'
+Running DRC as a precondition to command route_design
+INFO: [DRC 23-27] Running DRC with 2 threads
+INFO: [Vivado_Tcl 4-198] DRC finished with 0 Errors
+INFO: [Vivado_Tcl 4-199] Please refer to the DRC report (report_drc) for more information.
+
+
+Starting Routing Task
+INFO: [Route 35-270] Using Router directive 'Explore'.
+INFO: [Route 35-254] Multithreading enabled for route_design using a maximum of 2 CPUs
+Checksum: PlaceDB: 4ba6d87b ConstDB: 0 ShapeSum: 86bb0f17 RouteDB: 7d8140d8
+
+Phase 1 Build RT Design
+Nodegraph reading from file.  Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.703 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 1 Build RT Design | Checksum: b8f1eb8a
+
+Time (s): cpu = 00:00:03 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Post Restoration Checksum: NetGraph: 66930197 NumContArr: 4a08046c Constraints: d21e79fa Timing: 0
+
+Phase 2 Router Initialization
+
+Phase 2.1 Create Timer
+Phase 2.1 Create Timer | Checksum: 182b97ffd
+
+Time (s): cpu = 00:00:03 ; elapsed = 00:00:03 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.2 Fix Topology Constraints
+Phase 2.2 Fix Topology Constraints | Checksum: 182b97ffd
+
+Time (s): cpu = 00:00:03 ; elapsed = 00:00:04 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.3 Pre Route Cleanup
+Phase 2.3 Pre Route Cleanup | Checksum: 182b97ffd
+
+Time (s): cpu = 00:00:03 ; elapsed = 00:00:04 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.4 Global Clock Net Routing
+ Number of Nodes with overlaps = 0
+Phase 2.4 Global Clock Net Routing | Checksum: 1ac87520f
+
+Time (s): cpu = 00:00:04 ; elapsed = 00:00:04 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Phase 2.5 Update Timing
+Phase 2.5 Update Timing | Checksum: 171735239
+
+Time (s): cpu = 00:00:08 ; elapsed = 00:00:07 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.091 | TNS=-0.736 | WHS=-0.705 | THS=-541.800|
+
+Phase 2 Router Initialization | Checksum: 1ff2ad761
+
+Time (s): cpu = 00:00:10 ; elapsed = 00:00:09 . Memory (MB): peak = 3914.031 ; gain = 0.000
+
+Router Utilization Summary
+  Global Vertical Routing Utilization    = 0 %
+  Global Horizontal Routing Utilization  = 0 %
+  Routable Net Status*
+  *Does not include unroutable nets such as driverless and loadless.
+  Run report_route_status for detailed report.
+  Number of Failed Nets               = 13635
+    (Failed Nets is the sum of unrouted and partially routed nets)
+  Number of Unrouted Nets             = 12076
+  Number of Partially Routed Nets     = 1559
+  Number of Node Overlaps             = 0
+
+
+Phase 3 Initial Routing
+
+Phase 3.1 Global Routing
+Phase 3.1 Global Routing | Checksum: 1ff2ad761
+
+Time (s): cpu = 00:00:11 ; elapsed = 00:00:09 . Memory (MB): peak = 3914.031 ; gain = 0.000
+Phase 3 Initial Routing | Checksum: 1be1ac711
+
+Time (s): cpu = 00:00:17 ; elapsed = 00:00:14 . Memory (MB): peak = 3914.031 ; gain = 0.000
+INFO: [Route 35-580] Design has 33 pins with tight setup and hold constraints.
+
+The top 5 pins with tight setup and hold constraints:
+
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+|       Launch Clock       |      Capture Clock       |                                                 Pin                                                      |
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[35]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[33]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[34]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[31]/D|
+|                  pcs_clk |                  pcs_clk |                                                                  u_pcs_pma/u_ber_mon/window_sum_reg[30]/D|
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+
+File with complete list of pins: tight_setup_hold_pins.txt
+
+
+Phase 4 Rip-up And Reroute
+
+Phase 4.1 Global Iteration 0
+ Number of Nodes with overlaps = 1402
+ Number of Nodes with overlaps = 113
+ Number of Nodes with overlaps = 9
+ Number of Nodes with overlaps = 1
+ Number of Nodes with overlaps = 0
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.198 | TNS=-3.123 | WHS=-0.891 | THS=-95.183|
+
+Phase 4.1 Global Iteration 0 | Checksum: 2b0cce677
+
+Time (s): cpu = 00:00:53 ; elapsed = 00:00:40 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 4.2 Global Iteration 1
+ Number of Nodes with overlaps = 188
+ Number of Nodes with overlaps = 48
+ Number of Nodes with overlaps = 26
+ Number of Nodes with overlaps = 4
+ Number of Nodes with overlaps = 0
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.310 | TNS=-5.965 | WHS=N/A    | THS=N/A    |
+
+Phase 4.2 Global Iteration 1 | Checksum: 1d9e30989
+
+Time (s): cpu = 00:01:01 ; elapsed = 00:00:47 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 4.3 Global Iteration 2
+ Number of Nodes with overlaps = 25
+ Number of Nodes with overlaps = 8
+ Number of Nodes with overlaps = 3
+ Number of Nodes with overlaps = 2
+ Number of Nodes with overlaps = 0
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.263 | TNS=-4.696 | WHS=N/A    | THS=N/A    |
+
+Phase 4.3 Global Iteration 2 | Checksum: 2eb6fc002
+
+Time (s): cpu = 00:01:04 ; elapsed = 00:00:50 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 4.4 Global Iteration 3
+ Number of Nodes with overlaps = 12
+ Number of Nodes with overlaps = 8
+ Number of Nodes with overlaps = 1
+ Number of Nodes with overlaps = 0
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.232 | TNS=-3.984 | WHS=N/A    | THS=N/A    |
+
+Phase 4.4 Global Iteration 3 | Checksum: 28161b0f8
+
+Time (s): cpu = 00:01:06 ; elapsed = 00:00:53 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 4.5 Global Iteration 4
+ Number of Nodes with overlaps = 11
+ Number of Nodes with overlaps = 0
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.271 | TNS=-4.924 | WHS=N/A    | THS=N/A    |
+
+Phase 4.5 Global Iteration 4 | Checksum: 298640549
+
+Time (s): cpu = 00:01:07 ; elapsed = 00:00:53 . Memory (MB): peak = 4029.523 ; gain = 115.492
+Phase 4 Rip-up And Reroute | Checksum: 298640549
+
+Time (s): cpu = 00:01:07 ; elapsed = 00:00:53 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 5 Delay and Skew Optimization
+
+Phase 5.1 Delay CleanUp
+
+Phase 5.1.1 Update Timing
+Phase 5.1.1 Update Timing | Checksum: 25861216f
+
+Time (s): cpu = 00:01:08 ; elapsed = 00:00:54 . Memory (MB): peak = 4029.523 ; gain = 115.492
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.232 | TNS=-3.984 | WHS=-0.122 | THS=-1.730 |
+
+ Number of Nodes with overlaps = 0
+Phase 5.1 Delay CleanUp | Checksum: 26ebc81eb
+
+Time (s): cpu = 00:01:08 ; elapsed = 00:00:54 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 5.2 Clock Skew Optimization
+Phase 5.2 Clock Skew Optimization | Checksum: 26ebc81eb
+
+Time (s): cpu = 00:01:08 ; elapsed = 00:00:55 . Memory (MB): peak = 4029.523 ; gain = 115.492
+Phase 5 Delay and Skew Optimization | Checksum: 26ebc81eb
+
+Time (s): cpu = 00:01:08 ; elapsed = 00:00:55 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 6 Post Hold Fix
+
+Phase 6.1 Hold Fix Iter
+
+Phase 6.1.1 Update Timing
+Phase 6.1.1 Update Timing | Checksum: 3084bc22d
+
+Time (s): cpu = 00:01:09 ; elapsed = 00:00:55 . Memory (MB): peak = 4029.523 ; gain = 115.492
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=-0.232 | TNS=-3.939 | WHS=-0.122 | THS=-1.730 |
+
+Phase 6.1 Hold Fix Iter | Checksum: 19595ff5b
+
+Time (s): cpu = 00:01:10 ; elapsed = 00:00:56 . Memory (MB): peak = 4029.523 ; gain = 115.492
+Phase 6 Post Hold Fix | Checksum: d452f4bf
+
+Time (s): cpu = 00:01:10 ; elapsed = 00:00:56 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 7 Route finalize
+
+Router Utilization Summary
+  Global Vertical Routing Utilization    = 1.43379 %
+  Global Horizontal Routing Utilization  = 1.24804 %
+  Routable Net Status*
+  *Does not include unroutable nets such as driverless and loadless.
+  Run report_route_status for detailed report.
+  Number of Failed Nets               = 0
+    (Failed Nets is the sum of unrouted and partially routed nets)
+  Number of Unrouted Nets             = 0
+  Number of Partially Routed Nets     = 0
+  Number of Node Overlaps             = 0
+
+Congestion Report
+North Dir 1x1 Area, Max Cong = 65.2582%, No Congested Regions.
+South Dir 1x1 Area, Max Cong = 57.346%, No Congested Regions.
+East Dir 1x1 Area, Max Cong = 46.1538%, No Congested Regions.
+West Dir 1x1 Area, Max Cong = 53.8462%, No Congested Regions.
+
+------------------------------
+Reporting congestion hotspots
+------------------------------
+Direction: North
+----------------
+Congested clusters found at Level 0
+Effective congestion level: 0 Aspect Ratio: 1 Sparse Ratio: 0
+Direction: South
+----------------
+Congested clusters found at Level 0
+Effective congestion level: 0 Aspect Ratio: 1 Sparse Ratio: 0
+Direction: East
+----------------
+Congested clusters found at Level 0
+Effective congestion level: 0 Aspect Ratio: 1 Sparse Ratio: 0
+Direction: West
+----------------
+Congested clusters found at Level 0
+Effective congestion level: 0 Aspect Ratio: 1 Sparse Ratio: 0
+
+Phase 7 Route finalize | Checksum: 149bd4c27
+
+Time (s): cpu = 00:01:11 ; elapsed = 00:00:57 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 8 Verifying routed nets
+
+ Verification completed successfully
+Phase 8 Verifying routed nets | Checksum: 149bd4c27
+
+Time (s): cpu = 00:01:11 ; elapsed = 00:00:57 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 9 Depositing Routes
+Phase 9 Depositing Routes | Checksum: 149bd4c27
+
+Time (s): cpu = 00:01:11 ; elapsed = 00:00:57 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 10 Leaf Clock Prog Delay Opt
+
+Phase 10.1 Delay CleanUp
+
+Phase 10.1.1 Update Timing
+Phase 10.1.1 Update Timing | Checksum: 103fb50ef
+
+Time (s): cpu = 00:01:16 ; elapsed = 00:01:01 . Memory (MB): peak = 4029.523 ; gain = 115.492
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=0.040  | TNS=0.000  | WHS=-0.015 | THS=-0.046 |
+
+Phase 10.1 Delay CleanUp | Checksum: 103fb50ef
+
+Time (s): cpu = 00:01:16 ; elapsed = 00:01:01 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 10.2 Hold Fix Iter
+
+Phase 10.2.1 Update Timing
+Phase 10.2.1 Update Timing | Checksum: 121b5c241
+
+Time (s): cpu = 00:01:18 ; elapsed = 00:01:02 . Memory (MB): peak = 4029.523 ; gain = 115.492
+INFO: [Route 35-416] Intermediate Timing Summary | WNS=0.040  | TNS=0.000  | WHS=-0.015 | THS=-0.046 |
+
+Phase 10.2 Hold Fix Iter | Checksum: 24168953b
+
+Time (s): cpu = 00:01:20 ; elapsed = 00:01:04 . Memory (MB): peak = 4029.523 ; gain = 115.492
+Phase 10 Leaf Clock Prog Delay Opt | Checksum: 224af863b
+
+Time (s): cpu = 00:01:22 ; elapsed = 00:01:06 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 11 Depositing Routes
+Phase 11 Depositing Routes | Checksum: 224af863b
+
+Time (s): cpu = 00:01:23 ; elapsed = 00:01:07 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Phase 12 Post Router Timing
+INFO: [Route 35-20] Post Routing Timing Summary | WNS=0.040  | TNS=0.000  | WHS=0.007  | THS=0.000  |
+
+Phase 12 Post Router Timing | Checksum: 2082b6071
+
+Time (s): cpu = 00:01:26 ; elapsed = 00:01:09 . Memory (MB): peak = 4029.523 ; gain = 115.492
+Time taken to check if laguna hold fix is required (in secs): 0
+Skip PhysOpt in Router because non-negative WNS value: 3.99649e-11 .
+
+Phase 13 Route finalize
+Phase 13 Route finalize | Checksum: 2082b6071
+
+Time (s): cpu = 00:01:26 ; elapsed = 00:01:09 . Memory (MB): peak = 4029.523 ; gain = 115.492
+INFO: [Route 35-61] The design met the timing requirement.
+INFO: [Route 72-16] Aggressive Explore Summary
++------+--------+--------+--------+--------+--------+--------------+-------------------+
+| Pass |  WNS   |  TNS   |  WHS   |  THS   | Status | Elapsed Time | Solution Selected |
++------+--------+--------+--------+--------+--------+--------------+-------------------+
+|  1   | -0.232 | -3.939 | -0.122 | -1.730 |  Pass  |   00:00:53   |         x         |
++------+--------+--------+--------+--------+--------+--------------+-------------------+
+|  2   |   -    |   -    |   -    |   -    |  Fail  |   00:00:00   |                   |
++------+--------+--------+--------+--------+--------+--------------+-------------------+
+
+INFO: [Route 35-16] Router Completed Successfully
+
+Time (s): cpu = 00:01:27 ; elapsed = 00:01:09 . Memory (MB): peak = 4029.523 ; gain = 115.492
+
+Routing Is Done.
+INFO: [Common 17-83] Releasing license: Implementation
+517 Infos, 2 Warnings, 0 Critical Warnings and 0 Errors encountered.
+route_design completed successfully
+route_design: Time (s): cpu = 00:01:29 ; elapsed = 00:01:11 . Memory (MB): peak = 4029.523 ; gain = 115.492
+INFO: [Timing 38-480] Writing timing data to binary archive.
+Writing placer database...
+Writing XDEF routing.
+Writing XDEF routing logical nets.
+Writing XDEF routing special nets.
+Write XDEF Complete: Time (s): cpu = 00:00:01 ; elapsed = 00:00:00.744 . Memory (MB): peak = 4029.523 ; gain = 0.000
+INFO: [Common 17-1381] The checkpoint 'C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_routed.dcp' has been generated.
+INFO: [runtcl-4] Executing : report_drc -file mac_10g_top_drc_routed.rpt -pb mac_10g_top_drc_routed.pb -rpx mac_10g_top_drc_routed.rpx
+Command: report_drc -file mac_10g_top_drc_routed.rpt -pb mac_10g_top_drc_routed.pb -rpx mac_10g_top_drc_routed.rpx
+INFO: [IP_Flow 19-1839] IP Catalog is up to date.
+INFO: [DRC 23-27] Running DRC with 2 threads
+INFO: [Coretcl 2-168] The results of DRC are in file C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_drc_routed.rpt.
+report_drc completed successfully
+INFO: [runtcl-4] Executing : report_methodology -file mac_10g_top_methodology_drc_routed.rpt -pb mac_10g_top_methodology_drc_routed.pb -rpx mac_10g_top_methodology_drc_routed.rpx
+Command: report_methodology -file mac_10g_top_methodology_drc_routed.rpt -pb mac_10g_top_methodology_drc_routed.pb -rpx mac_10g_top_methodology_drc_routed.rpx
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+INFO: [DRC 23-133] Running Methodology with 2 threads
+INFO: [Coretcl 2-1520] The results of Report Methodology are in file C:/work/MAC_10G/synth/impl_mi058/impl_mi058.runs/impl_1/mac_10g_top_methodology_drc_routed.rpt.
+report_methodology completed successfully
+INFO: [runtcl-4] Executing : report_power -file mac_10g_top_power_routed.rpt -pb mac_10g_top_power_summary_routed.pb -rpx mac_10g_top_power_routed.rpx
+Command: report_power -file mac_10g_top_power_routed.rpt -pb mac_10g_top_power_summary_routed.pb -rpx mac_10g_top_power_routed.rpx
+INFO: [Timing 38-35] Done setting XDC timing constraints.
+Running Vector-less Activity Propagation...
+
+Finished Running Vector-less Activity Propagation
+529 Infos, 2 Warnings, 0 Critical Warnings and 0 Errors encountered.
+report_power completed successfully
+INFO: [runtcl-4] Executing : report_route_status -file mac_10g_top_route_status.rpt -pb mac_10g_top_route_status.pb
+INFO: [runtcl-4] Executing : report_timing_summary -max_paths 10 -file mac_10g_top_timing_summary_routed.rpt -pb mac_10g_top_timing_summary_routed.pb -rpx mac_10g_top_timing_summary_routed.rpx -warn_on_violation 
+INFO: [Timing 38-91] UpdateTimingParams: Speed grade: -2, Temperature grade: I, Delay Type: min_max.
+INFO: [Timing 38-191] Multithreading enabled for timing update using a maximum of 2 CPUs
+INFO: [runtcl-4] Executing : report_incremental_reuse -file mac_10g_top_incremental_reuse_routed.rpt
+INFO: [Vivado_Tcl 4-1062] Incremental flow is disabled. No incremental reuse Info to report.
+INFO: [runtcl-4] Executing : report_clock_utilization -file mac_10g_top_clock_utilization_routed.rpt
+INFO: [runtcl-4] Executing : report_bus_skew -warn_on_violation -file mac_10g_top_bus_skew_routed.rpt -pb mac_10g_top_bus_skew_routed.pb -rpx mac_10g_top_bus_skew_routed.rpx
+INFO: [Timing 38-91] UpdateTimingParams: Speed grade: -2, Temperature grade: I, Delay Type: min_max.
+INFO: [Timing 38-191] Multithreading enabled for timing update using a maximum of 2 CPUs
+INFO: [Common 17-206] Exiting Vivado at Thu Aug 13 01:24:24 2026...

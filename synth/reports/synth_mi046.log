@@ -1,0 +1,156 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 15:07:07 2026
+# Process ID: 10304
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source synth/run_vivado.tcl -log synth/reports/synth_mi046.log -journal synth/reports/synth_mi046.jou
+# Log file: C:/work/MAC_10G/synth/reports/synth_mi046.log
+# Journal file: C:/work/MAC_10G\synth/reports/synth_mi046.jou
+#-----------------------------------------------------------
+source synth/run_vivado.tcl
+# set project_name "mac_10g_synth"
+# set project_dir  "C:/work/MAC_10G/synth/${project_name}"
+# set rtl_root      "C:/work/MAC_10G/rtl"
+# set constraints_dir "C:/work/MAC_10G/constraints"
+# set top_module    "mac_10g_top"
+# set part_number   "xczu15eg-ffvb1156-2-i"
+# if {[file exists $project_dir]} {
+#     file delete -force $project_dir
+#     puts "\[INFO\] Cleaned previous project directory: $project_dir"
+# }
+[INFO] Cleaned previous project directory: C:/work/MAC_10G/synth/mac_10g_synth
+# create_project -force $project_name $project_dir -part $part_number
+# set_property target_language Verilog [current_project]
+# set_property source_mgmt_mode DisplayOnly [current_project]
+# puts "\[INFO\] Project created: $project_name, Part: $part_number"
+[INFO] Project created: mac_10g_synth, Part: xczu15eg-ffvb1156-2-i
+# set pkg_files [glob -nocomplain ${rtl_root}/mac/mac_10g_pkg.sv]
+# if {[llength $pkg_files] > 0} { add_files -fileset sources_1 $pkg_files }
+# set top_pkg [glob -nocomplain ${rtl_root}/top/mac_10g_pkg.sv]
+# if {[llength $top_pkg] > 0} { add_files -fileset sources_1 $top_pkg }
+# set cdc_files [glob -nocomplain ${rtl_root}/cdc/*.sv]
+# if {[llength $cdc_files] > 0} { add_files -fileset sources_1 $cdc_files }
+# set if_files [glob -nocomplain ${rtl_root}/interface/*.sv]
+# if {[llength $if_files] > 0} { add_files -fileset sources_1 $if_files }
+# set mac_files [glob -nocomplain ${rtl_root}/mac/*.sv]
+# if {[llength $mac_files] > 0} { add_files -fileset sources_1 $mac_files }
+WARNING: [filemgmt 56-12] File 'C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv' cannot be added to the project because it already exists in the project, skipping this file
+# set pcs_files [glob -nocomplain ${rtl_root}/pcs/*.sv]
+# if {[llength $pcs_files] > 0} { add_files -fileset sources_1 $pcs_files }
+# set pma_files [glob -nocomplain ${rtl_root}/pma/*.sv]
+# if {[llength $pma_files] > 0} { add_files -fileset sources_1 $pma_files }
+# set mgmt_files [glob -nocomplain ${rtl_root}/mgmt/*.sv]
+# if {[llength $mgmt_files] > 0} { add_files -fileset sources_1 $mgmt_files }
+# set top_files [glob -nocomplain ${rtl_root}/top/mac_10g_top.sv]
+# if {[llength $top_files] > 0} { add_files -fileset sources_1 $top_files }
+# set_property top $top_module [current_fileset]
+# puts "\[INFO\] Source files added: [llength [get_files -of_objects [get_filesets sources_1]]] files"
+[INFO] Source files added: 41 files
+# set xdc_files [glob -nocomplain ${constraints_dir}/mac_10g.xdc]
+# if {[llength $xdc_files] > 0} { add_files -fileset constrs_1 $xdc_files }
+# set cdc_xdc "C:/work/MAC_10G/constraints/cdc_timing.xdc"
+# set pma_xdc "C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.xdc"
+# if {[file exists $cdc_xdc]} {
+#     add_files -fileset constrs_1 $cdc_xdc
+#     puts "\[INFO\] Loaded CDC timing constraints: $cdc_xdc"
+# }
+[INFO] Loaded CDC timing constraints: C:/work/MAC_10G/constraints/cdc_timing.xdc
+# if {[file exists $pma_xdc]} {
+#     add_files -fileset constrs_1 $pma_xdc
+#     puts "\[INFO\] Loaded PMA constraints: $pma_xdc"
+# }
+[INFO] Loaded PMA constraints: C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.xdc
+# puts "\[INFO\] Constraints added"
+[INFO] Constraints added
+# set_property strategy Flow_PerfOptimized_high [get_runs synth_1]
+# puts "\[INFO\] Synthesis strategy: Flow_PerfOptimized_high"
+[INFO] Synthesis strategy: Flow_PerfOptimized_high
+# puts "\[INFO\] Launching synth_design for $top_module ..."
+[INFO] Launching synth_design for mac_10g_top ...
+# set t_start [clock seconds]
+# synth_design -top $top_module -part $part_number -mode out_of_context
+Command: synth_design -top mac_10g_top -part xczu15eg-ffvb1156-2-i -mode out_of_context
+Starting synth_design
+Attempting to get a license for feature 'Synthesis' and/or device 'xczu15eg'
+INFO: [Common 17-349] Got license for feature 'Synthesis' and/or device 'xczu15eg'
+INFO: [Device 21-403] Loading part xczu15eg-ffvb1156-2-i
+INFO: [Synth 8-7079] Multithreading enabled for synth_design using a maximum of 2 processes.
+INFO: [Synth 8-7078] Launching helper process for spawning children vivado processes
+INFO: [Synth 8-7075] Helper process launched with PID 18760
+---------------------------------------------------------------------------------
+Starting RTL Elaboration : Time (s): cpu = 00:00:03 ; elapsed = 00:00:03 . Memory (MB): peak = 1762.762 ; gain = 121.348
+---------------------------------------------------------------------------------
+INFO: [Synth 8-6157] synthesizing module 'mac_10g_top' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:33]
+	Parameter XGMII_DATA_W bound to: 64 - type: integer 
+	Parameter XGMII_CTRL_W bound to: 8 - type: integer 
+INFO: [Synth 8-6157] synthesizing module 'reset_sync' [C:/work/MAC_10G/rtl/cdc/reset_sync.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'reset_sync' (1#1) [C:/work/MAC_10G/rtl/cdc/reset_sync.sv:8]
+INFO: [Synth 8-6157] synthesizing module 'axis_if_tx' [C:/work/MAC_10G/rtl/interface/axis_if_tx.sv:8]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001000000 
+	Parameter KEEP_WIDTH bound to: 32'sb00000000000000000000000000001000 
+	Parameter FIFO_WIDTH bound to: 32'sb00000000000000000000000001001000 
+INFO: [Synth 8-6155] done synthesizing module 'axis_if_tx' (2#1) [C:/work/MAC_10G/rtl/interface/axis_if_tx.sv:8]
+WARNING: [Synth 8-7071] port 'tx_pause_req' of module 'axis_if_tx' is unconnected for instance 'u_axis_if_tx' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:159]
+WARNING: [Synth 8-7023] instance 'u_axis_if_tx' of module 'axis_if_tx' has 11 connections declared, but only 10 given [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:159]
+INFO: [Synth 8-6157] synthesizing module 'cdc_async_fifo' [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001001000 
+	Parameter FIFO_DEPTH bound to: 32'sb00000000000000000010000000000000 
+	Parameter ALMOST_FULL_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter ALMOST_EMPTY_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter FWFT bound to: 1'b1 
+	Parameter ADDR_WIDTH bound to: 32'sb00000000000000000000000000001101 
+	Parameter PTR_WIDTH bound to: 32'sb00000000000000000000000000001110 
+INFO: [Synth 8-6157] synthesizing module 'cdc_sync_2ff' [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+	Parameter N bound to: 32'sb00000000000000000000000000001110 
+	Parameter SYNC_STAGES bound to: 32'sb00000000000000000000000000000011 
+INFO: [Synth 8-6155] done synthesizing module 'cdc_sync_2ff' (3#1) [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'cdc_async_fifo' (4#1) [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+WARNING: [Synth 8-7071] port 'almost_full' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+WARNING: [Synth 8-7071] port 'prog_full' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+WARNING: [Synth 8-7071] port 'almost_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+WARNING: [Synth 8-7071] port 'prog_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+WARNING: [Synth 8-7071] port 'rd_count' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+WARNING: [Synth 8-7071] port 'wr_count' of module 'cdc_async_fifo' is unconnected for instance 'u_tx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+WARNING: [Synth 8-7023] instance 'u_tx_cdc' of module 'cdc_async_fifo' has 16 connections declared, but only 10 given [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:172]
+INFO: [Synth 8-6157] synthesizing module 'cdc_async_fifo__parameterized0' [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001001000 
+	Parameter FIFO_DEPTH bound to: 32'sb00000000000000010000000000000000 
+	Parameter ALMOST_FULL_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter ALMOST_EMPTY_THRESH bound to: 32'sb00000000000000000000000000000010 
+	Parameter FWFT bound to: 1'b1 
+	Parameter ADDR_WIDTH bound to: 32'sb00000000000000000000000000010000 
+	Parameter PTR_WIDTH bound to: 32'sb00000000000000000000000000010001 
+INFO: [Synth 8-6157] synthesizing module 'cdc_sync_2ff__parameterized0' [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+	Parameter N bound to: 32'sb00000000000000000000000000010001 
+	Parameter SYNC_STAGES bound to: 32'sb00000000000000000000000000000011 
+INFO: [Synth 8-6155] done synthesizing module 'cdc_sync_2ff__parameterized0' (4#1) [C:/work/MAC_10G/rtl/cdc/cdc_sync_2ff.sv:8]
+INFO: [Synth 8-6155] done synthesizing module 'cdc_async_fifo__parameterized0' (4#1) [C:/work/MAC_10G/rtl/cdc/cdc_async_fifo.sv:12]
+WARNING: [Synth 8-7071] port 'almost_full' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+WARNING: [Synth 8-7071] port 'prog_full' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+WARNING: [Synth 8-7071] port 'almost_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+WARNING: [Synth 8-7071] port 'prog_empty' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+WARNING: [Synth 8-7071] port 'rd_count' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+WARNING: [Synth 8-7071] port 'wr_count' of module 'cdc_async_fifo' is unconnected for instance 'u_rx_cdc' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+WARNING: [Synth 8-7023] instance 'u_rx_cdc' of module 'cdc_async_fifo' has 16 connections declared, but only 10 given [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:192]
+INFO: [Synth 8-6157] synthesizing module 'axis_if_rx' [C:/work/MAC_10G/rtl/interface/axis_if_rx.sv:8]
+	Parameter DATA_WIDTH bound to: 32'sb00000000000000000000000001000000 
+	Parameter KEEP_WIDTH bound to: 32'sb00000000000000000000000000001000 
+	Parameter FIFO_WIDTH bound to: 32'sb00000000000000000000000001001000 
+INFO: [Synth 8-6155] done synthesizing module 'axis_if_rx' (5#1) [C:/work/MAC_10G/rtl/interface/axis_if_rx.sv:8]
+ERROR: [Synth 8-439] module 'mac_core_10g' not found [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:262]
+	Parameter DATA_WIDTH bound to: 64 - type: integer 
+	Parameter MIN_FRAME_LEN bound to: 32'sb00000000000000000000000001000000 
+	Parameter IFG_MIN bound to: 32'sb00000000000000000000000000001100 
+	Parameter PAD_MIN bound to: 32'sb00000000000000000000000000111100 
+ERROR: [Synth 8-6156] failed synthesizing module 'mac_10g_top' [C:/work/MAC_10G/rtl/top/mac_10g_top.sv:33]
+---------------------------------------------------------------------------------
+Finished RTL Elaboration : Time (s): cpu = 00:00:04 ; elapsed = 00:00:04 . Memory (MB): peak = 1896.426 ; gain = 255.012
+---------------------------------------------------------------------------------
+RTL Elaboration failed
+INFO: [Common 17-83] Releasing license: Synthesis
+21 Infos, 16 Warnings, 0 Critical Warnings and 3 Errors encountered.
+synth_design failed
+ERROR: [Common 17-69] Command failed: Synthesis failed - please see the console or run log file for details
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 15:07:24 2026...

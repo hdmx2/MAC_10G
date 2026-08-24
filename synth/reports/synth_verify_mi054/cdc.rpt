@@ -1,0 +1,23 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+-------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date              : Wed Aug 12 21:55:41 2026
+| Host              : SmartBoy running 64-bit major release  (build 9200)
+| Command           : report_cdc -file C:/work/MAC_10G/synth/reports/synth_verify_mi054/cdc.rpt -quiet
+| Design            : mac_10g_top
+| Device            : xczu15eg-ffvb1156
+| Speed File        : -2  PRODUCTION 1.29 08-03-2020
+| Temperature Grade : I
+-------------------------------------------------------------------------------------------------------
+
+CDC Report
+
+Severity  Source Clock      Destination Clock  CDC Type                 Exceptions               Endpoints  Safe  Unsafe  Unknown  No ASYNC_REG  
+--------  ----------------  -----------------  -----------------------  -----------------------  ---------  ----  ------  -------  ------------  
+Critical  xgmii_clk         pcs_clk            No Common Primary Clock  Max Delay Datapath Only         73     0      73        0             0  
+Critical  input port clock  s_axi_aclk         No Common Primary Clock  False Path                       9     0       0        9             0  
+Critical  pcs_clk           s_axi_aclk         No Common Primary Clock  False Path                       1     0       0        1             0  
+Critical  xgmii_clk         s_axi_aclk         No Common Primary Clock  Max Delay Datapath Only         32    31       0        1             0  
+Critical  pcs_clk           xgmii_clk          No Common Primary Clock  Max Delay Datapath Only        166   163       0        3             0  
+Warning   s_axi_aclk        xgmii_clk          No Common Primary Clock  Max Delay Datapath Only         31    31       0        0             0  
+

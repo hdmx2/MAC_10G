@@ -53,7 +53,7 @@ module tb_vlan_tag_10g;
         @(posedge clk);
         data_valid_i <= 1'b0;
         data_i       <= 64'h0;
-        keep_i       <= 8'h0;
+        keep_i       <= 8'hFF;  // MI-061-B6: XGMII 控制语义 idle
     endtask
 
     // --- Drive packet + pre-compute expected output ---
@@ -96,14 +96,16 @@ module tb_vlan_tag_10g;
         endcase
 
         // --- Drive packet beats ---
+        // MI-061-B6 / CRT-201: RTL keep 为 XGMII 控制语义 (0=数据, 1=控制/idle)
+        //   原 TB 用 tkeep 语义 (1=有效) 驱动, 全 1 keep 被 RTL 判为 idle → 无输出
         for (idx = 0; idx < pkt_len; idx += 8) begin
             beat = 64'h0;
-            kp   = 8'hFF;
+            kp   = 8'h00;  // 全数据 (控制语义 0=数据)
             for (j = 0; j < 8; j++) begin
                 if (idx + j < pkt_len)
                     beat[j*8 +: 8] = pkt[idx + j];
                 else
-                    kp[j] = 1'b0;
+                    kp[j] = 1'b1;  // 无效 lane = 控制
             end
             send_beat(beat, kp);
         end
@@ -114,10 +116,11 @@ module tb_vlan_tag_10g;
     endtask
 
     // --- Collect output bytes ---
+    // MI-061-B6: keep_o 为 XGMII 控制语义 (0=数据) — 采集 !keep_o[j] 的 lane
     always_ff @(posedge clk) begin
         if (data_valid_o) begin
             for (int j = 0; j < 8; j++) begin
-                if (keep_o[j])
+                if (!keep_o[j])
                     rx_queue.push_back(data_o[j*8 +: 8]);
             end
         end

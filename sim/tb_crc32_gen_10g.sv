@@ -38,9 +38,14 @@ module tb_crc32_gen_10g;
     int fail_count = 0;
 
     //=========================================================================
-    // Known test vectors — precomputed with mac_10g_pkg CRC algorithm
-    // FCS word format: {32'h0, FCS_byte3, FCS_byte2, FCS_byte1, FCS_byte0}
-    //   lane0 = ~CRC[31:24]  (MSB), ... , lane3 = ~CRC[7:0] (LSB)
+    // Known test vectors — precomputed with INDEPENDENT Python reference
+    // (MSB-first straight CRC, poly=0x04C11DB7, init=0xFFFFFFFF, FCS=~crc)
+    // MI-061-B3 / CRT-201: FCS 字节序 = IEEE 802.3 真实线序 (大端补码, 字节反转字)
+    //   lane0 (fcs_o[7:0]) = ~CRC[31:24] 先上线
+    //   参考值: TV1 ~crc=0x6CC6B1AE → 反转字 0xAEB1C66C
+    //           TV2 ~crc=0x4342F70A → 反转字 0x0AF74243
+    //           TV3 ~crc=0x53941927 → 反转字 0x27199453 (60B, keep-aware 正确值)
+    //           TV4 ~crc=0x322AB4A6 → 反转字 0xA6B42A32
     //=========================================================================
 
     typedef struct {
@@ -112,7 +117,7 @@ module tb_crc32_gen_10g;
 
     function void init_test_vectors();
         // TV1: 64-byte all-zeros, 8 beats of 64'h0, full keep
-        // Python: FCS=0x6CC6B1AE, XGMII word=0xAEB1C66C
+        // MI-059-B: DUT outputs FCS value (natural byte order), not XGMII word
         tv[0].num_beats = 8;
         for (int i = 0; i < 8; i++) tv[0].data[i] = 64'h0;
         tv[0].last_keep = 8'hFF;
@@ -121,7 +126,6 @@ module tb_crc32_gen_10g;
 
         // TV2: 64-byte incrementing pattern (bytes 0x00..0x3F)
         // Each beat: {byte7, byte6, byte5, byte4, byte3, byte2, byte1, byte0}
-        // Python: FCS=0x4342F70A, XGMII word=0x0AF74243
         tv[1].num_beats = 8;
         for (int i = 0; i < 8; i++) begin
             tv[1].data[i] = {8'(i*8+7), 8'(i*8+6), 8'(i*8+5), 8'(i*8+4),
@@ -131,9 +135,9 @@ module tb_crc32_gen_10g;
         tv[1].expected_fcs = 32'h0AF74243;
         tv[1].desc = "TV2: 64B inc pattern";
 
-        // TV3: 60-byte (min frame), 7 full beats + 1 partial with keep=8'hF0
+        // TV3: 60-byte (min frame), 7 full beats + 1 partial with keep=8'h0F
         // Bytes 0x00..0x3B (60 bytes = 7*8 + 4)
-        // Python: FCS=0x4651EB88, XGMII word=0x88EB5146
+        // MI-059-B: keep=0x0F (lower 4 bytes valid), data in lower 4 bytes
         tv[2].num_beats = 8;
         for (int i = 0; i < 7; i++) begin
             tv[2].data[i] = {8'(i*8+7), 8'(i*8+6), 8'(i*8+5), 8'(i*8+4),
@@ -142,12 +146,11 @@ module tb_crc32_gen_10g;
         // Last beat: upper 4 bytes zero, lower 4 bytes are data bytes 56..59
         tv[2].data[7] = {8'h00, 8'h00, 8'h00, 8'h00,
                          8'(56+3), 8'(56+2), 8'(56+1), 8'(56+0)};
-        tv[2].last_keep = 8'hF0;
-        tv[2].expected_fcs = 32'h88EB5146;
-        tv[2].desc = "TV3: 60B inc (keep=0xF0)";
+        tv[2].last_keep = 8'h0F;
+        tv[2].expected_fcs = 32'h27199453;
+        tv[2].desc = "TV3: 60B inc (keep=0x0F)";
 
         // TV4: 128-byte all-0xFF, 16 beats
-        // Python: FCS=0x322AB4A6, XGMII word=0xA6B42A32
         tv[3].num_beats = 16;
         for (int i = 0; i < 16; i++) tv[3].data[i] = 64'hFFFFFFFFFFFFFFFF;
         tv[3].last_keep = 8'hFF;

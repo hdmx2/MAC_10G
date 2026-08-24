@@ -1,0 +1,1 @@
+-sv "phy_adapt_10g_tb" -s "phy_tb4" -debug "typical" 

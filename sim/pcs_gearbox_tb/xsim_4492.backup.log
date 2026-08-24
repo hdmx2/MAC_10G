@@ -1,0 +1,33 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 08:08:47 2026
+# Process ID: 4492
+# Current directory: C:/work/MAC_10G/sim/pcs_gearbox_tb
+# Command line: xsim.exe -mode tcl -source {xsim.dir/pcs_gearbox_tb/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/pcs_gearbox_tb/xsim.log
+# Journal file: C:/work/MAC_10G/sim/pcs_gearbox_tb\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/pcs_gearbox_tb/xsim_script.tcl
+# xsim {pcs_gearbox_tb} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+TC1: Reset check
+  -> PASS
+TC2: TX single block
+  -> PASS
+TC3: TX back-to-back blocks
+  -> PASS
+TC4: TX buffer overflow
+  -> PASS
+TC5: RX feÿÿÿâÿ’ block extract
+  -> PASS
+TC6: RX multiplÿÿÿ†’ consecutive blocks
+  -> PASS
+TC7: ÿÿâÿ’RX loopback (6ÿÿÿ’ÿÿÿ†’66)
+TIMEOUT: simulation did not finish within 500us
+$finish called at time : 500 us : File "C:/work/MAC_10G/sim/pcs_gearbox_tb/pcs_gearbox_tb.sv" Line 352
+exit
+INFO: [Common 17-206] Exiting xsim at Wed Aug 12 08:08:50 2026...

@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.phy_adapt_10g_tb" -snapshot "phy_mi061" -debug "typical" -timescale "1ns/1ps" 

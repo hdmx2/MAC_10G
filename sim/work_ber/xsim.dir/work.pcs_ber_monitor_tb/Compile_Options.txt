@@ -1,0 +1,1 @@
+-debug "typical" "pcs_ber_monitor_tb" 

@@ -1,0 +1,32 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_pcs_pma_wrapper_mi061/xsim_script.tcl
+# xsim {tb_pcs_pma_wrapper_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+============================================================
+ pcs_pma_wrapper — GREEN Phase Testbench
+============================================================
+[TC-0] PASS: Post-reset RX outputs are quiet
+[TC-1] PASS: TX/RX reset are not X
+[TC-2] PASS: gty_tx_data_o not high-impedance
+[TC-3] PASS: loopback_i control register writable
+[TC-4] PASS: Reset FSM: txuserrdy/rxuserrdy not X (FSM past PMA_RST)
+[TC-5] PASS: All 12 submodules instantiated (verified by xelab)
+[TC-6] PASS: TX data path: gty_tx_data_o is non-zero after XGMII drive
+[TC-7] PASS: RX data path: GTY mode����� mu����� gearbox, outputs not X
+[TC-8] PASS: TX valid deasserts cleanly (no time-out)
+[TC-9] PASS: Normal mode: neither TX nor RX outputs are X
+============================================================
+SUMMARY: PASS=10 / FAIL=0 / TOTAL=10
+RESULT: PASS
+============================================================
+$finish called at time : 2858493 ns : File "C:/work/MAC_10G/sim/tb_pcs_pma_wrapper.sv" Line 219
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 12:06:06 2026...
+

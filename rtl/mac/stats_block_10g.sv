@@ -13,8 +13,6 @@
 //             further increments are suppressed.
 //=============================================================================
 
-`timescale 1ns / 1ps
-
 module stats_block_10g (
     input  logic        clk,
     input  logic        rst_n,

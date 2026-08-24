@@ -1,0 +1,179 @@
+Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
+| Date         : Thu Aug 13 01:22:46 2026
+| Host         : SmartBoy running 64-bit major release  (build 9200)
+| Command      : report_control_sets -verbose -file mac_10g_top_control_sets_placed.rpt
+| Design       : mac_10g_top
+| Device       : xczu15eg
+----------------------------------------------------------------------------------------
+
+Control Set Information
+
+Table of Contents
+-----------------
+1. Summary
+2. Histogram
+3. Flip-Flop Distribution
+4. Detailed Control Set Information
+
+1. Summary
+----------
+
++----------------------------------------------------------+-------+
+|                          Status                          | Count |
++----------------------------------------------------------+-------+
+| Total control sets                                       |   101 |
+|    Minimum number of control sets                        |   101 |
+|    Addition due to synthesis replication                 |     0 |
+|    Addition due to physical synthesis replication        |     0 |
+| Unused register locations in slices containing registers |   165 |
++----------------------------------------------------------+-------+
+* Control sets can be merged at opt_design using control_set_merge or merge_equivalent_drivers
+** Run report_qor_suggestions for automated merging and remapping suggestions
+
+
+2. Histogram
+------------
+
++--------------------+-------+
+|       Fanout       | Count |
++--------------------+-------+
+| Total control sets |   101 |
+| >= 0 to < 4        |    11 |
+| >= 4 to < 6        |     8 |
+| >= 6 to < 8        |     8 |
+| >= 8 to < 10       |     3 |
+| >= 10 to < 12      |     0 |
+| >= 12 to < 14      |     2 |
+| >= 14 to < 16      |     3 |
+| >= 16              |    66 |
++--------------------+-------+
+* Control sets can be remapped at either synth_design or opt_design
+
+
+3. Flip-Flop Distribution
+-------------------------
+
++--------------+-----------------------+------------------------+-----------------+--------------+
+| Clock Enable | Synchronous Set/Reset | Asynchronous Set/Reset | Total Registers | Total Slices |
++--------------+-----------------------+------------------------+-----------------+--------------+
+| No           | No                    | No                     |              23 |            6 |
+| No           | No                    | Yes                    |            1525 |          425 |
+| No           | Yes                   | No                     |               0 |            0 |
+| Yes          | No                    | No                     |            2184 |          538 |
+| Yes          | No                    | Yes                    |            2143 |          578 |
+| Yes          | Yes                   | No                     |               0 |            0 |
++--------------+-----------------------+------------------------+-----------------+--------------+
+
+
+4. Detailed Control Set Information
+-----------------------------------
+
++-----------------------+----------------------------------------------------------------------+------------------------------------+------------------+----------------+--------------+
+|      Clock Signal     |                             Enable Signal                            |          Set/Reset Signal          | Slice Load Count | Bel Load Count | Bels / Slice |
++-----------------------+----------------------------------------------------------------------+------------------------------------+------------------+----------------+--------------+
+|  xgmii_clk_IBUF_BUFG  | u_wdt_hb/hb_thresh_met                                               | u_rst_xgmii/sync_rst_n_out_r       |                1 |              1 |         1.00 |
+|  s_axi_aclk_IBUF_BUFG | u_axi_lite_if/p_0_in                                                 | u_rst_s_axi/sync_rst_n_out_r       |                1 |              1 |         1.00 |
+|  s_axi_aclk_IBUF_BUFG | u_rx_cdc/last_r                                                      | u_rst_s_axi/sync_rst_n_out_r       |                1 |              1 |         1.00 |
+|  s_axi_aclk_IBUF_BUFG | u_axi_lite_if/FSM_onehot_rd_state[1]_i_1_n_0                         | u_rst_s_axi/sync_rst_n_out_r       |                1 |              2 |         2.00 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/pre_cnt[1]_i_1_n_0                            | u_rst_xgmii/sync_rst_n_out_r       |                1 |              2 |         2.00 |
+|  s_axi_aclk_IBUF_BUFG | u_stats_cdc_bridge/u_valid_pulse_sync/E[0]                           | u_rst_s_axi/sync_rst_n_out_r       |                1 |              3 |         3.00 |
+|  pcs_clk_IBUF_BUFG    |                                                                      | rst_n_IBUF_inst/O                  |                1 |              3 |         3.00 |
+|  s_axi_aclk_IBUF_BUFG |                                                                      |                                    |                3 |              3 |         1.00 |
+|  s_axi_aclk_IBUF_BUFG |                                                                      | rst_n_IBUF_inst/O                  |                1 |              3 |         3.00 |
+|  s_axi_aclk_IBUF_BUFG | u_axi_lite_if/FSM_onehot_wr_state[2]_i_1_n_0                         | u_rst_s_axi/sync_rst_n_out_r       |                1 |              3 |         3.00 |
+|  xgmii_clk_IBUF_BUFG  |                                                                      | rst_n_IBUF_inst/O                  |                1 |              3 |         3.00 |
+|  s_axi_aclk_IBUF_BUFG | u_sec_boot_protect/FSM_onehot_boot_state[3]_i_1_n_0                  | u_rst_s_axi/sync_rst_n_out_r       |                1 |              4 |         4.00 |
+|  s_axi_aclk_IBUF_BUFG | u_mdio/state[3]_i_1_n_0                                              | u_rst_s_axi/sync_rst_n_out_r       |                2 |              4 |         2.00 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/ifg_cnt[3]_i_1_n_0                            | u_rst_xgmii/sync_rst_n_out_r       |                1 |              4 |         4.00 |
+|  pcs_clk_IBUF_BUFG    |                                                                      | u_rst_pcs/sync_rst_n_out_r_reg_0   |                3 |              5 |         1.67 |
+|  xgmii_clk_IBUF_BUFG  |                                                                      | u_rst_pcs/sync_rst_n_out_r_reg_0   |                3 |              5 |         1.67 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/FSM_onehot_state[2]_i_1__0_n_0                | u_rst_pcs/sync_rst_n_out_r         |                1 |              5 |         5.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_tx_cdc/u_wptr_sync/E[0]                                  | u_rst_pcs/sync_rst_n_out_r_reg_0   |                2 |              5 |         2.50 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/E[0]                                          | u_rst_pcs/sync_rst_n_out_r_reg_0   |                1 |              5 |         5.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_dec/xgmii_valid_o                                        | u_rst_pcs/sync_rst_n_out_r         |                3 |              6 |         2.00 |
+|  s_axi_aclk_IBUF_BUFG | u_mdio/state110_out                                                  | u_rst_s_axi/sync_rst_n_out_r       |                3 |              6 |         2.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/sh_cnt[5]_i_1_n_0                             | u_rst_pcs/sync_rst_n_out_r         |                3 |              6 |         2.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/inv_cnt[6]_i_1_n_0                            | u_rst_pcs/sync_rst_n_out_r         |                2 |              7 |         3.50 |
+|  s_axi_aclk_IBUF_BUFG | u_clk_monitor/xgmii_lost_cnt                                         | u_rst_s_axi/sync_rst_n_out_r       |                4 |              7 |         1.75 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/current_offset[6]_i_1_n_0                     | u_rst_pcs/sync_rst_n_out_r         |                3 |              7 |         2.33 |
+|  s_axi_aclk_IBUF_BUFG | u_clk_monitor/pcs_lost_cnt                                           | u_rst_s_axi/sync_rst_n_out_r       |                2 |              7 |         3.50 |
+|  s_axi_aclk_IBUF_BUFG | u_stats_cdc_bridge/u_valid_pulse_sync/FSM_onehot_axi_state_reg[0][0] | u_rst_s_axi/sync_rst_n_out_r       |                5 |              7 |         1.40 |
+|  xgmii_clk_IBUF_BUFG  | u_pcs_pma/u_elastic_buf/sel                                          | u_rst_pcs/sync_rst_n_out_r         |                4 |              8 |         2.00 |
+|  xgmii_clk_IBUF_BUFG  | u_pcs_pma/u_elastic_buf/drain_delay_cnt[7]_i_1_n_0                   | u_rst_pcs/sync_rst_n_out_r         |                3 |              8 |         2.67 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_gtys/p_0_in                                              | u_rst_pcs/sync_rst_n_out_r         |                3 |              9 |         3.00 |
+|  xgmii_clk_IBUF_BUFG  | u_pcs_pma/u_elastic_buf/rd_ptr_bin                                   | u_rst_pcs/sync_rst_n_out_r         |                7 |             12 |         1.71 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_rx_engine/byte_cnt[15]_i_1__0_n_0                       | u_rst_xgmii/sync_rst_n_out_r       |                5 |             13 |         2.60 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/byte_cnt[15]_i_1_n_0                          | u_rst_xgmii/sync_rst_n_out_r       |                6 |             14 |         2.33 |
+|  s_axi_aclk_IBUF_BUFG | u_tx_cdc/u_rptr_sync/full_reg_reg                                    | u_rst_s_axi/sync_rst_n_out_r_reg_0 |                3 |             14 |         4.67 |
+|  xgmii_clk_IBUF_BUFG  | u_tx_cdc/u_wptr_sync/rptr_bin_reg0                                   | u_mac_core/sync_rst_n_out_r_reg    |                3 |             14 |         4.67 |
+|  s_axi_aclk_IBUF_BUFG | u_rx_cdc/rptr_bin_reg0                                               | u_rst_s_axi/sync_rst_n_out_r_reg_0 |                3 |             17 |         5.67 |
+|  xgmii_clk_IBUF_BUFG  | u_rx_cdc/u_rptr_sync/E[0]                                            | u_mac_core/sync_rst_n_out_r_reg    |                3 |             17 |         5.67 |
+|  pcs_clk_IBUF_BUFG    |                                                                      |                                    |                3 |             20 |         6.67 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/E[0]                                          | u_rst_pcs/sync_rst_n_out_r         |                4 |             20 |         5.00 |
+|  xgmii_clk_IBUF_BUFG  |                                                                      | u_mac_core/sync_rst_n_out_r_reg    |               11 |             31 |         2.82 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_gearbox/load                                             | u_rst_pcs/sync_rst_n_out_r         |               23 |             32 |         1.39 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/fcs_val                                       | u_rst_xgmii/sync_rst_n_out_r       |               15 |             32 |         2.13 |
+|  xgmii_clk_IBUF_BUFG  | u_wdt_hb/timeout_cnt[0]_i_1_n_0                                      | u_rst_xgmii/sync_rst_n_out_r       |                5 |             32 |         6.40 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/crc_reg[31]_i_1_n_0                           | u_rst_xgmii/sync_rst_n_out_r       |               13 |             32 |         2.46 |
+|  s_axi_aclk_IBUF_BUFG |                                                                      | u_rst_s_axi/sync_rst_n_out_r_reg_0 |               13 |             33 |         2.54 |
+|  pcs_clk_IBUF_BUFG    | u_stats_collector/capture_d1_reg_0[0]                                | u_rst_pcs/sync_rst_n_out_r         |               21 |             33 |         1.57 |
+|  s_axi_aclk_IBUF_BUFG | u_axi_lite_if/s_axi_rdata0                                           | u_rst_s_axi/sync_rst_n_out_r       |               13 |             33 |         2.54 |
+|  pcs_clk_IBUF_BUFG    |                                                                      | u_pcs_pma/u_reset_ctrl/rx_reset    |                7 |             34 |         4.86 |
+|  xgmii_clk_IBUF_BUFG  |                                                                      | u_rst_pcs/sync_rst_n_out_r         |               10 |             36 |         3.60 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/aligned_valid_o                               | u_rst_pcs/sync_rst_n_out_r         |               14 |             58 |         4.14 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_enc/E[0]                                                 | u_rst_pcs/sync_rst_n_out_r         |               19 |             58 |         3.05 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/lock_loss_rise                               | u_rst_pcs/sync_rst_n_out_r         |                8 |             64 |         8.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_ber_mon/hi_ber_rise                                      | u_rst_pcs/sync_rst_n_out_r         |                8 |             64 |         8.00 |
+|  pcs_clk_IBUF_BUFG    | u_stats_collector/rx_block_cnt[0]_i_1_n_0                            | u_rst_pcs/sync_rst_n_out_r         |                8 |             64 |         8.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/invalid_rise                                  | u_rst_pcs/sync_rst_n_out_r         |                8 |             64 |         8.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[22][65]_i_1_n_0                     |                                    |               52 |             66 |         1.27 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/aligned_block_o0                              | u_rst_pcs/sync_rst_n_out_r         |               11 |             66 |         6.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[0][65]_i_1_n_0                      |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[23][65]_i_1_n_0                     |                                    |               55 |             66 |         1.20 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[10][65]_i_1_n_0                     |                                    |               51 |             66 |         1.29 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[11][65]_i_1_n_0                     |                                    |               54 |             66 |         1.22 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[15][65]_i_1_n_0                     |                                    |               52 |             66 |         1.27 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[14][65]_i_1_n_0                     |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[17][65]_i_1_n_0                     |                                    |               52 |             66 |         1.27 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[16][65]_i_1_n_0                     |                                    |               54 |             66 |         1.22 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[18][65]_i_1_n_0                     |                                    |               55 |             66 |         1.20 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[19][65]_i_1_n_0                     |                                    |               51 |             66 |         1.29 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[29][65]_i_1_n_0                     |                                    |               59 |             66 |         1.12 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[27][65]_i_1_n_0                     |                                    |               59 |             66 |         1.12 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[8][65]_i_1_n_0                      |                                    |               55 |             66 |         1.20 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[7][65]_i_1_n_0                      |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[30][65]_i_1_n_0                     |                                    |               56 |             66 |         1.18 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[6][65]_i_1_n_0                      |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[3][65]_i_1_n_0                      |                                    |               54 |             66 |         1.22 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[24][65]_i_1_n_0                     |                                    |               58 |             66 |         1.14 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[28][65]_i_1_n_0                     |                                    |               60 |             66 |         1.10 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[31][65]_i_1_n_0                     |                                    |               59 |             66 |         1.12 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[9][65]_i_1_n_0                      |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[4][65]_i_1_n_0                      |                                    |               52 |             66 |         1.27 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[2][65]_i_1_n_0                      |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[25][65]_i_1_n_0                     |                                    |               56 |             66 |         1.18 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[5][65]_i_1_n_0                      |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[26][65]_i_1_n_0                     |                                    |               59 |             66 |         1.12 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_gearbox/rx_block_o[65]_i_1_n_0                           | u_rst_pcs/sync_rst_n_out_r         |               34 |             66 |         1.94 |
+|  xgmii_clk_IBUF_BUFG  | u_pcs_pma/u_elastic_buf/rd_ptr_bin1                                  | u_rst_pcs/sync_rst_n_out_r         |               51 |             66 |         1.29 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[12][65]_i_1_n_0                     |                                    |               52 |             66 |         1.27 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[13][65]_i_1_n_0                     |                                    |               52 |             66 |         1.27 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[1][65]_i_1_n_0                      |                                    |               56 |             66 |         1.18 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[20][65]_i_1_n_0                     |                                    |               53 |             66 |         1.25 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_elastic_buf/fifo_mem[21][65]_i_1_n_0                     |                                    |               53 |             66 |         1.25 |
+|  s_axi_aclk_IBUF_BUFG | u_axis_if_rx/rx_fifo_rd_en                                           | u_rst_s_axi/sync_rst_n_out_r       |               34 |             72 |         2.12 |
+|  xgmii_clk_IBUF_BUFG  | u_pcs_pma/u_elastic_buf/FSM_onehot_state_reg[1][0]                   |                                    |               45 |             72 |         1.60 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_tx_engine/p_0_in__0                                     |                                    |                6 |             96 |        16.00 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_block_sync/valid_rise                                    | u_rst_pcs/sync_rst_n_out_r         |               17 |            125 |         7.35 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/gb_rx_valid_pipe                                           | u_rst_pcs/sync_rst_n_out_r         |               37 |            131 |         3.54 |
+|  xgmii_clk_IBUF_BUFG  |                                                                      | u_rst_xgmii/sync_rst_n_out_r       |               39 |            145 |         3.72 |
+|  pcs_clk_IBUF_BUFG    | u_pcs_pma/u_ber_mon/wr_en                                            | u_rst_pcs/sync_rst_n_out_r         |               31 |            159 |         5.13 |
+|  s_axi_aclk_IBUF_BUFG |                                                                      | u_rst_s_axi/sync_rst_n_out_r       |               52 |            161 |         3.10 |
+|  xgmii_clk_IBUF_BUFG  | u_mac_core/u_rx_engine/axis_tdata_o[63]_i_1_n_0                      | u_rst_xgmii/sync_rst_n_out_r       |               94 |            272 |         2.89 |
+|  pcs_clk_IBUF_BUFG    | u_stats_cdc_bridge/u_req_pulse_sync/toggle_sync_d1_reg_0[0]          | u_rst_pcs/sync_rst_n_out_r         |               66 |            381 |         5.77 |
+|  pcs_clk_IBUF_BUFG    |                                                                      | u_rst_pcs/sync_rst_n_out_r         |              310 |           1066 |         3.44 |
++-----------------------+----------------------------------------------------------------------+------------------------------------+------------------+----------------+--------------+
+
+

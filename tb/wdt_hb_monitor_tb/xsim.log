@@ -1,0 +1,41 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Tue Aug 11 21:47:38 2026
+# Process ID: 16244
+# Current directory: C:/work/MAC_10G/tb/wdt_hb_monitor_tb
+# Command line: xsim.exe -mode tcl -source {xsim.dir/work.wdt_hb_monitor_tb/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/tb/wdt_hb_monitor_tb/xsim.log
+# Journal file: C:/work/MAC_10G/tb/wdt_hb_monitor_tb\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/work.wdt_hb_monitor_tb/xsim_script.tcl
+# xsim {work.wdt_hb_monitor_tb} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+=============================================
+ WBS-5-C.1 wdt_hb_monitor TB (RED phase)
+=============================================
+[TC1] Reset state check
+[TC1 PASS]
+[TC2] Normal heartbeat — no timeout
+[TC2 PASS]
+[TC3] Heartbeat timeout detection
+[TC3 PASS]
+[TC4] Heartbeat warning on long interval
+[TC4 PASS]
+[TC5] Timeout recovery after heartbeat returns
+[TC5 PASS]
+[TC6] Heartbeat counter increments
+[TC6 PASS]
+[TC7] reset_en control check
+[TC7 PASS]
+[TC8] irq_en control check
+[TC8 PASS]
+=============================================
+ RED phase: stub expected to FAIL
+=============================================
+$finish called at time : 34316 ns : File "C:/work/MAC_10G/tb/wdt_hb_monitor_tb/wdt_hb_monitor_tb.sv" Line 303
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Aug 11 21:47:40 2026...

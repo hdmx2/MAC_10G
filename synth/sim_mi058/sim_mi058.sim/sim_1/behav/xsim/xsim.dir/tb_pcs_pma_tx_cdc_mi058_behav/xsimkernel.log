@@ -1,0 +1,7 @@
+Running: xsim.dir/tb_pcs_pma_tx_cdc_mi058_behav/xsimk.exe -simmode gui -wdb tb_pcs_pma_tx_cdc_mi058_behav.wdb -simrunnum 0 -socket 53804
+Design successfully loaded
+Design Loading Memory Usage: 9700 KB (Peak: 9700 KB)
+Design Loading CPU Usage: 15 ms
+Simulation completed
+Simulation Memory Usage: 11904 KB (Peak: 11904 KB)
+Simulation CPU Usage: 108 ms

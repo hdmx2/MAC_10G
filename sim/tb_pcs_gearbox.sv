@@ -20,7 +20,7 @@ module tb_pcs_gearbox;
     logic        rx_valid_i;
     logic [65:0] rx_block_o;
     logic        rx_valid_o;
-    logic [5:0]  block_sync_offset_i;
+    logic [6:0]  block_sync_offset_i;  // MI-058-C6/P1-017: 6-bit→7-bit
     logic        block_lock_i;
 
     // Test control

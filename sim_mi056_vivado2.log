@@ -1,0 +1,120 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 22:44:53 2026
+# Process ID: 25940
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source C:\work\MAC_10G\sim\run_sim_mi056_vivado.tcl -log C:\work\MAC_10G\sim_mi056_vivado2.log -journal C:\work\MAC_10G\sim_mi056_vivado2.jou
+# Log file: C:/work/MAC_10G/sim_mi056_vivado2.log
+# Journal file: C:\work\MAC_10G\sim_mi056_vivado2.jou
+#-----------------------------------------------------------
+source {C:\work\MAC_10G\sim\run_sim_mi056_vivado.tcl}
+# set proj_name    "sim_mi056"
+# set proj_dir     "C:/work/MAC_10G/synth/sim_mi056"
+# set part         "xczu15eg-ffvb1156-2-i"
+# set top_module   "tb_axi_lite_mi056"
+# set report_dir   "C:/work/MAC_10G/synth/reports/sim_mi056"
+# set rtl_dir      "C:/work/MAC_10G/rtl"
+# file mkdir $report_dir
+# create_project $proj_name $proj_dir -part $part -force
+# set_property target_language Verilog [current_project]
+# set_property source_mgmt_mode DisplayOnly [current_project]
+# add_files -fileset sources_1 -norecurse \
+#     "$rtl_dir/mac/mac_10g_pkg.sv" \
+#     "$rtl_dir/interface/axi_lite_if.sv"
+# add_files -fileset sim_1 -norecurse \
+#     "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv"
+# set_property top mac_10g_pkg [current_fileset]
+# set_property top $top_module [get_filesets sim_1]
+# update_compile_order -fileset sources_1
+CRITICAL WARNING: [filemgmt 20-742] The top module "mac_10g_pkg" specified for this project can not be validated. The current project is using automatic hierarchy update mode, and hence a new suitable replacement top will be automatically selected. If this is not desired, please change the hierarchy update mode to one of the manual compile order modes first, and then set top to any desired value.
+Resolution: To switch to manual update order go to the Sources view, right-click on any node in the hierarchy and in the context menu select: 'Hierarchy Update' option 'No Update' or run the following Tcl Command: set_property source_mgmt_mode None [current_project] (which is the Manual Compile Order mode).
+# update_compile_order -fileset sim_1
+# set_property -name {xsim.simulate.runtime} -value {5000ns} -objects [get_filesets sim_1]
+# set_property -name {xsim.simulate.log_all_objects} -value {true} -objects [get_filesets sim_1]
+# set_property -name {xsim.simulate.no_quit} -value {false} -objects [get_filesets sim_1]
+# puts "\[MI-056-Sim\] Launching simulation..."
+[MI-056-Sim] Launching simulation...
+# launch_simulation
+Command: launch_simulation 
+INFO: [Vivado 12-5682] Launching behavioral simulation in 'C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim'
+INFO: [SIM-utils-51] Simulation object is 'sim_1'
+INFO: [SIM-utils-54] Inspecting design source files for 'tb_axi_lite_mi056' in fileset 'sim_1'...
+INFO: [USF-XSim-97] Finding global include files...
+INFO: [USF-XSim-100] Fetching design files from 'sources_1'...(this may take a while)...
+INFO: [USF-XSim-101] Fetching design files from 'sim_1'...
+INFO: [USF-XSim-2] XSim::Compile design
+INFO: [USF-XSim-61] Executing 'COMPILE and ANALYZE' step in 'C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim'
+"xvlog --incr --relax -L uvm -prj tb_axi_lite_mi056_vlog.prj"
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/mac/mac_10g_pkg.sv" into library xil_defaultlib
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/rtl/interface/axi_lite_if.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module axi_lite_if
+INFO: [VRFC 10-2263] Analyzing SystemVerilog file "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module tb_axi_lite_mi056
+INFO: [VRFC 10-2263] Analyzing Verilog file "C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim/glbl.v" into library xil_defaultlib
+INFO: [VRFC 10-311] analyzing module glbl
+INFO: [USF-XSim-69] 'compile' step finished in '1' seconds
+INFO: [USF-XSim-3] XSim::Elaborate design
+INFO: [USF-XSim-61] Executing 'ELABORATE' step in 'C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim'
+"xelab -wto 313e9b6af48a457b84e8d38181099230 --incr --debug typical --relax --mt 2 -L xil_defaultlib -L uvm -L unisims_ver -L unimacro_ver -L secureip --snapshot tb_axi_lite_mi056_behav xil_defaultlib.tb_axi_lite_mi056 xil_defaultlib.glbl -log elaborate.log"
+Vivado Simulator 2020.2
+Copyright 1986-1999, 2001-2020 Xilinx, Inc. All Rights Reserved.
+Running: C:/Xilinx/Vivado/2020.2/bin/unwrapped/win64.o/xelab.exe -wto 313e9b6af48a457b84e8d38181099230 --incr --debug typical --relax --mt 2 -L xil_defaultlib -L uvm -L unisims_ver -L unimacro_ver -L secureip --snapshot tb_axi_lite_mi056_behav xil_defaultlib.tb_axi_lite_mi056 xil_defaultlib.glbl -log elaborate.log 
+Using 2 slave threads.
+Starting static elaboration
+Pass Through NonSizing Optimizer
+Completed static elaboration
+Starting simulation data flow analysis
+Completed simulation data flow analysis
+Time Resolution for simulation is 1ps
+Compiling package xil_defaultlib.mac_10g_pkg
+Compiling module xil_defaultlib.axi_lite_if
+Compiling module xil_defaultlib.tb_axi_lite_mi056
+Compiling module xil_defaultlib.glbl
+Built simulation snapshot tb_axi_lite_mi056_behav
+
+****** Webtalk v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim/xsim.dir/tb_axi_lite_mi056_behav/webtalk/xsim_webtalk.tcl -notrace
+INFO: [Common 17-206] Exiting Webtalk at Wed Aug 12 22:45:05 2026...
+INFO: [USF-XSim-69] 'elaborate' step finished in '2' seconds
+INFO: [USF-XSim-4] XSim::Simulate design
+INFO: [USF-XSim-61] Executing 'SIMULATE' step in 'C:/work/MAC_10G/synth/sim_mi056/sim_mi056.sim/sim_1/behav/xsim'
+INFO: [USF-XSim-98] *** Running xsim
+   with args "tb_axi_lite_mi056_behav -key {Behavioral:sim_1:Functional:tb_axi_lite_mi056} -tclbatch {tb_axi_lite_mi056.tcl} -log {simulate.log}"
+INFO: [USF-XSim-8] Loading simulator feature
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source tb_axi_lite_mi056.tcl
+## current_wave_config
+[TC          1] PASS: SLVERR 在 BRESP 期间锁存稳定
+[TC          2] PASS: 读未映射地址返回 SLVERR
+[TC          3] PASS: 写安全关键地址返回 SLVERR
+[TC          4] PASS: 解锁后写返回 OKAY
+[TC          5] PASS: 写已映射地址返回 OKAY
+[TC          6] PASS: 读已映射地址返回 OKAY
+==================================================
+MI-056 TDD 结果: PASS=6 / FAIL=0 (总计 6)
+状态: GREEN (全部通过)
+==================================================
+$finish called at time : 360 ns : File "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv" Line 359
+INFO: [USF-XSim-96] XSim completed. Design snapshot 'tb_axi_lite_mi056_behav' loaded.
+INFO: [USF-XSim-97] XSim simulation ran for 5000ns
+# puts "\[MI-056-Sim\] Running simulation..."
+[MI-056-Sim] Running simulation...
+# run all
+ERROR: 仿真超时
+$finish called at time : 20 us : File "C:/work/MAC_10G/sim/tb_axi_lite_mi056.sv" Line 368
+# set sim_time [current_time]
+# puts "\[MI-056-Sim\] Simulation completed at: $sim_time"
+[MI-056-Sim] Simulation completed at: 20 us
+# close_sim
+INFO: [Simtcl 6-16] Simulation closed
+# close_project
+# puts "\[MI-056-Sim\] Done."
+[MI-056-Sim] Done.
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 22:45:08 2026...

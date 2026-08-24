@@ -105,7 +105,11 @@ module tb_mac_10g;
     // ════════════════════════════════════════════════════════════════════
     // DUT instantiation
     // ════════════════════════════════════════════════════════════════════
-    mac_10g_top #(
+    // MI-060-G fix: TB port connections match mac_core_10g (XGMII/AXI-S +
+    // stats/status pins). mac_10g_top has a totally different interface
+    // (AXI4-Lite / GTY serial / multi-clock) — instantiating it caused 18
+    // "cannot find port" elaboration errors. Use mac_core_10g instead.
+    mac_core_10g #(
         .DATA_WIDTH(DW),
         .MIN_FRAME_LEN(64),
         .IFG_MIN(12),
@@ -216,24 +220,24 @@ module tb_mac_10g;
     // Monitor TX FSM transitions
     int tx_state_prev;
     always_ff @(posedge clk) begin
-        tx_state_prev <= dut.u_tx.state;
-        if ($time > 0 && dut.u_tx.state != tx_state_prev)
+        tx_state_prev <= dut.u_tx_engine.state;
+        if ($time > 0 && dut.u_tx_engine.state != tx_state_prev)
             $display("[DBG-TX] %0t: %s → %s  (byte_cnt=%0d, frame_valid=%0b)",
                      $time, tx_state_name(tx_state_prev),
-                     tx_state_name(dut.u_tx.state),
-                     dut.u_tx.byte_cnt, dut.u_tx.frame_valid);
+                     tx_state_name(dut.u_tx_engine.state),
+                     dut.u_tx_engine.byte_cnt, dut.u_tx_engine.frame_valid);
     end
 
     // Monitor RX FSM transitions
     int rx_state_prev;
     always_ff @(posedge clk) begin
-        rx_state_prev <= dut.u_rx.state;
-        if ($time > 0 && dut.u_rx.state != rx_state_prev)
+        rx_state_prev <= dut.u_rx_engine.state;
+        if ($time > 0 && dut.u_rx_engine.state != rx_state_prev)
             $display("[DBG-RX] %0t: %s → %s  (byte_cnt=%0d, rx_en=%0b, rxc=%02h, rx_valid=%0b)",
                      $time, rx_state_name(rx_state_prev),
-                     rx_state_name(dut.u_rx.state),
-                     dut.u_rx.byte_cnt,
-                     dut.u_rx.rx_enable_i,
+                     rx_state_name(dut.u_rx_engine.state),
+                     dut.u_rx_engine.byte_cnt,
+                     dut.u_rx_engine.rx_enable_i,
                      xgmii_rxc_i,
                      xgmii_rx_valid_i);
     end
@@ -242,8 +246,8 @@ module tb_mac_10g;
     always_ff @(posedge clk) begin
         if ($time > 440 && $time < 540)
             $display("[DBG-XG] %0t: TX s=%0d txc=%02h txd=%016h | RX s=%0d rxc=%02h rxd=%016h",
-                     $time, dut.u_tx.state, xgmii_txc_o, xgmii_txd_o,
-                     dut.u_rx.state, xgmii_rxc_i, xgmii_rxd_i);
+                     $time, dut.u_tx_engine.state, xgmii_txc_o, xgmii_txd_o,
+                     dut.u_rx_engine.state, xgmii_rxc_i, xgmii_rxd_i);
     end
 
     // ════════════════════════════════════════════════════════════════════
@@ -285,6 +289,12 @@ module tb_mac_10g;
     task automatic send_frame(input logic [7:0] data [], input int len);
         int byte_idx, remaining;
         $display("[TB_SEND] Sending frame: %0d bytes", len);
+
+        // MI-061-B1: 等待 TX 可发送 — pre-drive 段假设 TX 将在 4 拍内启动,
+        //   若 PAUSE 激活 (tx_enable 被门控) 或前帧未完 (busy), 预推的首拍
+        //   会被 TX 丢弃 (AXIS 无握手保护)。
+        while (pause_active || tx_busy)
+            @(posedge clk);
 
         byte_idx  = 0;
         remaining = len;
@@ -377,6 +387,10 @@ module tb_mac_10g;
         // Receive beats until frame ends
         // Frame end: tlast, or tvalid deasserts after data was captured + rx_busy low
         while (1) begin
+            // MI-061-B1 debug: dump every RX AXIS beat
+            if (axis_tvalid_o)
+                $display("[TB_RECV-BEAT] %0t: tdata=%016h tkeep=%02h tlast=%0b",
+                         $time, axis_tdata_o, axis_tkeep_o, axis_tlast_o);
             if (axis_tvalid_o) begin
                 got_data = 1;
                 for (int b = 0; b < 8; b++) begin
@@ -467,7 +481,7 @@ module tb_mac_10g;
         end
         if (c >= max_cycles)
             $display("[WAIT] TIMEOUT waiting for idle (c=%0d, tx_busy=%b rx_busy=%b, tx_state=%0d rx_state=%0d)",
-                     c, tx_busy, rx_busy, dut.u_tx.state, dut.u_rx.state);
+                     c, tx_busy, rx_busy, dut.u_tx_engine.state, dut.u_rx_engine.state);
     endtask
 
     // ════════════════════════════════════════════════════════════════════

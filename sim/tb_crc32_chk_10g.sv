@@ -2,7 +2,8 @@
 // tb_crc32_chk_10g.sv — CRC32 Checker Testbench
 // WBS-2.3 | Phase 2 | TDD GREEN target: all test vectors must PASS
 // Tests both correct-FCS (expect PASS) and bad-FCS (expect FAIL) frames
-// CRC_MAGIC = 32'h6904BB59 (straight CRC residual, NOT reflected)
+// CRC_MAGIC = 32'hC704DD7B (MI-061-B3: straight CRC residual, NOT reflected;
+//   independent Python reference verified: M + FCS(big-endian complement) = 0xC704DD7B)
 //=============================================================================
 
 `timescale 1ns / 1ps
@@ -70,7 +71,8 @@ module tb_crc32_chk_10g;
             for (int i = 0; i < n_data_beats; i++) begin
                 data_valid_i <= 1'b1;
                 data_i       <= beats[i];
-                keep_i       <= (i == n_data_beats-1) ? last_keep : 8'hFF;
+                // MI-059-B: checker keep convention: 0=data, 1=control
+                keep_i       <= (i == n_data_beats-1) ? last_keep : 8'h00;
                 @(posedge clk);
             end
 
@@ -132,41 +134,40 @@ module tb_crc32_chk_10g;
 
     function void init_test_vectors();
         //---- TV-C1: 64B all-zero, correct FCS ----
-        // Python: CRC = 0x93394E51, FCS = 0x6CC6B1AE, XGMII word = 0xAEB1C66C
+        // MI-059-B: FCS beat = byte-reversed FCS (MSB-first for straight CRC)
+        //   FCS value = 0x6CC6B1AE, byte-reversed = 0xAEB1C66C
+        //   fcs_keep=0xF0 (checker: 0=data, 1=control; lower 4 bytes = FCS data)
         tv[0].num_beats = 8;
         for (int i = 0; i < 8; i++) tv[0].data[i] = 64'h0;
-        tv[0].last_keep = 8'hFF;
+        tv[0].last_keep = 8'h00;
         tv[0].fcs_beat  = {32'h0, 32'hAEB1C66C};
-        tv[0].fcs_keep  = 8'hFF;
+        tv[0].fcs_keep  = 8'hF0;
         tv[0].expect_pass = 1'b1;
         tv[0].desc = "TV-C1: 64B all-zero, correct FCS → PASS";
 
         //---- TV-C2: 64B incrementing, correct FCS ----
-        // Python: CRC = 0xF508BDBC, FCS = 0x0AF74243
         tv[1].num_beats = 8;
         for (int i = 0; i < 8; i++) begin
             tv[1].data[i] = {8'(i*8+7), 8'(i*8+6), 8'(i*8+5), 8'(i*8+4),
                              8'(i*8+3), 8'(i*8+2), 8'(i*8+1), 8'(i*8+0)};
         end
-        tv[1].last_keep = 8'hFF;
+        tv[1].last_keep = 8'h00;
         tv[1].fcs_beat  = {32'h0, 32'h0AF74243};
-        tv[1].fcs_keep  = 8'hFF;
+        tv[1].fcs_keep  = 8'hF0;
         tv[1].expect_pass = 1'b1;
         tv[1].desc = "TV-C2: 64B inc, correct FCS → PASS";
 
         //---- TV-C3: 64B all-zero, BAD FCS (1-bit corruption) ----
-        // Flip bit 0: FCS word 0xAEB1C66D
         tv[2].num_beats = 8;
         for (int i = 0; i < 8; i++) tv[2].data[i] = 64'h0;
-        tv[2].last_keep = 8'hFF;
+        tv[2].last_keep = 8'h00;
         tv[2].fcs_beat  = {32'h0, 32'hAEB1C66D};
-        tv[2].fcs_keep  = 8'hFF;
+        tv[2].fcs_keep  = 8'hF0;
         tv[2].expect_pass = 1'b0;
         tv[2].desc = "TV-C3: 64B all-zero, BAD FCS (1b flip) → FAIL";
 
         //---- TV-C4: 60B incrementing (min frame), correct FCS ----
-        // 7 full beats + 1 partial (keep=F0), FCS beat: keep=FF
-        // Python: CRC = 0xB9AE1451, FCS = 0x4651EB88, XGMII word = 0x88EB5146
+        // 7 full beats + 1 partial (keep=F0: lower 4 bytes data), FCS beat: keep=F0
         tv[3].num_beats = 8;
         for (int i = 0; i < 7; i++) begin
             tv[3].data[i] = {8'(i*8+7), 8'(i*8+6), 8'(i*8+5), 8'(i*8+4),
@@ -175,18 +176,19 @@ module tb_crc32_chk_10g;
         tv[3].data[7] = {8'h00, 8'h00, 8'h00, 8'h00,
                          8'(56+3), 8'(56+2), 8'(56+1), 8'(56+0)};
         tv[3].last_keep = 8'hF0;
-        tv[3].fcs_beat  = {32'h0, 32'h88EB5146};
-        tv[3].fcs_keep  = 8'hFF;
+        // MI-061-B3: 60B 递增帧正确 FCS = 0x53941927 (Python 独立参考),
+        //   字节反转字 = 0x27199453 (旧值 0x88EB5146 基于错误零填充模型)
+        tv[3].fcs_beat  = {32'h0, 32'h27199453};
+        tv[3].fcs_keep  = 8'hF0;
         tv[3].expect_pass = 1'b1;
         tv[3].desc = "TV-C4: 60B inc, correct FCS → PASS";
 
         //---- TV-C5: 128B all-FF, correct FCS ----
-        // Python: CRC = 0xCDD54B59, FCS = 0x322AB4A6, XGMII word = 0xA6B42A32
         tv[4].num_beats = 16;
         for (int i = 0; i < 16; i++) tv[4].data[i] = 64'hFFFFFFFFFFFFFFFF;
-        tv[4].last_keep = 8'hFF;
+        tv[4].last_keep = 8'h00;
         tv[4].fcs_beat  = {32'h0, 32'hA6B42A32};
-        tv[4].fcs_keep  = 8'hFF;
+        tv[4].fcs_keep  = 8'hF0;
         tv[4].expect_pass = 1'b1;
         tv[4].desc = "TV-C5: 128B all-FF, correct FCS → PASS";
     endfunction

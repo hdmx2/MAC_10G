@@ -1,0 +1,1 @@
+"tb_pcs_block_sync_mi058c6" -snapshot "mi058c6_snap" -debug "typical" 

@@ -1,0 +1,1 @@
+-sv "thermal_protect_tb" --debug "typical" 

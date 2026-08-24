@@ -20,6 +20,11 @@ module tb_csr_reg_map;
     localparam ADDR_INTR_SET       = 12'h308;
     localparam ADDR_INTR_CLEAR     = 12'h30C;
     localparam ADDR_STATS_BASE     = 12'h400;
+    // MI-059-C3 / P2-017: MAC 区域寄存器 (0x600-0x60F)
+    localparam ADDR_MAC_ADDR_LOW   = 12'h600;  // mac_addr[31:0]
+    localparam ADDR_MAC_ADDR_HIGH  = 12'h604;  // mac_addr[47:32] in bits[15:0]
+    localparam ADDR_HASH_TABLE_LOW = 12'h608;  // hash_table[31:0]
+    localparam ADDR_HASH_TABLE_HIGH= 12'h60C;  // hash_table[63:32]
 
     logic         clk, rst_n;
     logic         bus_wr_en, bus_rd_en;
@@ -45,6 +50,10 @@ module tb_csr_reg_map;
     logic [4:0]   mdio_phy_addr, mdio_devad;
     logic [15:0]  mdio_reg_addr, mdio_wr_data, mdio_rd_data;
 
+    // MI-059-C3 / P2-017: MAC address filter config outputs
+    logic [47:0]  mac_addr_o;
+    logic [63:0]  hash_table_o;
+
     csr_reg_map u_dut (
         .clk(clk), .rst_n(rst_n),
         .bus_wr_en(bus_wr_en), .bus_rd_en(bus_rd_en),
@@ -66,7 +75,10 @@ module tb_csr_reg_map;
         .mdio_phy_addr_o(mdio_phy_addr), .mdio_devad_o(mdio_devad),
         .mdio_reg_addr_o(mdio_reg_addr), .mdio_wr_data_o(mdio_wr_data),
         .mdio_busy_i(mdio_busy), .mdio_done_i(mdio_done),
-        .mdio_err_i(mdio_err), .mdio_rd_data_i(mdio_rd_data)
+        .mdio_err_i(mdio_err), .mdio_rd_data_i(mdio_rd_data),
+        // MI-059-C3 / P2-017
+        .mac_addr_o(mac_addr_o),
+        .hash_table_o(hash_table_o)
     );
 
     always #5 clk = ~clk;
@@ -84,19 +96,24 @@ module tb_csr_reg_map;
     endtask
 
     task automatic bus_read(input logic [11:0] addr, output logic [31:0] data);
-        @(posedge clk);
-        bus_rd_en = 1'b1;
+        // MI-059-C3d / LL-R-017: 在 posedge 后加 #1, 使 blocking 赋值离开
+        //   always_ff 的 active region, 避免 DUT 在同一 posedge 看到混合旧/新值
+        @(posedge clk); #1;
         bus_addr  = addr;
+        bus_rd_en = 1'b1;
         @(posedge clk); #1;
         data      = bus_rd_data;
         bus_rd_en = 1'b0;
     endtask
 
     task automatic bus_write(input logic [11:0] addr, input logic [31:0] data);
-        @(posedge clk);
-        bus_wr_en   = 1'b1;
+        // MI-059-C3d / LL-R-017: 在 posedge 后加 #1, 使 blocking 赋值离开
+        //   always_ff 的 active region, 避免 DUT 在同一 posedge 看到新 wr_en +
+        //   旧 addr 的竞争条件 (曾导致写 MAC_ADDR_LOW 时误写 PCS_CTRL)
+        @(posedge clk); #1;
         bus_addr    = addr;
         bus_wr_data = data;
+        bus_wr_en   = 1'b1;
         @(posedge clk); #1;
         bus_wr_en   = 1'b0;
     endtask
@@ -234,6 +251,65 @@ module tb_csr_reg_map;
             bus_read(ADDR_STATS_BASE, rdata);
             check("TC10", stats_csr_rd_en == 1'b1, "stats rd_en asserted");
             check("TC10", rdata == 32'hDEAD_BEEF, "rd_data routed from stats");
+        end
+
+        // ---------------------------------------------------
+        // MI-059-C3 / P2-017: MAC address / hash table config
+        // ---------------------------------------------------
+        // TC11: MAC_ADDR_LOW/HIGH write-read + output port aggregation
+        begin
+            logic [31:0] rdata;
+            // Reset 后 mac_addr_o 应为 0
+            check("TC11", mac_addr_o == 48'h0, "mac_addr_o = 0 after reset");
+            // 写 MAC_ADDR_LOW = 0xDEAD_BEEF (mac_addr[31:0])
+            bus_write(ADDR_MAC_ADDR_LOW, 32'hDEAD_BEEF);
+            bus_read(ADDR_MAC_ADDR_LOW, rdata);
+            check("TC11", rdata == 32'hDEAD_BEEF, "MAC_ADDR_LOW R/W round-trip");
+            // 写 MAC_ADDR_HIGH = 0x0000_1234 (mac_addr[47:32]=0x1234)
+            bus_write(ADDR_MAC_ADDR_HIGH, 32'h0000_1234);
+            bus_read(ADDR_MAC_ADDR_HIGH, rdata);
+            check("TC11", rdata == 32'h0000_1234, "MAC_ADDR_HIGH R/W round-trip");
+            // mac_addr_o 应聚合为 {MAC_ADDR_HIGH[15:0], MAC_ADDR_LOW}
+            check("TC11", mac_addr_o == 48'h1234_DEAD_BEEF, "mac_addr_o aggregate = 0x1234_DEADBEEF");
+        end
+
+        // TC12: HASH_TABLE_LOW/HIGH write-read + output port aggregation
+        begin
+            logic [31:0] rdata;
+            // Reset 后 hash_table_o 应为 0
+            check("TC12", hash_table_o == 64'h0, "hash_table_o = 0 after reset");
+            // 写 HASH_TABLE_LOW = 0x1122_3344
+            bus_write(ADDR_HASH_TABLE_LOW, 32'h1122_3344);
+            bus_read(ADDR_HASH_TABLE_LOW, rdata);
+            check("TC12", rdata == 32'h1122_3344, "HASH_TABLE_LOW R/W round-trip");
+            // 写 HASH_TABLE_HIGH = 0x5566_7788
+            bus_write(ADDR_HASH_TABLE_HIGH, 32'h5566_7788);
+            bus_read(ADDR_HASH_TABLE_HIGH, rdata);
+            check("TC12", rdata == 32'h5566_7788, "HASH_TABLE_HIGH R/W round-trip");
+            // hash_table_o 应聚合为 {HASH_TABLE_HIGH, HASH_TABLE_LOW}
+            check("TC12", hash_table_o == 64'h5566_7788_1122_3344, "hash_table_o aggregate = 0x55667788_11223344");
+        end
+
+        // TC13: MAC_ADDR_HIGH 高 16 位保留位忽略写入 (只保留 [15:0])
+        begin
+            logic [31:0] rdata;
+            bus_write(ADDR_MAC_ADDR_HIGH, 32'hFFFF_5678);
+            bus_read(ADDR_MAC_ADDR_HIGH, rdata);
+            // 高 16 位写入应被屏蔽 (保留位读为 0)
+            check("TC13", rdata == 32'h0000_5678, "MAC_ADDR_HIGH upper 16 bits masked");
+            // mac_addr_o 高 16 位应为 0x5678
+            check("TC13", mac_addr_o[47:32] == 16'h5678, "mac_addr_o[47:32] = 0x5678");
+        end
+
+        // TC14: MAC 区域地址译码互斥 (不污染其他区域)
+        //   MI-059-C3d / LL-R-017: 验证写 MAC 区域不影响 PCS 区域
+        //   (曾因 TB 竞争条件导致误写, 已在 bus_write/bus_read 加 #1 修复)
+        begin
+            logic [31:0] rdata;
+            bus_write(ADDR_PCS_CTRL, 32'h0);
+            bus_write(ADDR_MAC_ADDR_LOW, 32'hCAFE_BABE);
+            bus_read(ADDR_PCS_CTRL, rdata);
+            check("TC14", rdata == 32'h0, "PCS_CTRL unaffected by MAC write");
         end
 
         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);

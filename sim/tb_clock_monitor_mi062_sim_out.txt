@@ -1,0 +1,37 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_clock_monitor_mi062_snap/xsim_script.tcl
+# xsim {tb_clock_monitor_mi062_snap} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+
+=== SC-1: Normal operation ===
+[PASS] SC-1: xgmii_clk not lost
+[PASS] SC-1: pcs_clk not lost
+
+=== SC-2: xgmii_clk loss ===
+[PASS] SC-2: xgmii_clk lost detected
+[PASS] SC-2: failsafe triggered
+
+=== SC-3: pcs_clk loss ===
+[PASS] SC-3: pcs_clk lost detected
+[PASS] SC-3: failsafe triggered
+
+=== SC-4: Clock recovery ===
+  clk_lost_o=000 failsafe_o=0
+
+========================================
+  MI-062-F tb_clock_monitor SUMMARY
+  PASS: 6 / FAIL: 0
+========================================
+  RESULT: PASS
+========================================
+$finish called at time : 36895 ns : File "C:/work/MAC_10G/sim/tb_clock_monitor_mi062.sv" Line 95
+exit
+INFO: [Common 17-206] Exiting xsim at Mon Aug 24 10:51:49 2026...
+

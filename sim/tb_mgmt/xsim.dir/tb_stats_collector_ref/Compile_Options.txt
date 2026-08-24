@@ -1,0 +1,1 @@
+-debug "typical" -timescale "1ns/1ps" -snapshot "tb_stats_collector_ref" "xil_defaultlib.tb_stats_collector" 

@@ -1,0 +1,41 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Sun Aug 23 11:12:43 2026
+# Process ID: 2580
+# Current directory: C:/work/MAC_10G/sim/mi061_work
+# Command line: xsim.exe -mode tcl -source {xsim.dir/phy_mi061/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/sim/mi061_work/xsim.log
+# Journal file: C:/work/MAC_10G/sim/mi061_work\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/phy_mi061/xsim_script.tcl
+# xsim {phy_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+TC1: Instance check
+  -> PASS
+TC2: Reset defaults
+  -> PASS
+TC3: rx_ready_o assertion
+  -> PASS
+TC4: MAC->XGMII TX path SDR->DDR
+  -> PASS
+TC5: XGMII->MAC RX path DDR->SDR
+  -> PASS
+TC6: txc 4ÿÿ’8 mapping
+  -> PASS
+TC7: Idle no-data tx_valid_o clear
+  -> PASS
+TC8: Back-to-back valid windows
+  -> PASS
+TC9: ctrl pattern 0xFF/0x00/0x55
+  -> PASS
+TC10: Recovery after reset
+  -> PASS
+phy_adapt_10g_tb Summary: 10 PASS / 0 FAIL
+ALL TESTS PASSED
+$finish called at time : 1052801 ns : File "C:/work/MAC_10G/sim/phy_adapt_10g_tb/phy_adapt_10g_tb.sv" Line 184
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 11:12:45 2026...

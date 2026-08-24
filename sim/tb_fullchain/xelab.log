@@ -1,0 +1,43 @@
+Vivado Simulator 2020.2
+Copyright 1986-1999, 2001-2020 Xilinx, Inc. All Rights Reserved.
+Running: C:/Xilinx/Vivado/2020.2/bin/unwrapped/win64.o/xelab.exe -debug typical -timescale 1ns/1ps -snapshot tb_fullchain xil_defaultlib.tb_mac_10g_fullchain 
+Multi-threading is on. Using 14 slave threads.
+Starting static elaboration
+Pass Through NonSizing Optimizer
+Completed static elaboration
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv" Line 155 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv" Line 159 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pma/pma_gtys_wrapper.sv" Line 163 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 203 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 204 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 205 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 206 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 207 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 208 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_enc.sv" Line 209 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 180 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 181 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 182 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 183 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 184 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 185 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_block_sync.sv" Line 186 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 186 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 187 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 188 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 189 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 190 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 191 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+WARNING: [XSIM 43-4127] File "C:/work/MAC_10G/rtl/pcs/pcs_64b66b_dec.sv" Line 192 : The "System Verilog Cover" is not supported yet for simulation. The statement will be ignored.
+Starting simulation data flow analysis
+Completed simulation data flow analysis
+Time Resolution for simulation is 1ps
+Compiling module xil_defaultlib.pma_reset_controller(PLL_TIMEOUT...
+Compiling module xil_defaultlib.pma_gtys_wrapper(DATA_WIDTH=66)
+Compiling module xil_defaultlib.pma_loopback_mux(DATA_WIDTH=66)
+Compiling module xil_defaultlib.pma_link_monitor_default
+Compiling module xil_defaultlib.pcs_64b66b_enc
+Compiling module xil_defaultlib.pcs_block_sync
+Compiling module xil_defaultlib.pcs_64b66b_dec
+Compiling module xil_defaultlib.tb_mac_10g_fullchain
+Built simulation snapshot tb_fullchain

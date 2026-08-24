@@ -17,14 +17,14 @@
 // - PM-ISS-02: Add ports axis_tready_i, rx_runt_cnt_o, rx_jabber_cnt_o, rx_fcs_err_cnt_o, rx_good_cnt_o
 //=============================================================================
 
-`timescale 1ns / 1ps
-
 import mac_10g_pkg::*;
 
 module rx_engine_10g #(
     parameter int DATA_WIDTH        = 64,
     parameter int MIN_FRAME_LEN     = 64,
-    parameter int CRC_MAGIC         = 32'h6904BB59
+    // MI-061-B3 / CRT-201: 残差魔数修正 0x6904BB59→0xC704DD7B (= pkg CRC32_MAGIC)
+    //   独立参考实现证实: M + FCS(大端补码序) 残差恒为 0xC704DD7B
+    parameter int CRC_MAGIC         = 32'hC704DD7B
 ) (
     input  logic                     clk,
     input  logic                     rst_n,
@@ -32,7 +32,7 @@ module rx_engine_10g #(
     input  logic [7:0]               xgmii_rxc_i,
     input  logic                     xgmii_rx_valid_i,
     output logic [DATA_WIDTH-1:0]    axis_tdata_o,
-    output logic [7:0]               axis_tkeep_o,
+    (* DONT_TOUCH = "true" *) output logic [7:0]               axis_tkeep_o,
     output logic                     axis_tvalid_o,
     output logic                     axis_tlast_o,
     output logic                     axis_tuser_o,
@@ -49,7 +49,10 @@ module rx_engine_10g #(
     output logic [31:0]              rx_runt_cnt_o,
     output logic [31:0]              rx_jabber_cnt_o,
     output logic [31:0]              rx_fcs_err_cnt_o,
-    output logic [31:0]              rx_good_cnt_o
+    output logic [31:0]              rx_good_cnt_o,
+    // MI-061-B1 / CRT-201: IEEE 802.3x PAUSE 帧检测 (原 mac_core 恒接 0, 检测缺失)
+    output logic                     rx_pause_req_o,     // 单拍脉冲
+    output logic [15:0]              rx_pause_quanta_o   // pause_time 字段
 );
 
     typedef enum logic [2:0] {
@@ -68,10 +71,25 @@ module rx_engine_10g #(
     logic        pre_valid;
 
     //=========================================================================
+    // MI-061-B1 / CRT-201: IEEE 802.3x PAUSE 帧检测
+    //   帧格式: DA=01:80:C2:00:00:01, EtherType=0x8808 (bytes12-13),
+    //           Opcode=0x0001 (bytes14-15), pause_time (bytes16-17)
+    //   检测: 第一拍 DA 匹配 + 第二拍 Type/Opcode 匹配 → 第三拍发脉冲 + quanta
+    //   (原实现 PAUSE 检测整体缺失, mac_core flow_ctrl 恒接 0)
+    //=========================================================================
+    logic pause_da_match;    // 第一拍 DA=01-80-C2-00-00-01
+    logic pause_pending;     // 第二拍 Type/Opcode 已匹配
+    localparam logic [47:0] PAUSE_DA = 48'h0100_00C2_8001; // lane 序 (byte5..byte0)
+
+    //=========================================================================
     // SVA Assertions (Phase 1 audit AS-01~07)
+    //   MI-061-B3 / CRT-201: as_01/as_05/as_07 语义对齐 MI-055 行为
+    //   (MI-055 在 ST_CHECK/ST_DROP 末拍输出空 last beat: tvalid=1, tlast=1,
+    //    busy=0 — 原 as_01/as_07 要求 tvalid→busy 与 CHECK∈busy 集合过时;
+    //    as_05 帧计数在进入 ST_CHECK 拍同拍更新, |=> 检查错位一拍)
     //=========================================================================
     as_01: assert property(@(posedge clk) disable iff(!rst_n)
-        axis_tvalid_o |-> rx_busy_o);
+        axis_tvalid_o |-> (rx_busy_o || axis_tlast_o));
     as_02: assert property(@(posedge clk) disable iff(!rst_n)
         axis_tlast_o |-> axis_tvalid_o);
     as_03: assert property(@(posedge clk) disable iff(!rst_n)
@@ -79,11 +97,11 @@ module rx_engine_10g #(
     as_04: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> !axis_tvalid_o);
     as_05: assert property(@(posedge clk) disable iff(!rst_n)
-        (state == ST_CHECK) |=> $past(rx_frame_cnt_o)+1 == rx_frame_cnt_o);
+        (state == ST_CHECK) |-> rx_frame_cnt_o == $past(rx_frame_cnt_o) + 1);
     as_06: assert property(@(posedge clk) disable iff(!rst_n)
         (state == ST_IDLE) |-> (crc_reg == 32'hFFFFFFFF));
     as_07: assert property(@(posedge clk) disable iff(!rst_n)
-        (state inside {ST_PREAMBLE, ST_DATA, ST_CHECK, ST_DROP}) |-> rx_busy_o);
+        (state inside {ST_PREAMBLE, ST_DATA}) |-> rx_busy_o);
 
     // CRC32 functions imported from mac_10g_pkg (QA-STYLE-01 fix)
 
@@ -109,6 +127,11 @@ module rx_engine_10g #(
             axis_tuser_o   <= 0;
             crc_reg        <= 32'hFFFFFFFF;
             pre_valid      <= 1'b0;
+            // MI-061-B1: PAUSE 检测状态复位
+            pause_da_match <= 1'b0;
+            pause_pending  <= 1'b0;
+            rx_pause_req_o <= 1'b0;
+            rx_pause_quanta_o <= 16'h0;
         end else begin
             state <= next_state;
 
@@ -126,47 +149,73 @@ module rx_engine_10g #(
                     end
 
                     ST_DATA: begin
-                        rx_busy_o <= 1;
-                        pre_valid <= 1'b0;
-                        if (pre_valid) begin
-                            $display("[DBG-RX-TRANS] %0t: using pre_data=%016h, state=%0d", $time, pre_data, state);
-                            axis_tdata_o  <= pre_data;
-                            axis_tkeep_o  <= pre_keep;
-                            axis_tvalid_o <= 1;
-                            axis_tlast_o  <= 0;
-                            axis_tuser_o  <= 0;
-                            byte_cnt      <= 8;
-                            crc_reg       <= crc64b(32'hFFFFFFFF, pre_data);
-                        end else if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
-                            $display("[DBG-RX-TRANS] %0t: direct rxd=%016h rxc=%02h state=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, state);
-                            // Full or partial data beat: process all 64 bits through CRC
-                            // matching TX engine's crc64b behaviour (partial beats padded with zeros)
-                            axis_tdata_o  <= xgmii_rxd_i;
-                            axis_tkeep_o  <= ~xgmii_rxc_i;
-                            axis_tvalid_o <= 1;
-                            axis_tlast_o  <= 0;
-                            axis_tuser_o  <= 0;
-                            byte_cnt      <= 8;
-                            crc_reg       <= crc64b(32'hFFFFFFFF, xgmii_rxd_i);
-                        end else begin
+                    rx_busy_o <= 1;
+                    pre_valid <= 1'b0;
+                    if (pre_valid) begin
+                        $display("[DBG-RX-TRANS] %0t: using pre_data=%016h, state=%0d", $time, pre_data, state);
+                        // MI-061-B1: 第一拍 DA 捕获 (PAUSE 检测)
+                        pause_da_match <= (pre_data[47:0] == PAUSE_DA);
+                        axis_tdata_o  <= pre_data;
+                        axis_tkeep_o  <= pre_keep;
+                        axis_tvalid_o <= 1;
+                        axis_tlast_o  <= 0;
+                        axis_tuser_o  <= 0;
+                        byte_cnt      <= 8;
+                        // MI-061-B3: keep 感知 CRC (pre_keep: 1=数据 lane)
+                        crc_reg       <= crc64k(32'hFFFFFFFF, pre_data, pre_keep);
+                    end else if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
+                        $display("[DBG-RX-TRANS] %0t: direct rxd=%016h rxc=%02h state=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, state);
+                        // MI-061-B1: 第一拍 DA 捕获 (PAUSE 检测)
+                        pause_da_match <= (xgmii_rxd_i[47:0] == PAUSE_DA);
+                        // MI-061-B3 / CRT-201: keep 感知 CRC — 仅数据 lane (~rxc=1)
+                        //   参与 CRC; 旧实现全 64 位喂入, FCS beat 的 lanes4-7
+                        //   (0x07 idle 字符) 被当作数据污染残差
+                        axis_tdata_o  <= xgmii_rxd_i;
+                        axis_tkeep_o  <= ~xgmii_rxc_i;
+                        axis_tvalid_o <= 1;
+                        axis_tlast_o  <= 0;
+                        axis_tuser_o  <= 0;
+                        byte_cnt      <= 8;
+                        crc_reg       <= crc64k(32'hFFFFFFFF, xgmii_rxd_i, ~xgmii_rxc_i);
+                    end else begin
                             axis_tvalid_o <= 0;
                             byte_cnt      <= 0;
                             crc_reg       <= 32'hFFFFFFFF;
+                            pause_da_match <= 1'b0;
                         end
                     end
 
                     ST_CHECK: begin
-                        axis_tvalid_o  <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
+                        // MI-055 (CRT-106 P0-021): 输出空 last beat 标记帧边界
+                        //   原: tvalid=0, tlast=0 — 帧边界丢失
+                        //   修: tvalid=1, tlast=1, tuser=CRC错误标志 — 标记帧结束
+                        axis_tvalid_o  <= 1;
+                        axis_tlast_o   <= 1;
+                        axis_tuser_o   <= (crc_reg != CRC_MAGIC) ? 1'b1 : 1'b0;
+                        axis_tdata_o   <= '0;
+                        axis_tkeep_o   <= '0;
                         rx_busy_o      <= 0;
                         rx_fcs_err_o   <= (crc_reg != CRC_MAGIC);
                         rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
                         rx_frame_cnt_o <= rx_frame_cnt_o + 1;
                         crc_reg        <= 32'hFFFFFFFF;
+                        // MI-047-D: Frame classification counters
+                        if ((byte_cnt - 4) < MIN_FRAME_LEN) begin
+                            rx_runt_cnt_o    <= rx_runt_cnt_o + 1;
+                        end else if (crc_reg != CRC_MAGIC) begin
+                            rx_fcs_err_cnt_o <= rx_fcs_err_cnt_o + 1;
+                        end else begin
+                            rx_good_cnt_o    <= rx_good_cnt_o + 1;
+                        end
                     end
 
                     ST_DROP: begin
                         axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o <= 0; crc_reg <= 32'hFFFFFFFF;
+                        // MI-047-D: Jabber counter (only if due to size overflow)
+                        if (byte_cnt > max_frame_len_i && !jumbo_enable_i) begin
+                            rx_jabber_cnt_o <= rx_jabber_cnt_o + 1;
+                        end
                     end
 
                     default: ;
@@ -193,27 +242,52 @@ module rx_engine_10g #(
 
                     ST_DATA: begin
                         rx_busy_o <= 1;
+                        // MI-061-B1 / CRT-201: PAUSE 检测 (帧头三拍流水判别)
+                        rx_pause_req_o <= 1'b0;  // 单拍脉冲自恢复
+                        if (byte_cnt == 8 && xgmii_rx_valid_i) begin
+                            // 第二拍 (bytes8-15): Type@bytes12-13, Opcode@bytes14-15
+                            pause_pending <= pause_da_match &&
+                                             (xgmii_rxd_i[47:32] == 16'h0888) &&
+                                             (xgmii_rxd_i[63:48] == 16'h0100);
+                        end else if (byte_cnt == 16 && xgmii_rx_valid_i && pause_pending) begin
+                            // 第三拍 (bytes16-17): pause_time → 单拍脉冲 + quanta
+                            rx_pause_req_o    <= 1'b1;
+                            rx_pause_quanta_o <= {xgmii_rxd_i[7:0], xgmii_rxd_i[15:8]};
+                            pause_pending     <= 1'b0;
+                        end
                         if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
-                            // Full or partial data beat: process all 64 bits through CRC
-                            $display("[DBG-RX-STAB] %0t: rxd=%016h rxc=%02h byte_cnt=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, byte_cnt);
-                            axis_tdata_o  <= xgmii_rxd_i;
-                            axis_tkeep_o  <= ~xgmii_rxc_i;
-                            axis_tvalid_o <= 1;
-                            axis_tlast_o  <= 0;
-                            axis_tuser_o  <= 0;
-                            byte_cnt      <= byte_cnt + 8;
-                            crc_reg       <= crc64b(crc_reg, xgmii_rxd_i);
+                            // MI-061-B1 / CRT-201: FCS 拍识别 — 仅入 CRC, 不转发 AXIS
+                            //   TX FCS 拍格式 (tx_engine ST_FCS): lanes0-3=FCS 数据, lanes4-7
+                            //   =idle 0x07 + txc[7:4]=F。FCS 属于 CRC 校验域的一部分
+                            //   (M+FCS 残差=魔数), 但不属于转发给下游的载荷。
+                            //   原实现将 FCS 4 字节当数据转发, 且依赖 addr_pass 门控
+                            //   "意外"遮挡 — 语义错误。
+                            if ((xgmii_rxc_i[7:4] == 4'hF) && (xgmii_rxc_i[3:0] == 4'h0) &&
+                                (xgmii_rxd_i[63:32] == 32'h0707_0707)) begin
+                                crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
+                                byte_cnt      <= byte_cnt + 8;
+                                axis_tvalid_o <= 1'b0;
+                            end else begin
+                                // MI-061-B3 / CRT-201: keep 感知 CRC — 仅数据 lane 参与
+                                axis_tdata_o  <= xgmii_rxd_i;
+                                axis_tkeep_o  <= ~xgmii_rxc_i;
+                                axis_tvalid_o <= 1;
+                                axis_tlast_o  <= 0;
+                                axis_tuser_o  <= 0;
+                                byte_cnt      <= byte_cnt + 8;
+                                crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
+                            end
                         end else begin
                             axis_tvalid_o <= 0;
                         end
                     end
 
                     ST_CHECK: begin
+                        // MI-055: ST_CHECK 仅持续 1 拍 (next_state=ST_IDLE), 此分支为安全冗余
                         axis_tvalid_o  <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o      <= 0;
                         rx_fcs_err_o   <= (crc_reg != CRC_MAGIC);
                         rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
-                        rx_frame_cnt_o <= rx_frame_cnt_o + 1;
                     end
 
                     ST_DROP: begin

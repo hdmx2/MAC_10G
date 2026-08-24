@@ -5,8 +5,6 @@
 // DD §9.4: link_up/down detection, BER error count, lock loss statistics
 //=============================================================================
 
-`timescale 1ns/1ps
-
 module pma_link_monitor #(
     parameter int LINK_STABLE_CYCLES = 256,
     parameter int LINK_DOWN_CYCLES  = 64

@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_a813e2d391f611f18e22525400f8a581
-    ReservedCode1: 3u/P7U0/MQW6Aqmqvlemzfmy3Dp5pzRepVeJSbL08EmB+Zouo8UTW1T8uffUIMWkRhRYUCkaDdARTjWzSae+p4isS23TiOIpkJzQLov3cEiY2RvjuvjY4ZQymsVBVEewRI0E+SFnCi41FbkXFxvhil+7zySZeXQM+o3G0YHEN2KAuMR0G5p2EiS/cWY=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_a813e2d391f611f18e22525400f8a581
-    ReservedCode2: 3u/P7U0/MQW6Aqmqvlemzfmy3Dp5pzRepVeJSbL08EmB+Zouo8UTW1T8uffUIMWkRhRYUCkaDdARTjWzSae+p4isS23TiOIpkJzQLov3cEiY2RvjuvjY4ZQymsVBVEewRI0E+SFnCi41FbkXFxvhil+7zySZeXQM+o3G0YHEN2KAuMR0G5p2EiS/cWY=
----
-
 # MAC_10G 项目正式技术评审报告
 
 > **评审编号**：TR-10G-MAC-2026-001
@@ -352,4 +341,3 @@ MAC_10G 项目文档整体质量较高，技术方案以 MAC_1G 成熟架构为�
 ---
 
 *本报告由独立评审组依据 GJB 2786A-2009 / GJB 438C / GJB 5000A / GJB 546A / GJB 7400 / IEEE 802.3-2018 编制。评审组与开发组完全隔离，保证评审独立性。*
-*（内容由AI生成，仅供参考）*

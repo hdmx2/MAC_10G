@@ -8,8 +8,6 @@
 //   2. 心跳频率异常：心跳间隔 > hb_thresh_i → hb_warning_o=1
 //   3. 心跳计数：每次 heartbeat 脉冲递增 hb_count_o
 //=============================================================================
-`timescale 1ns / 1ps
-
 module wdt_hb_monitor #(
     parameter DEFAULT_TIMEOUT  = 125000000,
     parameter DEFAULT_HB_THRESH = 100
@@ -72,7 +70,18 @@ module wdt_hb_monitor #(
 
     //=========================================================================
     // Heartbeat interval + warning
+    // MI-051-B 修复: 比较器结果先寄存再驱动 CE, 避免 carry chain 直连 CE 路由失败
     //=========================================================================
+    reg hb_thresh_met;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            hb_thresh_met <= 1'b0;
+        else if (hb_posedge)
+            hb_thresh_met <= 1'b0;
+        else
+            hb_thresh_met <= (hb_interval_cnt >= hb_thresh_i);
+    end
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             hb_interval_cnt <= 32'd0;
@@ -82,7 +91,7 @@ module wdt_hb_monitor #(
             hb_warning      <= 1'b0;
         end else begin
             hb_interval_cnt <= hb_interval_cnt + 32'd1;
-            if (hb_interval_cnt >= hb_thresh_i)
+            if (hb_thresh_met)
                 hb_warning <= 1'b1;
         end
     end
@@ -128,11 +137,12 @@ module wdt_hb_monitor #(
     ) else $error("SVA-03 FAIL: wdt_timeout not cleared after heartbeat");
 
     // SVA-04: hb_warning only asserts when interval >= hb_thresh_i
+    // MI-051-B: 适配 hb_thresh_met 寄存器 (1 cycle delay)
     a_hb_warning_threshold: assert property(
         @(posedge clk) disable iff(!rst_n)
         hb_warning && !$past(hb_warning)
         |->
-        $past(hb_interval_cnt) >= $past(hb_thresh_i)
+        $past(hb_thresh_met)
     ) else $error("SVA-04 FAIL: hb_warning threshold violation");
 
     // SVA-05: hb_warning clears on heartbeat posedge (next cycle)

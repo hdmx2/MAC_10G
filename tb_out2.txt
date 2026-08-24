@@ -1,0 +1,33 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/work.tb_mac_10g_top/xsim_script.tcl
+# xsim {work.tb_mac_10g_top} -autoloadwcfg -tclbatch {run_tb.tcl}
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+source run_tb.tcl
+## run 5 ms
+
+========================================
+TC1: Reset sequen������ assert/de-assert, check stability
+========================================
+Reset de-asserted at t=636800000 ps
+Post-reset stabilization complete
+[PASS] Reset sequence completed, DUT stable
+
+========================================
+TC2: Clock toggling check
+========================================
+[PASS] xgmii_clk toggling OK
+[PASS] pcs_clk toggling OK
+[PASS] s_axi_aclk toggling OK
+
+========================================
+TC3: AXI4-Lite read register 0x000
+========================================
+DEBUG: entering axi_read...DEBUG: axi_read addr=0x000 waiting posedge
+## exit
+INFO: [Common 17-206] Exiting xsim at Wed Aug 12 06:22:13 2026...

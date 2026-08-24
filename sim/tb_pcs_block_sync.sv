@@ -15,7 +15,7 @@ module tb_pcs_block_sync;
     reg  [65:0] rx_block;
     reg         block_valid;
     wire        block_lock;
-    wire [5:0]  sync_offset;
+    wire [6:0]  sync_offset;  // MI-058-C6/P1-017: 6-bit→7-bit
     wire [65:0] aligned_block;
     wire        aligned_valid;
     wire        sh_valid;
@@ -52,12 +52,14 @@ module tb_pcs_block_sync;
     endtask
 
     // 驱动 66-bit 块 (含指定偏移的 SH 模式)
+    // MI-053: 增加 1 拍等待以适配 sh_at_offset_r / aligned_block_r 流水线级
     task drive_block_with_offset(input [65:0] blk, input [5:0] offset);
         rx_block <= blk;
         block_valid <= 1'b1;
         @(posedge clk);
         block_valid <= 1'b0;
-        @(posedge clk);  // 等待 RTL 处理完成 (1 拍寄存器输出)
+        @(posedge clk);  // 流水线级 1: shreg 捕获 + extract_valid_r
+        @(posedge clk);  // 流水线级 2 (MI-053): FSM 评估 + 输出寄存器
     endtask
 
     initial begin

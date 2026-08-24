@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.tb_vlan_tag_10g" -snapshot "vlan_mi061" -debug "typical" -timescale "1ns/1ps" 

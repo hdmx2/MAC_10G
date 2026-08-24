@@ -1,0 +1,1 @@
+-wto "4b1d7ecb3ae14b1cb8c0654b34e2bcba" --incr --debug "typical" --relax --mt "2" -L "xil_defaultlib" -L "uvm" -L "unisims_ver" -L "unimacro_ver" -L "secureip" --snapshot "tb_pcs_pma_tx_cdc_mi058_behav" "xil_defaultlib.tb_pcs_pma_tx_cdc_mi058" "xil_defaultlib.glbl" -log "elaborate.log" 

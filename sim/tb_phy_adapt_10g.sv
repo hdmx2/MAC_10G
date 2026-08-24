@@ -32,8 +32,7 @@ module tb_phy_adapt_10g;
 
     phy_adapt_10g #(
         .DDR_DATA_WIDTH (32), .SDR_DATA_WIDTH (64),
-        .CTRL_WIDTH     (4),  .CTRL_SDR_WIDTH (8),
-        .TX_FIFO_DEPTH  (8),  .RX_FIFO_DEPTH  (8)
+        .CTRL_WIDTH     (4),  .CTRL_SDR_WIDTH (8)
     ) dut (
         .xgmii_clk, .mac_clk, .rst_n,
         .xgmii_txd_o, .xgmii_txc_o,

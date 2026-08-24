@@ -1,0 +1,34 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Thu Aug 13 00:37:50 2026
+# Process ID: 22452
+# Current directory: C:/work/MAC_10G
+# Command line: xsim.exe -mode tcl -source {xsim.dir/c5_bridge_snap/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/xsim.log
+# Journal file: C:/work/MAC_10G\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/c5_bridge_snap/xsim_script.tcl
+# xsim {c5_bridge_snap} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+
+=== TC1: 读 0x00 → 0xDEAD_BEEF ===
+
+=== TC2: 读 0x08 → 0x1234_5678 ===
+
+=== TC3: 连续两次读 ===
+
+=== TC4: 非读期间 ack=0 ===
+
+=== TC5: 复位清零 ===
+
+========================================
+stats_cdc_bridge TB: PASS=8 FAIL=0
+========================================
+ALL TESTS PASSED
+$finish called at time : 445 ns : File "c:/work/MAC_10G/sim/tb_stats_cdc_bridge_mi058c5.sv" Line 160
+exit
+INFO: [Common 17-206] Exiting xsim at Thu Aug 13 00:37:52 2026...

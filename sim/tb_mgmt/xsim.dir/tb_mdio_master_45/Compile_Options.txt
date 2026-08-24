@@ -1,0 +1,1 @@
+-debug "typical" -timescale "1ns/1ps" -snapshot "tb_mdio_master_45" "xil_defaultlib.tb_mdio_master_45" 

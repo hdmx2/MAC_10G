@@ -1,0 +1,47 @@
+#-----------------------------------------------------------
+# xsim v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Thu Aug 13 00:46:49 2026
+# Process ID: 12164
+# Current directory: C:/work/MAC_10G
+# Command line: xsim.exe -mode tcl -source {xsim.dir/mi058c6_snap/xsim_script.tcl}
+# Log file: C:/work/MAC_10G/xsim.log
+# Journal file: C:/work/MAC_10G\xsim.jou
+#-----------------------------------------------------------
+source xsim.dir/mi058c6_snap/xsim_script.tcl
+# xsim {mi058c6_snap} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+
+=== TC-1: P1-017: sync_offset_o width = 7-bit ===
+  [PASS] sync_offset is 7-bit wide
+
+=== TC-2: Reset: block_lock = 0, sync_offset = 0 ===
+  [PASS] block_lock = 0
+  [PASS] sync_offset = 0
+  [PASS] aligned_valid = 0
+
+=== TC-3: P1-017: offset=64 no truncation (force current_offset=64) ===
+  [PASS] block_lock = 1 at offset=64
+  [PASS] sync_offset = 64 (no truncation to 0)
+  [PASS] sync_offset != 0 (old 6-bit truncation)
+
+=== TC-4: P1-017: current_offset range 0-65 (66 positions, 7-bit) ===
+  DEBUG: after 65 invalid, current_offset = 65
+  [PASS] current_offset = 65 after 65 invalid (7-bit needed)
+  [PASS] current_offset reaches 65 (not capped at 63)
+  [PASS] current_offset wraps to 0 after 66 invalid
+
+=== TC-5: Lock Acquisition: 64 valid SH=01 blocks at offset=0 ===
+  [PASS] block_lock = 1
+  [PASS] sync_offset = 0
+
+===========================================
+  MI-058-C6 RESULT: PASS=12  FAIL=0
+===========================================
+RESULT: PASS
+$finish called at time : 1904304 ps : File "C:/work/MAC_10G/sim/tb_pcs_block_sync_mi058c6.sv" Line 164
+exit
+INFO: [Common 17-206] Exiting xsim at Thu Aug 13 00:46:51 2026...

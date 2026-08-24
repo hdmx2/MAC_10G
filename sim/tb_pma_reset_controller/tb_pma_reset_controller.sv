@@ -355,6 +355,10 @@ module tb_pma_reset_controller;
     //--------------------------------------------------------------------------
     // TC-003: PMA_RST minimum pulse duration
     //   Verify that tx_reset/rx_reset stay asserted for at least PMA_RST_PULSE_CYCLES
+    //   MI-061-B4 / CRT-201: 原实现 repeat(10) 后才开始计数, 漏掉 tx_reset 已
+    //     运行的前 ~8 拍 (RTL 实际 32 拍只数到尾部 ~24 拍而误判 FAIL)。
+    //     修复: (1) 先等待 tx_reset 置起再计数; (2) negedge 采样避免 posedge
+    //     NBA 竞争 (LL-R-017), 计数值 = 精确脉宽周期数。
     //--------------------------------------------------------------------------
     task tc_pma_rst_pulse();
         int ok, cnt;
@@ -364,17 +368,25 @@ module tb_pma_reset_controller;
         reset_to_idle();
         gt_pll_locked = 1'b1;
 
-        // Wait for tx_reset assertion
-        repeat(10) @(posedge clk);
-
-        // Count cycles tx_reset is asserted before resetdone
+        // Step 1: 等待 tx_reset 置起 (negedge 采样, 最多 200 拍)
         cnt = 0;
-        while (tx_reset === 1'b1 && cnt < 200) begin
+        while (tx_reset !== 1'b1 && cnt < 200) begin
+            @(negedge clk);
             cnt++;
-            @(posedge clk);
+        end
+        if (tx_reset !== 1'b1) begin
+            $display("  [FAIL] tx_reset never asserted within 200 cycles");
+            ok = 0;
         end
 
-        // Supply resetdone (already released by reach_ready flow)
+        // Step 2: 从置起沿开始计完整脉宽 (negedge 采样)
+        cnt = 0;
+        while (tx_reset === 1'b1 && cnt < 200) begin
+            @(negedge clk);
+            cnt++;
+        end
+
+        // Supply resetdone (per original flow)
         tx_resetdone  = 1'b1;
         rx_resetdone  = 1'b1;
 

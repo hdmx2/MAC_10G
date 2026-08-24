@@ -1,0 +1,71 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 22:57:42 2026
+# Process ID: 17320
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source C:\work\MAC_10G\synth\check_device.tcl -log C:\work\MAC_10G\synth\device_check4.log -journal C:\work\MAC_10G\synth\device_check4.jou
+# Log file: C:/work/MAC_10G/synth/device_check4.log
+# Journal file: C:\work\MAC_10G\synth\device_check4.jou
+#-----------------------------------------------------------
+source {C:\work\MAC_10G\synth\check_device.tcl}
+# open_checkpoint C:/work/MAC_10G/synth/impl_mi057/impl_mi057.runs/synth_1/mac_10g_top.dcp
+Command: open_checkpoint C:/work/MAC_10G/synth/impl_mi057/impl_mi057.runs/synth_1/mac_10g_top.dcp
+
+Starting open_checkpoint Task
+
+Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.020 . Memory (MB): peak = 1126.191 ; gain = 0.000
+INFO: [Device 21-403] Loading part xczu15eg-ffvb1156-2-i
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.033 . Memory (MB): peak = 1640.598 ; gain = 0.000
+INFO: [Netlist 29-17] Analyzing 393 Unisim elements for replacement
+INFO: [Netlist 29-28] Unisim Transformation completed in 0 CPU seconds
+INFO: [Project 1-479] Netlist was created with Vivado 2020.2
+INFO: [Project 1-570] Preparing netlist for logic optimization
+Netlist sorting complete. Time (s): cpu = 00:00:00 ; elapsed = 00:00:00.001 . Memory (MB): peak = 1641.613 ; gain = 0.000
+INFO: [Project 1-111] Unisim Transformation Summary:
+  A total of 104 instances were transformed.
+  IBUF => IBUF (IBUFCTRL, INBUF): 104 instances
+
+INFO: [Project 1-604] Checkpoint was created with Vivado v2020.2 (64-bit) build 3064766
+open_checkpoint: Time (s): cpu = 00:00:07 ; elapsed = 00:00:11 . Memory (MB): peak = 1641.613 ; gain = 515.422
+# set gth_ch [get_sites -quiet -filter "SITE_TYPE == GTHE4_CHANNEL"]
+# set gth_cm [get_sites -quiet -filter "SITE_TYPE == GTHE4_COMMON"]
+# set gty_ch [get_sites -quiet -filter "SITE_TYPE == GTYE4_CHANNEL"]
+# set gty_cm [get_sites -quiet -filter "SITE_TYPE == GTYE4_COMMON"]
+# puts "=== AVAILABLE TRANSCEIVER SITES ==="
+=== AVAILABLE TRANSCEIVER SITES ===
+# puts "GTHE4_CHANNEL: [llength $gth_ch] sites"
+GTHE4_CHANNEL: 28 sites
+# puts "GTHE4_COMMON:  [llength $gth_cm] sites"
+GTHE4_COMMON:  7 sites
+# puts "GTYE4_CHANNEL: [llength $gty_ch] sites"
+GTYE4_CHANNEL: 0 sites
+# puts "GTYE4_COMMON:  [llength $gty_cm] sites"
+GTYE4_COMMON:  0 sites
+# if {[llength $gth_ch] > 0} {
+#     puts "  GTHE4_CHANNEL sample: [lrange $gth_ch 0 7]"
+# }
+  GTHE4_CHANNEL sample: GTHE4_CHANNEL_X0Y14 GTHE4_CHANNEL_X0Y15 GTHE4_CHANNEL_X0Y13 GTHE4_CHANNEL_X0Y12 GTHE4_CHANNEL_X1Y14 GTHE4_CHANNEL_X1Y15 GTHE4_CHANNEL_X1Y13 GTHE4_CHANNEL_X1Y12
+# if {[llength $gth_cm] > 0} {
+#     puts "  GTHE4_COMMON sample:  [lrange $gth_cm 0 3]"
+# }
+  GTHE4_COMMON sample:  GTHE4_COMMON_X0Y3 GTHE4_COMMON_X1Y3 GTHE4_COMMON_X0Y2 GTHE4_COMMON_X1Y2
+# puts ""
+
+# puts "=== GT PRIMITIVES IN NETLIST ==="
+=== GT PRIMITIVES IN NETLIST ===
+# set gtye4_ch_cells [get_cells -hierarchical -quiet -filter "REF_NAME == GTYE4_CHANNEL"]
+# set gtye4_cm_cells [get_cells -hierarchical -quiet -filter "REF_NAME == GTYE4_COMMON"]
+# set gthe4_ch_cells [get_cells -hierarchical -quiet -filter "REF_NAME == GTHE4_CHANNEL"]
+# set gthe4_cm_cells [get_cells -hierarchical -quiet -filter "REF_NAME == GTHE4_COMMON"]
+# puts "GTYE4_CHANNEL cells: [llength $gtye4_ch_cells]"
+GTYE4_CHANNEL cells: 1
+# puts "GTYE4_COMMON cells:  [llength $gtye4_cm_cells]"
+GTYE4_COMMON cells:  1
+# puts "GTHE4_CHANNEL cells: [llength $gthe4_ch_cells]"
+GTHE4_CHANNEL cells: 0
+# puts "GTHE4_COMMON cells:  [llength $gthe4_cm_cells]"
+GTHE4_COMMON cells:  0
+# close_project
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 22:57:57 2026...

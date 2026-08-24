@@ -1,0 +1,48 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_mac_10g_top_integ_snap/xsim_script.tcl
+# xsim {tb_mac_10g_top_integ_snap} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+ERROR: Assertion failed. 
+Time: 209250 ps Started: 209250 ps Scope: /tb_mac_10g_top_integ/dut/u_hs_sync_reset_fsm File: C:/work/MAC_10G/rtl/cdc/cdc_handshake_sync.sv Line:161
+
+Time: 243350 ps Started: 212350 ps Scope: /tb_mac_10g_top_integ/dut/u_hs_sync_reset_fsm File: C:/work/MAC_10G/rtl/cdc/cdc_handshake_sync.sv Line:153
+Error: [cdc_handshake_sync] Handshake not closed within 10 cycles
+Time: 243350 ps  Iteration: 3  Process: /tb_mac_10g_top_integ/dut/u_hs_sync_reset_fsm//tb_mac_10g_top_integ/dut/u_hs_sync_reset_fsm  Scope: tb_mac_10g_top_integ.dut.u_hs_sync_reset_fsm  File: C:/work/MAC_10G/rtl/cdc/cdc_handshake_sync.sv Line: 154
+
+=== SC-1: CDC FIFO backpressure ===
+[PASS] SC-1: TX tvalid deasserted after frame
+[PASS] SC-1: CDC FIFO backpressure handshake completed
+
+=== SC-2: mgmt path (AXI-Lite CSR) ===
+[PASS] SC-2: CSR read returns valid data
+  CSR[0x000] = 0x00000000
+  MDIO_CTRL[0x200] after write 0xCAFE_BABE: rd=0x00000000
+[FAIL] SC-2: CSR write/read back exact match (MDIO_CTRL)
+[PASS] SC-2: mgmt path AXI-Lite CSR access verified
+
+=== SC-3: safety logic coordination ===
+[PASS] SC-3a: thermal alarm/shutdown triggered at 96C
+  thermal_alarm_o=1 thermal_shutdown_o=0
+[PASS] SC-3b: WDT timeout or failsafe triggered (heartbeat lost)
+  wdt_timeout_o=1 failsafe_o=1
+[PASS] SC-3c: tamper alarm triggered on tamper detect
+  tamper_alarm_o=1 sec_fault_o=1 boot_locked_o=1
+[PASS] SC-3: safety logic coordination verified
+
+========================================
+  MI-063-B tb_mac_10g_top_integ SUMMARY (TR-007 P1-09 修复)
+  PASS: 8 / FAIL: 1
+========================================
+  RESULT: FAIL
+========================================
+$finish called at time : 7465 ns : File "C:/work/MAC_10G/sim/tb_mac_10g_top_integ.sv" Line 495
+exit
+INFO: [Common 17-206] Exiting xsim at Mon Aug 24 11:49:49 2026...
+

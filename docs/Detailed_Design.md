@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_c7d0b5b991f211f1bcfc525400e6dd8f
-    ReservedCode1: LfzkYOag2DcgGoyop3+jEGzKTj4zHYMv8/4gKrZGmeF41wy6LJT9o1Ogw09SwHn6/tjF0UpwJqAf2BSxdOTCt80oNfOdVGLNQ7kuF9YKw4AgTVG39fYhAqFCiXLB/68WEtqyX8KVOzbkD6mdD2oGDg3hGQIhcYydc/1zxw59Du6Jl7duVtnH5spzxoM=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_c7d0b5b991f211f1bcfc525400e6dd8f
-    ReservedCode2: LfzkYOag2DcgGoyop3+jEGzKTj4zHYMv8/4gKrZGmeF41wy6LJT9o1Ogw09SwHn6/tjF0UpwJqAf2BSxdOTCt80oNfOdVGLNQ7kuF9YKw4AgTVG39fYhAqFCiXLB/68WEtqyX8KVOzbkD6mdD2oGDg3hGQIhcYydc/1zxw59Du6Jl7duVtnH5spzxoM=
----
-
 # 10G MAC IP 详细设计文档（上篇：PCS/PMA + MAC核心数据通路）
 
 > **文档版本**: v0.1  
@@ -4123,11 +4112,37 @@ xgmii_rstn: ----------\___________---
 
 ---
 
-### 9.2 pma_gtys_wrapper — GTYE4_CHANNEL 封装
+### 9.2 pma_gtys_wrapper — GTHE4 封装层 (MI-052 重构, MI-057-B GTYE4→GTHE4)
+
+> **MI-057-B 数值回灌 (CRT-103/P0-003 闭环)**: xczu15eg-ffvb1156-2-i 仅有 GTHE4 (28 channel / 7 common), 无 GTYE4 资源。原 MI-052 使用 GTYE4 primitive 导致 DRC UTLZ-1 错误。MI-057-B 全量替换为 GTHE4:
+> - `pma_gtye4_real.sv`: module 名 `pma_gthe4_real`, primitive `GTHE4_CHANNEL`, 串行端口 `GTHTXP/GTHTXN/GTHRXP/GTHRXN`
+> - `pma_qpll_wrapper.sv`: primitive `GTHE4_COMMON` (LL-R-047: GTHE4_COMMON 无 UB* 端口, 用 TCON* 替代)
+> - MI-057-C 实测验证: GTHE4_CHANNEL=1, GTHE4_COMMON=1, DRC UTLZ-1=0, ERRORs=0, Design CW=0, WNS=0.100ns, WHS=0.010ns
 
 #### 9.2.1 功能概述
 
-`pma_gtys_wrapper` 封装 Xilinx GTYE4_CHANNEL hard macro primitive，对外暴露 32-bit @322.265625MHz 并行用户接口。负责 GTY 配置属性参数化、参考时钟 BUFG_GT 例化、复位信号路由与 TX/RX 时钟分发。
+`pma_gtys_wrapper` 是 GTHE4 收发器的**顶层封装层**，通过 `` `ifdef BEHAVIORAL `` 宏在仿真与综合之间切换底层实现 (MI-052-C, LL-R-035):
+
+- **仿真模式** (`` `define BEHAVIORAL ``): 例化 `pma_gtys_behavioral` (LFSR 假数据模型, 无需 secureip license), 扩展端口绑定 0
+- **综合模式** (默认): 例化 `pma_gthe4_real` (GTHE4_CHANNEL 真实 primitive) + `pma_qpll_wrapper` (GTHE4_COMMON QPLL0)
+
+对外暴露 32-bit @322.265625MHz 并行用户接口 (简化接口) 和 GTY serial + QPLL 扩展接口。简化接口与 `pcs_pma_wrapper` 现有连接兼容, 扩展接口在 BEHAVIORAL 模式下忽略。
+
+**MI-052 三模块架构** (MI-057-B 更新为 GTHE4):
+
+```
+pma_gtys_wrapper (封装层, BEHAVIORAL 宏切换)
+├── BEHAVIORAL 模式: pma_gtys_behavioral (仿真, LFSR 假数据)
+└── 综合模式:
+    ├── pma_qpll_wrapper  (GTHE4_COMMON QPLL0 + IBUFDS_GTE4, 共享 gtrefclk_o)
+    └── pma_gthe4_real    (GTHE4_CHANNEL 真实 primitive, 32-bit RAW 模式)
+```
+
+**模块文件**:
+- `rtl/pma/pma_gtys_wrapper.sv` — 封装层 (BEHAVIORAL 宏切换)
+- `rtl/pma/pma_gtys_behavioral.sv` — 仿真行为模型
+- `rtl/pma/pma_gtye4_real.sv` — GTYE4_CHANNEL 真实 primitive 封装 (MI-052-A)
+- `rtl/pma/pma_qpll_wrapper.sv` — GTYE4_COMMON QPLL0 封装 (MI-052-B)
 
 #### 9.2.2 关键线速率与时钟规划
 
@@ -4201,52 +4216,95 @@ xgmii_rstn: ----------\___________---
 | `rx_disperr_o` | out | 4 | RX 8B/10B 差异错误（RAW 模式忽略） |
 | `rx_notintable_o` | out | 4 | RX 8B/10B 未在表中（RAW 模式忽略） |
 
-#### 9.2.4 GTYE4_CHANNEL 关键属性配置
+#### 9.2.4 GTYE4_CHANNEL 关键属性配置 (MI-052-A, LL-R-032)
+
+> **注意**: GTYE4_CHANNEL primitive 端口/参数名以 Vivado 2020.2 `unisim_comp.v` 实际定义为准。`TX8B10BEN`/`RX8B10BEN` 是**端口** (input, 非 parameter), RAW 模式下 8B/10B 相关输出端口 (`TXCHARISK`/`RXDISPERR` 等) 不存在, 输出固定 0。
+
+**pma_gtye4_real.sv 实际使用的 GTYE4_CHANNEL 参数**:
 
 | 属性名 | 值 | 说明 |
 |--------|------|------|
-| `SIM_MODE` | `"FAST"` | 仿真加速模式 |
+| `SIM_MODE` | `"FAST"` | 仿真加速模式 (综合时 Vivado 自动忽略) |
 | `SIM_DEVICE` | `"ULTRASCALE_PLUS"` | 目标器件族 |
-| `CHANNEL_ENABLE` | `1` | 使能该通道 |
-| `TX_ENABLE` | `1` | 使能 TX |
-| `RX_ENABLE` | `1` | 使能 RX |
+| `SIM_RESET_SPEEDUP` | `"TRUE"` | 仿真复位加速 |
 | `TX_DATA_WIDTH` | `32` | TX 内部位宽 |
 | `RX_DATA_WIDTH` | `32` | RX 内部位宽 |
-| `TX_INT_DATA_WIDTH` | `32` | TX 内部接口位宽 |
-| `RX_INT_DATA_WIDTH` | `32` | RX 内部接口位宽 |
-| `TX_OUTCLK_SOURCE` | `"TXOUTCLKPMA"` | TX 输出时钟源 |
-| `RX_OUTCLK_SOURCE` | `"RXOUTCLKPMA"` | RX 输出时钟源 |
-| `TX_USER_DATA_WIDTH` | `32` | TXUSRCLK2 位宽 |
-| `RX_USER_DATA_WIDTH` | `32` | RXUSRCLK2 位宽 |
-| `TX_USRCLK_SOURCE` | `"TXOUTCLK"` | TXUSRCLK 源 |
-| `RX_USRCLK_SOURCE` | `"RXOUTCLK"` | RXUSRCLK 源 |
-| `QPLL_ENABLE` | `1` | 使能 QPLL |
-| `QPLL_REFCLK_DIV` | `1` | QPLL 参考时钟分频比 |
-| `TX8B10BEN` | `0` | 8B/10B 旁路（PCS 层自研 64B/66B） |
-| `RX8B10BEN` | `0` | 8B/10B 旁路 |
+| `TXBUF_EN` | `"TRUE"` | TX 缓冲使能 |
+| `RXBUF_EN` | `"TRUE"` | RX 缓冲使能 |
+| `TXOUT_DIV` | `4` | TX 输出分频器 (QPLL0 VCO / 4 = 322.265625MHz) |
+| `RXOUT_DIV` | `4` | RX 输出分频器 |
+| `TX_XCLK_SEL` | `"TXOUT"` | TX 时钟交叉选择 |
+| `RX_XCLK_SEL` | `"RXDES"` | RX 时钟交叉选择 |
+| `ALIGN_COMMA_WORD` | `2` | Comma 对齐字长 (RAW 模式由 PCS 处理 66B 同步头) |
 
-#### 9.2.5 BUFG_GT 时钟架构
+**关键端口连接** (LL-R-032: 端口名以 unisim_comp.v 为准):
+
+| 端口名 | 方向 | 连接 | 说明 |
+|--------|------|------|------|
+| `GTYTXP`/`GTYTXN` | out | TXP/TXN | GTY TX 差分串行输出 (非 TXP/TXN) |
+| `GTYRXP`/`GTYRXN` | in | RXP/RXN | GTY RX 差分串行输入 |
+| `GTREFCLK0` | in | gtrefclk_i | 参考时钟 (来自 pma_qpll_wrapper 的 IBUFDS_GTE4 输出) |
+| `QPLL0CLK` | in | qpll0_clk_i | QPLL0 输出时钟 (来自 GTYE4_COMMON) |
+| `QPLL0REFCLK` | in | qpll0_refclk_i | QPLL0 参考时钟 |
+| `QPLL0FREQLOCK` | in | qpll0_lock_i | QPLL0 锁定指示 |
+| `GTTXRESET`/`GTRXRESET` | in | tx_reset_i/rx_reset_i | GTY TX/RX 复位 (非 TXRESET/RXRESET) |
+| `TXUSERRDY`/`RXUSERRDY` | in | tx_userrdy_i/rx_userrdy_i | TX/RX user ready |
+| `TX8B10BEN` | in | `1'b0` | 8B/10B 旁路 (端口, 非 parameter; 0=旁路) |
+| `RX8B10BEN` | in | `1'b0` | 8B/10B 旁路 (端口, 非 parameter) |
+| `TXSYSCLKSEL`/`RXSYSCLKSEL` | in | `2'b00` | 选择 QPLL0 |
+| `TXOUTCLKSEL`/`RXOUTCLKSEL` | in | `3'b100` | TXOUTCLKPMA/RXOUTCLKPMA |
+| `RXLPMEN` | in | `1'b1` | LPM 模式 (10G BASE-R 推荐) |
+| `RXBYTEISALIGNED` | out | gty_rxbyteisaligned | RX 字节对齐 |
+| `RXDATAVALID` | out | gty_rxdatavalid | RX 数据有效 (GTY RX 域) |
+| `TXRESETDONE`/`RXRESETDONE` | out | gty_txresetdone/gty_rxresetdone | TX/RX 复位完成 |
+
+**GTYE4_COMMON (QPLL0) 关键参数** (pma_qpll_wrapper.sv, MI-052-B, LL-R-033):
+
+| 参数名 | 值 | 说明 |
+|--------|------|------|
+| `QPLL0_FBDIV` | `66` | 反馈分频 (322.265625M × 66 / 2 = 10.6266G VCO) |
+| `AEN_QPLL0_FBDIV` | `1'b1` | 使能 QPLL0 (非 QPLL0_ENABLE, LL-R-033) |
+| `QPLL0_REFCLK_DIV` | `1` | 参考时钟不分频 |
+| `QPLL0_LOCK_CFG` | `16'h01E8` | 锁定检测配置 |
+| `QPLL0_CP` | `10'b0000011111` | Charge Pump (UG580 推荐值) |
+| `QPLL0_LPF` | `10'b1011111111` | Loop Filter (UG580 推荐值) |
+| `QPLL0_CFG0` | `16'h391C` | QPLL0 配置寄存器 0 |
+| `QPLL0CLKOUT_RATE` | `"FULL"` | QPLL0 输出速率 |
+
+#### 9.2.5 时钟架构 (MI-052-G, LL-R-034: IBUFDS_GTE4 共享)
 
 ```
-                   GTYE4_CHANNEL
-  GTREFCLKP ────► GTREFCLK0  ┌──────────┐
-  GTREFCLKN ────►            │  QPLL0   │──► TXPLLCLK (TX PMA 时钟)
-                              └──────────┘    RXPLLCLK (RX PMA 时钟)
-                              
-  TXOUTCLK ──► BUFG_GT ──► txusrclk2 (322.265625 MHz)
-  RXOUTCLK ──► BUFG_GT ──► rxusrclk2 (322.265625 MHz)
-  GTREFCLK ──► BUFG_GT ──► gtrefclk (分发后参考时钟)
+                         pma_qpll_wrapper
+  GTREFCLKP ──► IBUFDS_GTE4 ──► gtrefclk_int ──┬──► GTYE4_COMMON.GTREFCLK00 (QPLL0 参考)
+  GTREFCLKN                                    └──► gtrefclk_o (共享输出)
+                                                    │
+                                                    ▼
+                                              pma_gtye4_real
+                                              GTYE4_CHANNEL.GTREFCLK0
+                                                    │
+                              ┌──────────┐          │
+                              │  QPLL0   │──► QPLL0OUTCLK  ──► GTYE4_CHANNEL.QPLL0CLK
+                              └──────────┘   QPLL0OUTREFCLK ──► GTYE4_CHANNEL.QPLL0REFCLK
+                                             QPLL0LOCK       ──► GTYE4_CHANNEL.QPLL0FREQLOCK
+
+  TXOUTCLK ──► BUFG_GT (顶层) ──► txusrclk2 (322.265625 MHz) ──► GTYE4_CHANNEL.TXUSRCLK/TXUSRCLK2
+  RXOUTCLK ──► BUFG_GT (顶层) ──► rxusrclk2 (322.265625 MHz) ──► GTYE4_CHANNEL.RXUSRCLK/RXUSRCLK2
 ```
 
-每个 BUFG_GT 实例化需标注 `(* DONT_TOUCH = "TRUE" *)` 属性，防止综合优化移除。
+> **MI-052-G 关键设计 (LL-R-034)**: `gt_refclk_p/n` 仅允许连接 IBUFDS_GTE4, 不可直接接 FDC 寄存器。IBUFDS_GTE4 在 `pma_qpll_wrapper` 中**单一例化**, 输出 `gtrefclk_int` 通过 `gtrefclk_o` 共享给 `pma_gtye4_real` 的 `GTREFCLK0` 端口, 避免重复缓冲。顶层 `u_rst_gt_ref` 模块已移除 (GTY 复位由 `pma_reset_controller` 通过 `GTTXRESET`/`GTRXRESET` 处理, 不需要参考时钟域复位同步)。
+
+每个 BUFG_GT 实例化需标注 `(* DONT_TOUCH = "TRUE" *)` 属性，防止综合优化移除。`pma_gtye4_real` 内部的 `TXOUTCLK`/`RXOUTCLK` 信号也需标注 `DONT_TOUCH` 防止优化。
 
 #### 9.2.6 设计要点
 
-1. **复位路由**：`tx_reset_i` / `rx_reset_i` 直接连接 GTYE4_CHANNEL 的 `TXRESET` / `RXRESET` 端口。`tx_userrdy_i` / `rx_userrdy_i` 直接连接 `TXUSERRDY` / `RXUSERRDY`。复位控制器与 GTY Wrapper 间为同步信号，需在 `pcs_clk` 域中传递。
-2. **跨时钟域**：`rx_data_valid_o`（来自 GTY RX 恢复时钟域）→ `rx_valid_o`（pcs_clk 域）需经 2 级同步器并标注 `(* ASYNC_REG = "TRUE" *)`。
+1. **复位路由 (LL-R-032)**：`tx_reset_i` / `rx_reset_i` 直接连接 GTYE4_CHANNEL 的 `GTTXRESET` / `GTRXRESET` 端口 (非 `TXRESET`/`RXRESET`)。`tx_userrdy_i` / `rx_userrdy_i` 直接连接 `TXUSERRDY` / `RXUSERRDY`。复位控制器与 GTY Wrapper 间为同步信号，需在 `pcs_clk` 域中传递。
+2. **跨时钟域**：`rx_data_valid_o`（来自 GTY RX 恢复时钟域）→ `rx_valid_o`（pcs_clk 域）需经 2 级同步器并标注 `(* ASYNC_REG = "TRUE" *)`。`pma_gtye4_real` 内部使用 `rx_data_valid_meta` / `rx_data_valid_sync` 两级同步链。
 3. **LOOPBACK 映射**：`loopback_i[2:0]` 直接连接 GTYE4_CHANNEL `LOOPBACK[2:0]`，由 `pma_loopback_mux` 控制。
-4. **仿真模型**：GTYE4_CHANNEL UNISIM 仿真模型在 `SIM_MODE="FAST"` 下旁路大部分模拟行为，可直接收发数据。TB 需例化 GTYE4_CHANNEL secureip 模型。
-5. **XDC 约束**：必须包含 `create_clock` 定义 `GTREFCLK` 周期约束、`set_clock_groups -asynchronous` 声明 TXUSRCLK2 与 RXUSRCLK2 异步关系、`ASYNC_REG` 属性标注跨时钟域同步链。
+4. **仿真/综合切换 (MI-052-C, LL-R-035)**：通过 `` `ifdef BEHAVIORAL `` 宏切换仿真行为模型 (`pma_gtys_behavioral`) 与真实 primitive (`pma_gtye4_real` + `pma_qpll_wrapper`)。综合脚本不加 BEHAVIORAL 宏, TB 编译时加。扩展端口在 BEHAVIORAL 模式下绑定 0。
+5. **IBUFDS_GTE4 共享 (MI-052-G, LL-R-034)**：IBUFDS_GTE4 在 `pma_qpll_wrapper` 中单一例化, 输出通过 `gtrefclk_o` 共享给 `pma_gtye4_real`。`gt_refclk_p/n` 不可直接接 FDC 寄存器, 顶层 `u_rst_gt_ref` 已移除。
+6. **QPLL0 使能 (MI-052-B, LL-R-033)**：GTYE4_COMMON 使用 `AEN_QPLL0_FBDIV` 使能 QPLL0 (非 `QPLL0_ENABLE`)。`QPLL0_FBDIV` (参数) 与 `QPLL0FBDIV` (端口) 需配置一致值 (66)。
+7. **XDC 约束**：必须包含 `create_clock` 定义 `GTREFCLK` 周期约束、`set_clock_groups -asynchronous` 声明 TXUSRCLK2 与 RXUSRCLK2 异步关系、`ASYNC_REG` 属性标注跨时钟域同步链。MI-052-G 后 `cdc_timing.xdc` 中 `u_rst_gt_ref` 相关约束已移除。
+8. **DONT_TOUCH 防优化**：`pma_gtye4_real` 内部的 `TXOUTCLK`/`RXOUTCLK` 信号和 `pma_qpll_wrapper` 内部的 QPLL0 输出信号需标注 `(* DONT_TOUCH = "TRUE" *)`, 防止综合优化移除 primitive 互连。
 
 ---
 
@@ -4664,4 +4722,3 @@ if (capture_req):
 ---
 
 *文档结束 — 10G MAC IP 详细设计文档（全篇）*
-*（内容由AI生成，仅供参考）*

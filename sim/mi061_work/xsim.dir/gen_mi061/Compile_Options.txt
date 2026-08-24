@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.tb_crc32_gen_10g" -snapshot "gen_mi061" -debug "typical" -timescale "1ns/1ps" 

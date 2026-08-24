@@ -1,0 +1,62 @@
+#-----------------------------------------------------------
+# Vivado v2020.2 (64-bit)
+# SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+# IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+# Start of session at: Wed Aug 12 17:59:33 2026
+# Process ID: 21872
+# Current directory: C:/work/MAC_10G
+# Command line: vivado.exe -mode batch -source c:\work\MAC_10G\sim\run_impl_mi051.tcl -log c:\work\MAC_10G\synth\reports\impl_mi051\vivado_impl.log -journal c:\work\MAC_10G\synth\reports\impl_mi051\vivado_impl.jou
+# Log file: c:/work/MAC_10G/synth/reports/impl_mi051/vivado_impl.log
+# Journal file: c:\work\MAC_10G\synth\reports\impl_mi051\vivado_impl.jou
+#-----------------------------------------------------------
+CRITICAL WARNING: [Common 17-741] No write access right to the local Tcl store at 'C'. XilinxTclStore is reverted to the installation area. If you want to use local Tcl Store, please change the access right and relaunch Vivado.
+source {c:\work\MAC_10G\sim\run_impl_mi051.tcl}
+# set proj_name    "impl_mi051"
+# set proj_dir     "C:/work/MAC_10G/synth/impl_mi051"
+# set part         "xczu15eg-ffvb1156-2-i"
+# set top_module   "mac_10g_top"
+# set report_dir   "C:/work/MAC_10G/synth/reports/impl_mi051"
+# set rtl_dir      "C:/work/MAC_10G/rtl"
+# file mkdir $report_dir
+# if {[file exists $proj_dir]} {
+#     file delete -force $proj_dir
+# }
+# create_project $proj_name $proj_dir -part $part -force
+# set_property target_language Verilog [current_project]
+# set_property source_mgmt_mode DisplayOnly [current_project]
+# set pkg_files [glob -nocomplain $rtl_dir/mac/mac_10g_pkg.sv]
+# set rtl_files [glob -nocomplain \
+#     $rtl_dir/mac/*.sv \
+#     $rtl_dir/cdc/*.sv \
+#     $rtl_dir/interface/*.sv \
+#     $rtl_dir/mgmt/*.sv \
+#     $rtl_dir/pcs/*.sv \
+#     $rtl_dir/pma/*.sv \
+#     $rtl_dir/top/*.sv \
+# ]
+# array set pkg_set {}
+# foreach f $pkg_files { set pkg_set([file normalize $f]) 1 }
+# set filtered_rtl {}
+# foreach f $rtl_files {
+#     if {![info exists pkg_set([file normalize $f])]} {
+#         lappend filtered_rtl $f
+#     }
+# }
+# add_files -fileset sources_1 -norecurse $pkg_files
+# add_files -fileset sources_1 -norecurse $filtered_rtl
+# set xdc_files [glob -nocomplain C:/work/MAC_10G/constraints/*.xdc]
+# if {[llength $xdc_files] > 0} {
+#     add_files -fileset constrs_1 -norecurse $xdc_files
+# }
+# set_property top $top_module [current_fileset]
+# update_compile_order -fileset sources_1
+CRITICAL WARNING: [filemgmt 20-742] The top module "mac_10g_top" specified for this project can not be validated. The current project is using automatic hierarchy update mode, and hence a new suitable replacement top will be automatically selected. If this is not desired, please change the hierarchy update mode to one of the manual compile order modes first, and then set top to any desired value.
+Resolution: To switch to manual update order go to the Sources view, right-click on any node in the hierarchy and in the context menu select: 'Hierarchy Update' option 'No Update' or run the following Tcl Command: set_property source_mgmt_mode None [current_project] (which is the Manual Compile Order mode).
+CRITICAL WARNING: [filemgmt 20-730] Could not find a top module in the fileset sources_1.
+Resolution: With the gui up, review the source files in the Sources window. Use Add Sources to add any needed sources. If the files are disabled, enable them. You can also select the file and choose Set Used In from the pop-up menu. Review if they are being used at the proper points of the flow.
+# set_property strategy Flow_PerfOptimized_high [get_runs synth_1]
+# set_property strategy Performance_Explore [get_runs impl_1]
+# set_property STEPS.OPT_DESIGN.ARGS.DIRECTIVE Explore [get_runs impl_1]
+# set_property STEPS.PLACE_DESIGN.ARGS.DIRECTIVE ExtraTiming [get_runs impl_1]
+ERROR: [Common 17-110] Invalid property value: ExtraTiming
+INFO: [Common 17-206] Exiting Vivado at Wed Aug 12 17:59:40 2026...

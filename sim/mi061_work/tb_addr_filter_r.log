@@ -1,0 +1,35 @@
+﻿
+****** xsim v2020.2 (64-bit)
+  **** SW Build 3064766 on Wed Nov 18 09:12:45 MST 2020
+  **** IP Build 3064653 on Wed Nov 18 14:17:31 MST 2020
+    ** Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
+
+source xsim.dir/tb_addr_filter_10g_mi061/xsim_script.tcl
+# xsim {tb_addr_filter_10g_mi061} -autoloadwcfg -runall
+Vivado Simulator 2020.2
+Time resolution is 1 ps
+run -all
+=== ADDR_FILTER_10G Testbench ===
+TDD target: GREEN — all 11 tests must PASS
+
+[PASS] T01: Unicast exact match: pass=1 hit=1 type=00 (exp 1/1/00)
+[PASS] T02: Unicast miss: pass=0 hit=0 type=00 (exp 0/0/00)
+[PASS] T03: Multicast hash hit: pass=1 hit=1 type=01 (exp 1/1/01)
+[PASS] T04: Multicast hash miss: pass=0 hit=0 type=00 (exp 0/0/00)
+[PASS] T05: Broadcast hit: pass=1 hit=1 type=10 (exp 1/1/10)
+[PASS] T06: Broadcast disabled: pass=0 hit=0 type=00 (exp 0/0/00)
+[PASS] T07: Promiscuous unicast: pass=1 hit=0 type=00 (exp 1/0/00)
+[PASS] T07b: Promiscuous multicast: pass=1 hit=0 type=01 (exp 1/0/01)
+[PASS] T07c: Promiscuous broadcast: pass=1 hit=0 type=10 (exp 1/0/10)
+[PASS] T08: rx_enable_i=0 blocks frame
+[PASS] T09: unicast_en_i=0 blocks unicast: pass=0 hit=0 type=00 (exp 0/0/00)
+[PASS] T10: multicast_en_i=0 blocks multicast: pass=0 hit=0 type=00 (exp 0/0/00)
+[PASS] T11a: B2B frame1 hit: pass=1 hit=1 type=00 (exp 1/1/00)
+[PASS] T11b: B2B frame2 miss: pass=0 hit=0 type=00 (exp 0/0/00)
+
+=== Summary: 14 tests, 14 PASS, 0 FAIL ===
+RESULT: PASS
+$finish called at time : 617600 ps : File "C:/work/MAC_10G/sim/tb_addr_filter_10g.sv" Line 105
+exit
+INFO: [Common 17-206] Exiting xsim at Sun Aug 23 12:01:28 2026...
+

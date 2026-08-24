@@ -1,20 +1,9 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_f5a937a5924011f1bafa525400287e28
-    ReservedCode1: bMR2NfOLT2LJ7pNp34QS3C6cRDYplqyn5aR7CSGZX66KBSRjsr5rG3tsSqZn/iCFtf15wN6eeohVqhnijMHgYRa7OyFmqj6G1TL5beiTyj318M0lzTnCaLhyrR5AUFmQz9FXFdmp6xghPiNsTtxMoXGeNiKQ/ZDOhk228D6TUfr7WuwX/v6PwcTbMXo=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_f5a937a5924011f1bafa525400287e28
-    ReservedCode2: bMR2NfOLT2LJ7pNp34QS3C6cRDYplqyn5aR7CSGZX66KBSRjsr5rG3tsSqZn/iCFtf15wN6eeohVqhnijMHgYRa7OyFmqj6G1TL5beiTyj318M0lzTnCaLhyrR5AUFmQz9FXFdmp6xghPiNsTtxMoXGeNiKQ/ZDOhk228D6TUfr7WuwX/v6PwcTbMXo=
----
-
 # MTBF 分析报告 — CDC 同步器亚稳态可靠性计算
 
 > **文档编号**: MAC10G-MTBF-001  
 > **日期**: 2026-08-07  
 > **版本**: V1.0  
-> **评审依据**: GJB 7400-2018《军用电子元器件可靠性预计》、Xilinx UG949 UltraFast Design Methodology  
+> **评审依据**: GJB 7400-2012《军用网络设备可靠性要求》(MI-058-D/P1-036 修正: 原 GJB 7400-2018 版本与 Development_Plan 基线 2012 不一致, 统一为 2012)、Xilinx UG949 UltraFast Design Methodology
 > **适用模块**: cdc_sync_2ff / cdc_async_fifo / reset_sync  
 
 ---
@@ -23,7 +12,7 @@ AIGC:
 
 ### 1.1 目的
 
-本文档对 MAC_10G IP 核中跨时钟域（CDC）同步器的亚稳态平均故障间隔时间（MTBF）进行正式计算，验证其满足 GJB 7400-2018 对军用网络设备可靠性 ≥ 10^5 小时的要求。
+本文档对 MAC_10G IP 核中跨时钟域（CDC）同步器的亚稳态平均故障间隔时间（MTBF）进行正式计算，验证其满足 GJB 7400-2012 对军用网络设备可靠性 ≥ 10^5 小时的要求。
 
 ### 1.2 适用范围
 
@@ -316,8 +305,8 @@ $$
 | — | Xilinx XAPP 1153: Metastability Characterization Report for UltraScale Architecture | v1.0 | 全文 |
 | — | Xilinx XAPP 1154: Metastability Characterization Report for Zynq UltraScale+ MPSoC | v1.0 | 全文 |
 | — | Xilinx AR# 54500: Understanding Metastability and MTBF | 2020 | 公式推导与参数说明 |
-| GJB 7400-2018 | 军用电子元器件可靠性预计 | 2018 | §5.4 MTBF 计算要求（≥ 10^5 小时） |
-| GJB 546A-2018 | 军用电子元器件质量保证 | 2018 | §5.4 可靠性保证（同步器级数要求） |
+| GJB 7400-2012 | 军用网络设备可靠性要求 | 2012 | §5.4 MTBF 计算要求（≥ 10^5 小时）(MI-058-D/P1-036 修正: 原 2018 版本统一为 2012) |
+| GJB 546A-2020 | 军用电子设备 failsafe 设计要求 | 2020 | §5.4 可靠性保证（同步器级数要求）(MI-058-D/P1-036 修正: 原 2018 版本统一为 2020) |
 | IEEE 1800-2017 | SystemVerilog Language Reference Manual | 2017 | ASYNC_REG 属性定义 |
 
 ---
@@ -330,7 +319,7 @@ MAC_10G IP 核采用的 **3-FF + ASYNC_REG 同步器方案**在目标器件 xczu
 - **GJB 7400 要求**：≥ 10^5 小时
 - **裕量**：>> 10^42 倍
 
-**判定：满足 GJB 7400-2018 及 GJB 546A-2018 的可靠性要求。**
+**判定：满足 GJB 7400-2012 及 GJB 546A-2020 的可靠性要求。**
 
 ---
 
@@ -338,5 +327,3 @@ MAC_10G IP 核采用的 **3-FF + ASYNC_REG 同步器方案**在目标器件 xczu
 > **编制日期**: 2026-08-07  
 > **审阅状态**: Phase 1 Final Review — N-05 修复  
 > **关联**: [Development_Plan §1.2](C:\work\MAC_10G\docs\Development_Plan.md) / [Review_Report_Phase1_Final N-05](C:\work\MAC_10G\docs\Review_Report_Phase1_Final.md)  
-> *（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*

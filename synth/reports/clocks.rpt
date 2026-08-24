@@ -1,7 +1,7 @@
 Copyright 1986-2020 Xilinx, Inc. All Rights Reserved.
 -----------------------------------------------------------------------------------------
 | Tool Version      : Vivado v.2020.2 (win64) Build 3064766 Wed Nov 18 09:12:45 MST 2020
-| Date              : Wed Aug 12 06:54:45 2026
+| Date              : Wed Aug 12 15:23:50 2026
 | Host              : SmartBoy running 64-bit major release  (build 9200)
 | Command           : report_clocks -file C:/work/MAC_10G/synth/reports/clocks.rpt
 | Design            : mac_10g_top

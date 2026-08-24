@@ -23,12 +23,17 @@ module pcs_rx_elastic_buffer #(
     localparam ADDR_W = $clog2(FIFO_DEPTH);
     localparam PT_W   = ADDR_W + 1;
 
-    logic [65:0] fifo_mem [0:FIFO_DEPTH-1];
+    (* ram_style = "block" *) logic [65:0] fifo_mem [0:FIFO_DEPTH-1];
 
-    logic [PT_W-1:0] wr_ptr_bin;
-    logic [PT_W-1:0] rd_ptr_bin;
-
-    logic [PT_W-1:0] wr_sync_1, wr_sync_2, wr_ptr_synced;
+    logic [PT_W-1:0] wr_ptr_bin;
+    logic [PT_W-1:0] rd_ptr_bin;
+
+    // MI-054 (CRT-102): 3-FF 同步器 ASYNC_REG 标注
+    //   wr_ptr_bin (wr_clk 域) → wr_sync_1/wr_sync_2/wr_ptr_synced (rd_clk 域)
+    //   ASYNC_REG 防止综合器将同步链寄存器与源域逻辑合并 (GJB 7400 CDC 要求)
+    (* ASYNC_REG = "TRUE" *) logic [PT_W-1:0] wr_sync_1;
+    (* ASYNC_REG = "TRUE" *) logic [PT_W-1:0] wr_sync_2;
+    (* ASYNC_REG = "TRUE" *) logic [PT_W-1:0] wr_ptr_synced;
     logic [7:0] settle_cnt;
 
     // ---- Write domain ----

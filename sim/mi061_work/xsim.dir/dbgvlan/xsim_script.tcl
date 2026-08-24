@@ -1,0 +1,1 @@
+xsim {dbgvlan} -autoloadwcfg -runall

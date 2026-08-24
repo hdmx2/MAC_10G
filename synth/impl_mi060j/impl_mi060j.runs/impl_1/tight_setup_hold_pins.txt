@@ -1,0 +1,19 @@
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+|       Launch Clock       |      Capture Clock       |                                                 Pin                                                      |
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[18]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[19]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[15]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[5]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[13]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[12]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[2]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[10]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[9]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[6]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[1]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[17]/D|
+|                  pcs_clk |                  pcs_clk |                                                                   u_pcs_pma/u_ber_mon/old_entry_reg[16]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[7]/D|
+|                  pcs_clk |                  pcs_clk |                                                                    u_pcs_pma/u_ber_mon/old_entry_reg[0]/D|
++--------------------------+--------------------------+----------------------------------------------------------------------------------------------------------+

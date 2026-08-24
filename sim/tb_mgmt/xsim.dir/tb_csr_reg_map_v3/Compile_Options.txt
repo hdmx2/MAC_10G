@@ -1,0 +1,1 @@
+-debug "typical" -timescale "1ns/1ps" -snapshot "tb_csr_reg_map_v3" "xil_defaultlib.tb_csr_reg_map" 

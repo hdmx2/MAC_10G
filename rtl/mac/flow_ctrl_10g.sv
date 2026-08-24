@@ -14,8 +14,6 @@
 //   CLK = 156.25 MHz    (6.4 ns period)
 //=============================================================================
 
-`timescale 1ns / 1ps
-
 module flow_ctrl_10g (
     input  logic        clk,
     input  logic        rst_n,

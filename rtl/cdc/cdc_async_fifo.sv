@@ -72,18 +72,20 @@ module cdc_async_fifo #(
     //=========================================================================
     logic [DATA_WIDTH-1:0] mem [0:FIFO_DEPTH-1];
 
-    //=========================================================================
-    // 写指针 (二进制 + Gray码)
-    //=========================================================================
-    logic [PTR_WIDTH-1:0] wptr_bin;
-    logic [PTR_WIDTH-1:0] wptr_gray;
-    logic [PTR_WIDTH-1:0] wptr_gray_next;
-
-    //=========================================================================
-    // 读指针 (二进制 + Gray码)
-    //=========================================================================
-    logic [PTR_WIDTH-1:0] rptr_bin;
-    logic [PTR_WIDTH-1:0] rptr_gray;
+    //=========================================================================
+    // 写指针 (二进制 + Gray码)
+    // MI-054: dont_touch 防止综合器将 gray 寄存器吸收进 LUT 形成组合环
+    //=========================================================================
+    (* dont_touch = "true" *) logic [PTR_WIDTH-1:0] wptr_bin;
+    (* dont_touch = "true" *) logic [PTR_WIDTH-1:0] wptr_gray;
+    logic [PTR_WIDTH-1:0] wptr_gray_next;
+
+    //=========================================================================
+    // 读指针 (二进制 + Gray码)
+    // MI-054: dont_touch 防止综合器将 gray 寄存器吸收进 LUT 形成组合环
+    //=========================================================================
+    (* dont_touch = "true" *) logic [PTR_WIDTH-1:0] rptr_bin;
+    (* dont_touch = "true" *) logic [PTR_WIDTH-1:0] rptr_gray;
     logic [PTR_WIDTH-1:0] rptr_gray_next;
 
     //=========================================================================
@@ -92,68 +94,85 @@ module cdc_async_fifo #(
     logic [PTR_WIDTH-1:0] wptr_sync_to_rd;  // 写指针同步到读域
     logic [PTR_WIDTH-1:0] rptr_sync_to_wr;  // 读指针同步到写域
 
+    //=========================================================================
+    // Gray码转换函数
+    //=========================================================================
+    function automatic logic [PTR_WIDTH-1:0] bin2gray(
+        input logic [PTR_WIDTH-1:0] bin
+    );
+        return bin ^ (bin >> 1);
+    endfunction
+
+    function automatic logic [PTR_WIDTH-1:0] gray2bin(
+        input logic [PTR_WIDTH-1:0] gray
+    );
+        logic [PTR_WIDTH-1:0] bin_val;
+        bin_val[PTR_WIDTH-1] = gray[PTR_WIDTH-1];
+        for (int i = PTR_WIDTH-2; i >= 0; i--) begin
+            bin_val[i] = bin_val[i+1] ^ gray[i];
+        end
+        return bin_val;
+    endfunction
+
+    //=========================================================================
+    // 满/空 标志声明 (MI-054: 前置声明, 在指针逻辑之前使用)
+    // full_comb/empty_comb: 组合版, 用于内部指针管理 (防止溢出/下溢)
+    // full_reg/empty_reg: 寄存器版, 用于输出 (打断 LUT 级组合环 + 顶层耦合)
+    //=========================================================================
+    logic full_comb;
+    logic empty_comb;
+    logic full_reg;
+    logic empty_reg;
+
+    //=========================================================================
+    // 写时钟域逻辑
     //=========================================================================
-    // Gray码转换函数
-    //=========================================================================
-    function automatic logic [PTR_WIDTH-1:0] bin2gray(
-        input logic [PTR_WIDTH-1:0] bin
-    );
-        return bin ^ (bin >> 1);
-    endfunction
+    // 写指针 (带异步复位)
+    // MI-054: 使用 full_comb (组合版) 而非 full (寄存器版) 防止溢出
+    always_ff @(posedge wr_clk or negedge wr_rst_n) begin
+        if (!wr_rst_n) begin
+            wptr_bin  <= '0;
+            wptr_gray <= '0;
+        end else begin
+            wptr_gray <= wptr_gray_next;
+            if (wr_en && !full_comb) begin
+                wptr_bin <= wptr_bin + 1'b1;
+            end
+        end
+    end
+
+    // 存储器写入 (无异步复位以允许 BRAM 推理)
+    // MI-045: BRAM 推理要求写端口敏感列表不含 negedge rst_n
+    //   此块仅写入 mem[], 不含状态寄存器, 复位由 wptr_bin/rptr_bin 的复位覆盖
+    // Fix: C-02 综合 — 从异步复位块分离, 允许 Vivado 推理 Block RAM
+    // MI-054: 使用 full_comb 防止溢出 (寄存器版有 1 周期延迟)
+    always_ff @(posedge wr_clk) begin
+        if (wr_en && !full_comb) begin
+            mem[wptr_bin[ADDR_WIDTH-1:0]] <= wr_data;
+        end
+    end
+
+    // MI-054: wptr_gray_next 使用 full_comb 与写指针增量一致 (防止 gray/bin 不一致)
+    assign wptr_gray_next = bin2gray(wptr_bin + (wr_en && !full_comb));
 
-    function automatic logic [PTR_WIDTH-1:0] gray2bin(
-        input logic [PTR_WIDTH-1:0] gray
-    );
-        logic [PTR_WIDTH-1:0] bin_val;
-        bin_val[PTR_WIDTH-1] = gray[PTR_WIDTH-1];
-        for (int i = PTR_WIDTH-2; i >= 0; i--) begin
-            bin_val[i] = bin_val[i+1] ^ gray[i];
-        end
-        return bin_val;
-    endfunction
-
-    //=========================================================================
-    // 写时钟域逻辑
-    //=========================================================================
-    // 写指针 (带异步复位)
-    always_ff @(posedge wr_clk or negedge wr_rst_n) begin
-        if (!wr_rst_n) begin
-            wptr_bin  <= '0;
-            wptr_gray <= '0;
-        end else begin
-            wptr_gray <= wptr_gray_next;
-            if (wr_en && !full) begin
-                wptr_bin <= wptr_bin + 1'b1;
-            end
-        end
-    end
-
-    // 存储器写入 (仅同步复位以允许 BRAM 推理)
-    // Fix: C-02 综合 — 从异步复位块分离, 允许 Vivado 推理 Block RAM
-    always_ff @(posedge wr_clk) begin
-        if (wr_en && !full) begin
-            mem[wptr_bin[ADDR_WIDTH-1:0]] <= wr_data;
-        end
-    end
-
-    assign wptr_gray_next = bin2gray(wptr_bin + (wr_en && !full));
-
-    //=========================================================================
-    // 读时钟域逻辑
-    //=========================================================================
-    always_ff @(posedge rd_clk or negedge rd_rst_n) begin
-        if (!rd_rst_n) begin
-            rptr_bin  <= '0;
-            rptr_gray <= '0;
-        end else begin
-            rptr_gray <= rptr_gray_next;
-            if (rd_en && !empty) begin
-                rptr_bin <= rptr_bin + 1'b1;
-            end
-        end
-    end
-
-    assign rptr_gray_next = bin2gray(rptr_bin + (rd_en && !empty));
+    //=========================================================================
+    // 读时钟域逻辑
+    //=========================================================================
+    // MI-054: 使用 empty_comb (组合版) 而非 empty (寄存器版) 防止下溢
+    always_ff @(posedge rd_clk or negedge rd_rst_n) begin
+        if (!rd_rst_n) begin
+            rptr_bin  <= '0;
+            rptr_gray <= '0;
+        end else begin
+            rptr_gray <= rptr_gray_next;
+            if (rd_en && !empty_comb) begin
+                rptr_bin <= rptr_bin + 1'b1;
+            end
+        end
+    end
+
+    // MI-054: rptr_gray_next 使用 empty_comb 与读指针增量一致
+    assign rptr_gray_next = bin2gray(rptr_bin + (rd_en && !empty_comb));
 
     //=========================================================================
     // 3-FF同步器：写指针Gray码 → 读时钟域 (AS-01)
@@ -183,17 +202,46 @@ module cdc_async_fifo #(
         .signal_out (rptr_sync_to_wr)
     );
 
-    //=========================================================================
-    // 满/空 标志 (Gray码直接比较)
-    //=========================================================================
-    // 满: wptr_gray 追上 rptr_sync_to_wr, 最高两位相反、其余相同
-    assign full = (wptr_gray_next[PTR_WIDTH-1:PTR_WIDTH-2] ==
-                   ~rptr_sync_to_wr[PTR_WIDTH-1:PTR_WIDTH-2]) &&
-                  (wptr_gray_next[PTR_WIDTH-3:0] ==
-                   rptr_sync_to_wr[PTR_WIDTH-3:0]);
-
-    // 空: rptr_gray 追上 wptr_sync_to_rd, 所有位相同
-    assign empty = (rptr_gray_next == wptr_sync_to_rd);
+    //=========================================================================
+    // 满/空 标志 (Gray码直接比较)
+    // MI-041 修复: 使用 rptr_gray/wptr_gray (当前值) 而非 _next (组合值)
+    //   原代码 empty = (rptr_gray_next == wptr_sync_to_rd) 形成组合环:
+    //   empty → rd_en → rptr_gray_next → empty
+    //   修复后 empty = (rptr_gray == wptr_sync_to_rd) 打断组合反馈
+    //
+    // MI-054 修复 (CRT-101): empty/full 输出寄存器化
+    //   原因: 即使 RTL 层面无组合环, 综合后 LUT absorption 可能在 wptr_gray/
+    //   rptr_gray 寄存器与 full/empty 组合逻辑之间形成 LUT 级反馈环 (LUTLP-1)。
+    //   方案: 保留 full_comb/empty_comb 用于内部指针管理 (防止溢出/下溢),
+    //         输出 full/empty 改为寄存器版本 (打断顶层跨模块组合耦合)。
+    //=========================================================================
+
+    // 满: wptr_gray 追上 rptr_sync_to_wr, 最高两位相反、其余相同
+    assign full_comb = (wptr_gray[PTR_WIDTH-1:PTR_WIDTH-2] ==
+                        ~rptr_sync_to_wr[PTR_WIDTH-1:PTR_WIDTH-2]) &&
+                       (wptr_gray[PTR_WIDTH-3:0] ==
+                        rptr_sync_to_wr[PTR_WIDTH-3:0]);
+
+    // 空: rptr_gray 追上 wptr_sync_to_rd, 所有位相同
+    assign empty_comb = (rptr_gray == wptr_sync_to_rd);
+
+    // 寄存器化输出 (MI-054 CRT-101): 打断 LUT 级组合反馈 + 顶层跨模块耦合
+    always_ff @(posedge wr_clk or negedge wr_rst_n) begin
+        if (!wr_rst_n)
+            full_reg <= 1'b0;
+        else
+            full_reg <= full_comb;
+    end
+
+    always_ff @(posedge rd_clk or negedge rd_rst_n) begin
+        if (!rd_rst_n)
+            empty_reg <= 1'b1;  // 复位后为空
+        else
+            empty_reg <= empty_comb;
+    end
+
+    assign full  = full_reg;
+    assign empty = empty_reg;
 
     //=========================================================================
     // almost_full / almost_empty (基于计数, 带寄存器消除毛刺 - AS-06)
@@ -261,22 +309,27 @@ module cdc_async_fifo #(
     assign rd_count = rd_avail_words;
     assign wr_count = wr_used_words;
 
-    //=========================================================================
-    // FWFT 读数据输出
-    //=========================================================================
-    generate
-        if (FWFT) begin : gen_fwft
-            // 预取下一个数据
-            logic [ADDR_WIDTH-1:0] rd_addr_prefetch;
-            assign rd_addr_prefetch = (rd_en && !empty) ?
-                                      rptr_bin[ADDR_WIDTH-1:0] + 1'b1 :
-                                      rptr_bin[ADDR_WIDTH-1:0];
-            always_ff @(posedge rd_clk) begin
-                if (!rd_rst_n) begin
-                    rd_data <= '0;
-                end else begin
-                    rd_data <= mem[rd_addr_prefetch];
-                end
+    //=========================================================================
+    // FWFT 读数据输出
+    //=========================================================================
+    generate
+        if (FWFT) begin : gen_fwft
+            // 预取当前数据 (rptr_bin 指向的地址)
+            // MI-054 修复 (CRT-101 + FWFT 回归):
+            //   MI-041 将 rd_addr_prefetch 改为 rptr_bin+1 (无条件预取) 打断组合环,
+            //   但 rptr_bin+1 指向 NEXT word, 导致 FWFT 输出错误数据。
+            //   MI-054: 改回 rptr_bin (当前 word), 组合环已由 empty 寄存器化打断。
+            //   empty_reg (寄存器) → rd_en → rptr_gray_next → rptr_gray (寄存器)
+            //   路径中有 2 级寄存器, 无 LUT 级组合环。
+            (* dont_touch = "true" *) logic [ADDR_WIDTH-1:0] rd_addr_prefetch;
+            assign rd_addr_prefetch = rptr_bin[ADDR_WIDTH-1:0];
+            // MI-045: 统一异步复位风格 (posedge clk or negedge rst_n)
+            always_ff @(posedge rd_clk or negedge rd_rst_n) begin
+                if (!rd_rst_n) begin
+                    rd_data <= '0;
+                end else begin
+                    rd_data <= mem[rd_addr_prefetch];
+                end
             end
         end else begin : gen_no_fwft
             always_comb begin
@@ -285,32 +338,40 @@ module cdc_async_fifo #(
         end
     endgenerate
 
-    //=========================================================================
-    // SVA 断言
-    //=========================================================================
-    // 不溢出
-    property no_overflow;
-        @(posedge wr_clk) disable iff (!wr_rst_n)
-        full |-> !wr_en;
-    endproperty
-    no_overflow_check: assert property (no_overflow)
-        else $error("[cdc_async_fifo] OVERFLOW: write while full");
-
-    // 不空读
-    property no_underflow;
-        @(posedge rd_clk) disable iff (!rd_rst_n)
-        empty |-> !rd_en;
-    endproperty
-    no_underflow_check: assert property (no_underflow)
-        else $error("[cdc_async_fifo] UNDERFLOW: read while empty");
-
-    // Gray码单bit翻转 (跨时钟域)
-    property gray_single_bit_change;
-        @(posedge wr_clk) disable iff (!wr_rst_n)
-        (|wptr_bin) |-> ($onehot(wptr_gray_next ^ wptr_gray) ||
-                          (wptr_gray_next == wptr_gray));
-    endproperty
-    gray_single_bit_check: assert property (gray_single_bit_change)
+    //=========================================================================
+    // SVA 断言
+    //=========================================================================
+    // 不溢出 (MI-061-B1: 检查内部防护不变量 — 满时写指针不推进)
+    //   原 full_comb |-> !wr_en 对外部协议过严: 使用者可能以寄存器版 full
+    //   (MI-054 CRT-101 寄存器化, 滞后 1 拍) 门控 wr_en, 满窗口仍可能 wr_en=1,
+    //   但指针/存储写均由 (wr_en && !full_comb) 防护, 不会真实溢出。
+    property no_overflow;
+        @(posedge wr_clk) disable iff (!wr_rst_n)
+        full_comb |-> (wptr_gray_next == wptr_gray);
+    endproperty
+    no_overflow_check: assert property (no_overflow)
+        else $error("[cdc_async_fifo] OVERFLOW: write while full");
+
+    // 不空读 (MI-061-B1: 检查内部防护不变量 — 空时读指针不推进)
+    //   原 empty_comb |-> !rd_en 同理过严: 使用者以寄存器版 empty 门控 rd_en,
+    //   读空后 1 拍内 rd_en 仍=1 属正常时序, 指针推进由 (rd_en && !empty_comb) 防护。
+    property no_underflow;
+        @(posedge rd_clk) disable iff (!rd_rst_n)
+        empty_comb |-> (rptr_gray_next == rptr_gray);
+    endproperty
+    no_underflow_check: assert property (no_underflow)
+        else $error("[cdc_async_fifo] UNDERFLOW: read while empty");
+
+    // Gray码单bit翻转 (跨时钟域)
+    //   MI-061-B1: 加 $isunknown 防护 — 复位释放初期跨域同步链建立前
+    //   wptr_gray_next 可能短暂 X, $onehot(X)=X 按失败处理造成误报
+    property gray_single_bit_change;
+        @(posedge wr_clk) disable iff (!wr_rst_n)
+        (|wptr_bin) && !$isunknown(wptr_gray_next) |->
+            ($onehot(wptr_gray_next ^ wptr_gray) ||
+             (wptr_gray_next == wptr_gray));
+    endproperty
+    gray_single_bit_check: assert property (gray_single_bit_change)
         else $error("[cdc_async_fifo] Gray code violation: multi-bit change");
 
     // 复位后 empty (AQ-03: 补齐 assert)

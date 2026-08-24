@@ -1,0 +1,378 @@
+`timescale 1ns / 1ps
+//=============================================================================
+// mac_core_10g.sv — 10G Ethernet MAC Core Wrapper
+//
+// Connects the 8 MAC submodules into a unified MAC core:
+//   TX path:  AXI-Stream TX -> TX Engine -> XGMII TX output
+//             (CRC32 Gen + VLAN Tag monitor the TX data stream)
+//   RX path:  XGMII RX input -> RX Engine -> AXI-Stream RX output
+//             (CRC32 Chk + Addr Filter monitor the RX data stream)
+//   Flow Control: IEEE 802.3x PAUSE timer
+//   Stats Block:  TX/RX frame/byte/error counters
+//
+// All submodule interfaces are adapted via internal wires where port
+// names or widths differ from the wrapper's external interface.
+//=============================================================================
+
+module mac_core_10g #(
+    parameter int DATA_WIDTH    = 64,
+    parameter int MIN_FRAME_LEN = 64,
+    parameter int IFG_MIN       = 12,
+    parameter int PAD_MIN       = 60
+) (
+    // ------------------------------------------------------------------
+    // Clock and reset
+    // ------------------------------------------------------------------
+    input  logic                     clk,
+    input  logic                     rst_n,
+
+    // ------------------------------------------------------------------
+    // TX AXI-Stream input (from host)
+    // ------------------------------------------------------------------
+    input  logic [DATA_WIDTH-1:0]    axis_tdata_i,
+    input  logic [7:0]               axis_tkeep_i,
+    input  logic                     axis_tvalid_i,
+    output logic                     axis_tready_o,
+    input  logic                     axis_tlast_i,
+    input  logic                     axis_tuser_i,
+
+    // ------------------------------------------------------------------
+    // RX AXI-Stream output (to host)
+    // ------------------------------------------------------------------
+    output logic [DATA_WIDTH-1:0]    axis_tdata_o,
+    output logic [7:0]               axis_tkeep_o,
+    output logic                     axis_tvalid_o,
+    output logic                     axis_tlast_o,
+    output logic                     axis_tuser_o,
+    input  logic                     axis_tready_i,
+
+    // ------------------------------------------------------------------
+    // XGMII TX interface
+    // ------------------------------------------------------------------
+    output logic [DATA_WIDTH-1:0]    xgmii_txd_o,
+    output logic [7:0]               xgmii_txc_o,
+    output logic                     xgmii_tx_valid_o,
+
+    // ------------------------------------------------------------------
+    // XGMII RX interface
+    // ------------------------------------------------------------------
+    input  logic [DATA_WIDTH-1:0]    xgmii_rxd_i,
+    input  logic [7:0]               xgmii_rxc_i,
+    input  logic                     xgmii_rx_valid_i,
+
+    // ------------------------------------------------------------------
+    // Control inputs
+    // ------------------------------------------------------------------
+    input  logic                     tx_enable_i,
+    input  logic                     rx_enable_i,
+    input  logic                     fcs_insert_i,
+    input  logic                     fcs_strip_i,
+    input  logic                     pad_enable_i,
+    input  logic                     promiscuous_i,
+    input  logic [15:0]              max_frame_len_i,
+    input  logic                     jumbo_enable_i,
+    input  logic [7:0]               ifg_delay_i,
+    input  logic [1:0]               vlan_mode_i,
+    input  logic [15:0]              vlan_tag_i,
+    input  logic [47:0]              mac_addr_i,
+    input  logic [63:0]              hash_table_i,
+    input  logic                     unicast_en_i,
+    input  logic                     multicast_en_i,
+    input  logic                     broadcast_en_i,
+    input  logic                     stats_snapshot_i,
+    input  logic                     stats_clear_i,
+
+    // ------------------------------------------------------------------
+    // Statistics outputs
+    // ------------------------------------------------------------------
+    output logic [31:0]              tx_frame_cnt_o,
+    output logic [47:0]              tx_byte_cnt_o,
+    output logic [31:0]              tx_pause_cnt_o,
+    output logic [31:0]              rx_frame_cnt_o,
+    output logic [47:0]              rx_byte_cnt_o,
+    output logic [15:0]              rx_runt_cnt_o,
+    output logic [15:0]              rx_jabber_cnt_o,
+    output logic [15:0]              rx_fcs_err_cnt_o,
+    output logic [31:0]              rx_pause_cnt_o,
+    output logic [31:0]              rx_good_cnt_o,
+
+    // ------------------------------------------------------------------
+    // Status outputs
+    // ------------------------------------------------------------------
+    output logic                     pause_active_o,
+    output logic                     tx_busy_o,
+    output logic                     rx_busy_o,
+    output logic                     rx_frame_err_o,
+    output logic                     rx_fcs_err_o,
+    output logic [1:0]               addr_type_o
+);
+
+    //=====================================================================
+    // Internal wires — TX path
+    //=====================================================================
+    logic       tx_frame_valid;       // TX data beat valid (AXI-S handshake)
+    logic       tx_frame_done;        // TX frame complete pulse
+    logic       tx_underrun;          // TX underrun flag
+    logic [31:0] tx_eng_frame_cnt;   // TX engine internal frame counter
+
+    assign tx_frame_valid = axis_tvalid_i && axis_tready_o;
+
+    // CRC32 Gen outputs (monitors TX data stream)
+    logic [31:0] crc_gen_fcs;
+    logic        crc_gen_fcs_valid;
+
+    // VLAN Tag outputs (monitors TX XGMII data stream)
+    logic        vlan_tx_data_valid;
+    logic [63:0] vlan_tx_data;
+    logic [7:0]  vlan_tx_keep;
+
+    //=====================================================================
+    // Internal wires — RX path
+    //=====================================================================
+    logic       rx_data_valid;        // RX data beat (excludes idle/preamble)
+    // MI-061-B1 / CRT-201: 数据拍判据与 rx_engine ST_DATA 对齐 (含 partial 尾拍与
+    //   FCS 拍)。原判据 rxc==00 仅认满数据拍, 导致 addr_filter 在帧的 partial 尾拍
+    //   即判"帧结束"清 pass_o, 经 tvalid 门控 (addr_pass) 吞掉尾拍字节。
+    //   排除: FF=idle, FE=error, 01=preamble start 拍
+    assign rx_data_valid = xgmii_rx_valid_i &&
+                           (xgmii_rxc_i != 8'hFF) &&
+                           (xgmii_rxc_i != 8'hFE) &&
+                           (xgmii_rxc_i != 8'h01);
+
+    // RX engine counter outputs (used for event detection)
+    logic [31:0] rx_eng_frame_cnt;
+    logic [31:0] rx_eng_runt_cnt;
+    // MI-061-B1 / CRT-201: PAUSE 检测信号 (rx_engine → flow_ctrl / stats)
+    logic        rx_pause_req;
+    logic [15:0] rx_pause_quanta;
+    logic [31:0] rx_eng_jabber_cnt;
+    logic [31:0] rx_eng_fcs_err_cnt;
+    logic [31:0] rx_eng_good_cnt;
+
+    // CRC32 Chk outputs (monitors RX data stream)
+    logic        crc_chk_pass;
+    logic        crc_chk_fail;
+
+    // Addr Filter outputs (addr_type_o wired to port; pass/hit internal)
+    logic        addr_pass;
+    logic        addr_hit;
+
+    // RX frame event detection (edge-detect on rx_eng_frame_cnt)
+    logic        rx_frame_event;
+    logic [31:0] rx_frame_cnt_d;
+
+    // MI-058-C3 / P1-025: RX jabber event detection (edge-detect on rx_eng_jabber_cnt)
+    logic        rx_jabber_event;
+    logic [31:0] rx_jabber_cnt_d;
+
+    // MI-058-C3 / P1-024: RX output gating by addr_filter
+    logic        rx_eng_tvalid;
+
+    //=====================================================================
+    // Internal wires — Flow control
+    //=====================================================================
+    logic        tx_pause_apply;      // flow ctrl pause apply (unused)
+
+    //=====================================================================
+    // 1. TX Engine — AXI-Stream to XGMII conversion (main TX path)
+    //=====================================================================
+    tx_engine_10g #(
+        .DATA_WIDTH (DATA_WIDTH),
+        .IFG_MIN    (IFG_MIN),
+        .PAD_MIN    (PAD_MIN)
+    ) u_tx_engine (
+        .clk               (clk),
+        .rst_n             (rst_n),
+        .axis_tdata_i      (axis_tdata_i),
+        .axis_tkeep_i      (axis_tkeep_i),
+        .axis_tvalid_i     (axis_tvalid_i),
+        .axis_tready_o     (axis_tready_o),
+        .axis_tlast_i      (axis_tlast_i),
+        .axis_tuser_i      (axis_tuser_i),
+        .xgmii_txd_o       (xgmii_txd_o),
+        .xgmii_txc_o       (xgmii_txc_o),
+        .xgmii_tx_valid_o  (xgmii_tx_valid_o),
+        .tx_enable_i       (tx_enable_i && !tx_pause_apply),  // MI-058-C3 / P1-023: flow_ctrl pause 门控
+        .fcs_insert_i      (fcs_insert_i),
+        .pad_enable_i      (pad_enable_i),
+        .max_frame_len_i   (max_frame_len_i),
+        .ifg_delay_i       (ifg_delay_i),
+        .ifg_deficit_i     (8'd0),          // not exposed externally
+        .jumbo_enable_i    (jumbo_enable_i),
+        .tx_busy_o         (tx_busy_o),
+        .tx_frame_done_o   (tx_frame_done),
+        .tx_underrun_o     (tx_underrun),
+        .tx_frame_cnt_o    (tx_eng_frame_cnt)
+    );
+
+    //=====================================================================
+    // 2. CRC32 Generator — computes FCS on TX data stream (parallel)
+    //=====================================================================
+    crc32_gen_10g u_crc32_gen (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .data_valid_i  (tx_frame_valid),
+        .data_i        (axis_tdata_i),
+        .keep_i        (axis_tkeep_i),
+        .fcs_o         (crc_gen_fcs),
+        .fcs_valid_o   (crc_gen_fcs_valid)
+    );
+
+    //=====================================================================
+    // 3. VLAN Tag — processes TX XGMII data stream (parallel)
+    //=====================================================================
+    vlan_tag_10g u_vlan_tag (
+        .clk          (clk),
+        .rst_n        (rst_n),
+        .data_valid_i (xgmii_tx_valid_o && (xgmii_txc_o != 8'hFF)),
+        .data_i       (xgmii_txd_o),
+        .keep_i       (xgmii_txc_o),
+        .vlan_mode_i  (vlan_mode_i),
+        .vlan_tag_i   (vlan_tag_i),
+        .data_valid_o (vlan_tx_data_valid),
+        .data_o       (vlan_tx_data),
+        .keep_o       (vlan_tx_keep)
+    );
+
+    //=====================================================================
+    // 4. RX Engine — XGMII to AXI-Stream conversion (main RX path)
+    //=====================================================================
+    rx_engine_10g #(
+        .DATA_WIDTH    (DATA_WIDTH),
+        .MIN_FRAME_LEN (MIN_FRAME_LEN)
+    ) u_rx_engine (
+        .clk               (clk),
+        .rst_n             (rst_n),
+        .xgmii_rxd_i       (xgmii_rxd_i),
+        .xgmii_rxc_i       (xgmii_rxc_i),
+        .xgmii_rx_valid_i  (xgmii_rx_valid_i),
+        .axis_tdata_o      (axis_tdata_o),
+        .axis_tkeep_o      (axis_tkeep_o),
+        .axis_tvalid_o     (rx_eng_tvalid),      // MI-058-C3 / P1-024: 内部信号, 由 addr_pass 门控
+        .axis_tlast_o      (axis_tlast_o),
+        .axis_tuser_o      (axis_tuser_o),
+        .axis_tready_i     (axis_tready_i),
+        .rx_enable_i       (rx_enable_i),
+        .promiscuous_i     (promiscuous_i),
+        .fcs_strip_i       (fcs_strip_i),
+        .max_frame_len_i   (max_frame_len_i),
+        .jumbo_enable_i    (jumbo_enable_i),
+        .rx_busy_o         (rx_busy_o),
+        .rx_frame_err_o    (rx_frame_err_o),
+        .rx_fcs_err_o      (rx_fcs_err_o),
+        .rx_frame_cnt_o    (rx_eng_frame_cnt),
+        .rx_runt_cnt_o     (rx_eng_runt_cnt),
+        .rx_jabber_cnt_o   (rx_eng_jabber_cnt),
+        .rx_fcs_err_cnt_o  (rx_eng_fcs_err_cnt),
+        .rx_good_cnt_o     (rx_eng_good_cnt),
+        // MI-061-B1 / CRT-201: PAUSE 帧检测输出
+        .rx_pause_req_o    (rx_pause_req),
+        .rx_pause_quanta_o (rx_pause_quanta)
+    );
+
+    // MI-058-C3 / P1-024: addr_filter pass_o 门控 RX AXI-Stream tvalid
+    //   地址不匹配帧 (pass=0) 不输出到下游, promiscuous 模式下 addr_pass 恒 1
+    assign axis_tvalid_o = rx_eng_tvalid & addr_pass;
+
+    //=====================================================================
+    // 5. CRC32 Checker — verifies FCS on RX data stream (parallel)
+    //=====================================================================
+    crc32_chk_10g u_crc32_chk (
+        .clk           (clk),
+        .rst_n         (rst_n),
+        .data_valid_i  (rx_data_valid),
+        .data_i        (xgmii_rxd_i),
+        .keep_i        (xgmii_rxc_i),
+        .fcs_pass_o    (crc_chk_pass),
+        .fcs_fail_o    (crc_chk_fail)
+    );
+
+    //=====================================================================
+    // 6. Address Filter — classifies RX frames (unicast/mcast/bcast)
+    //=====================================================================
+    addr_filter_10g u_addr_filter (
+        .clk            (clk),
+        .rst_n          (rst_n),
+        .rx_enable_i    (rx_enable_i),
+        .data_valid_i   (rx_data_valid),
+        .data_i         (xgmii_rxd_i),
+        .mac_addr_i     (mac_addr_i),
+        .promiscuous_i  (promiscuous_i),
+        .hash_table_i   (hash_table_i),
+        .unicast_en_i   (unicast_en_i),
+        .multicast_en_i (multicast_en_i),
+        .broadcast_en_i (broadcast_en_i),
+        .pass_o         (addr_pass),
+        .addr_hit_o     (addr_hit),
+        .addr_type_o    (addr_type_o)
+    );
+
+    //=====================================================================
+    // 7. Flow Control — IEEE 802.3x PAUSE timer
+    //=====================================================================
+    flow_ctrl_10g u_flow_ctrl (
+        .clk                  (clk),
+        .rst_n                (rst_n),
+        // MI-061-B1 / CRT-201: 接入 rx_engine PAUSE 帧检测 (原恒接 0, 检测缺失)
+        .rx_pause_req_i       (rx_pause_req),
+        .rx_pause_quanta_i    (rx_pause_quanta),
+        .tx_pause_apply_o     (tx_pause_apply),
+        .pause_timer_active_o (pause_active_o)
+    );
+
+    //=====================================================================
+    // 8. Statistics Block — TX/RX frame/byte/error counters
+    //=====================================================================
+    // Detect RX frame completion by edge-detecting the RX engine frame
+    // counter.  rx_frame_err_o / rx_fcs_err_o are held-level signals from
+    // the RX engine that reflect the most recently completed frame, so
+    // they align with rx_frame_event one cycle after ST_CHECK.
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            rx_frame_cnt_d <= 32'h0;
+        else
+            rx_frame_cnt_d <= rx_eng_frame_cnt;
+    end
+    assign rx_frame_event = (rx_eng_frame_cnt != rx_frame_cnt_d);
+
+    // MI-058-C3 / P1-025: RX jabber event edge-detect (rx_eng_jabber_cnt 变化)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            rx_jabber_cnt_d <= 32'h0;
+        else
+            rx_jabber_cnt_d <= rx_eng_jabber_cnt;
+    end
+    assign rx_jabber_event = (rx_eng_jabber_cnt != rx_jabber_cnt_d);
+
+    stats_block_10g u_stats_block (
+        .clk                (clk),
+        .rst_n              (rst_n),
+        .snapshot_i         (stats_snapshot_i),
+        .clear_i            (stats_clear_i),
+        // TX event inputs
+        .tx_frame_event_i   (tx_frame_done),
+        .tx_byte_count_i    (16'd0),
+        .tx_pause_event_i   (1'b0),
+        // RX event inputs
+        .rx_frame_event_i   (rx_frame_event),
+        .rx_byte_count_i    (16'd0),
+        .rx_runt_event_i    (rx_frame_event && rx_frame_err_o),
+        .rx_jabber_event_i  (rx_jabber_event),    // MI-058-C3 / P1-025: jabber 事件检测
+        .rx_fcs_err_event_i (rx_frame_event && rx_fcs_err_o),
+        .rx_pause_event_i   (rx_pause_req),  // MI-061-B1: PAUSE 帧事件计数
+        .rx_good_event_i    (rx_frame_event && !rx_fcs_err_o && !rx_frame_err_o),
+        // TX counter outputs
+        .tx_frame_cnt_o     (tx_frame_cnt_o),
+        .tx_byte_cnt_o      (tx_byte_cnt_o),
+        .tx_pause_cnt_o     (tx_pause_cnt_o),
+        // RX counter outputs
+        .rx_frame_cnt_o     (rx_frame_cnt_o),
+        .rx_byte_cnt_o      (rx_byte_cnt_o),
+        .rx_runt_cnt_o      (rx_runt_cnt_o),
+        .rx_jabber_cnt_o    (rx_jabber_cnt_o),
+        .rx_fcs_err_cnt_o   (rx_fcs_err_cnt_o),
+        .rx_pause_cnt_o     (rx_pause_cnt_o),
+        .rx_good_cnt_o      (rx_good_cnt_o)
+    );
+
+endmodule

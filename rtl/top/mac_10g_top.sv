@@ -3,7 +3,7 @@
 // mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 REFACTOR)
 // WBS-5-D.1 | TDD REFACTOR: 7 SVA assertions + 5 cover properties, regression 4/4 PASS
 //
-// 实例化模块 (21 modules):
+// 实例化模块 (22 modules):
 //   1. reset_sync × 4                    (xgmii / pcs / s_axi / gt_ref)
 //   2. axis_if_tx / axis_if_rx
 //   3. cdc_async_fifo × 2               (TX / RX CDC)
@@ -19,6 +19,8 @@
 //  13. wdt_hb_monitor                    (watchdog)
 //  14. thermal_protect                   (thermal)
 //  15. clock_monitor                     (clock monitor)
+//  16. sec_boot_protect                  (security boot protect, MI-048)
+//  17. clk_gate_ctrl                     (clock gating controller, MI-050-C)
 //
 // 时钟域 (5):
 //   xgmii_clk (156.25 MHz) — MAC Core / XGMII / adapter
@@ -99,7 +101,46 @@ module mac_10g_top (
     //=====================================================================
     output logic        mac_irq_o,
     output logic        link_up_o,
-    output logic        pcs_ready_o
+    output logic        pcs_ready_o,
+
+    //=====================================================================
+    // 安全输出 (MI-043: Failsafe 输出连接)
+    //=====================================================================
+    output logic        wdt_timeout_o,      // 看门狗超时
+    output logic        hb_warning_o,       // 心跳警告
+    output logic        thermal_alarm_o,    // 温度告警
+    output logic        thermal_shutdown_o, // 温度关断
+    output logic        clk_lost_o,         // 时钟丢失
+    output logic        failsafe_o,         // 综合故障指示
+
+    //=====================================================================
+    // 安全输入 (MI-048-A: 安全启动/防篡改/故障注入防护)
+    //=====================================================================
+    input  logic        cfg_done_i,         // FPGA 配置完成 (DONE)
+    input  logic        sec_boot_ok_i,      // 安全启动校验通过
+    input  logic        tamper_detect_i,    // 篡改检测 (Tamper Monitor)
+    input  logic        vccint_alarm_i,     // 内核电压告警
+    input  logic        vccaux_alarm_i,     // 辅助电压告警
+
+    //=====================================================================
+    // MI-056 (CRT-107 P0-018): 板级温度传感器输入 (替代原 25°C 硬编码)
+    //   GJB 546A: 热保护必须基于真实温度, 不得接常数
+    //=====================================================================
+    input  logic [15:0] temp_sensor_i,      // 外部温度传感器 (0.1°C 单位, 如 850=85.0°C)
+
+    //=====================================================================
+    // MI-060-B (CRT-202): 板级系统心跳输入 (WDT 监控源)
+    //   GJB 546A: 看门狗必须基于真实心跳, 不得接常数
+    //=====================================================================
+    input  logic        heartbeat_i,        // 板级系统心跳 (WDT 监控源, 原硬编码 1'b0 致看门狗失效)
+
+    //=====================================================================
+    // 安全防护输出 (MI-048-A)
+    //=====================================================================
+    output logic        boot_locked_o,      // 启动锁定状态
+    output logic        tamper_alarm_o,     // 篡改告警
+    output logic        glitch_alarm_o,     // 故障注入告警
+    output logic        sec_fault_o         // 安全故障 (接入 Failsafe)
 );
 
     import mac_10g_pkg::*;
@@ -113,7 +154,7 @@ module mac_10g_top (
     //=====================================================================
     // 1. 复位同步 (4 instances, 1 per clock domain)
     //=====================================================================
-    logic xgmii_rst_n, pcs_rst_n, s_axi_rst_n, gt_ref_rst_n;
+    logic xgmii_rst_n, pcs_rst_n, s_axi_rst_n;
 
     reset_sync u_rst_xgmii (
         .clk_dst        (xgmii_clk),
@@ -132,17 +173,13 @@ module mac_10g_top (
         .async_rst_n_in (rst_n),
         .sync_rst_n_out (s_axi_rst_n)
     );
-
-    reset_sync u_rst_gt_ref (
-        .clk_dst        (gt_refclk_p),
-        .async_rst_n_in (rst_n),
-        .sync_rst_n_out (gt_ref_rst_n)
-    );
+    // MI-052-G: u_rst_gt_ref 已移除 (gt_ref_rst_n 未使用; gt_refclk_p 仅允许接 IBUFDS_GTE4)
 
     //=====================================================================
     // 2. TX AXI-Stream Interface (s_axi_aclk → xgmii_clk CDC)
+    // MI-055 (CRT-106): FIFO 扩展到 73 位 (data + keep + tlast)
     //=====================================================================
-    logic [71:0] tx_fifo_wr_data, tx_fifo_rd_data;
+    logic [72:0] tx_fifo_wr_data, tx_fifo_rd_data;
     logic        tx_fifo_wr_en, tx_fifo_full;
     logic        tx_fifo_rd_en, tx_fifo_empty;
 
@@ -159,7 +196,7 @@ module mac_10g_top (
         .fifo_full      (tx_fifo_full)
     );
 
-    cdc_async_fifo #(.DATA_WIDTH(72), .FIFO_DEPTH(8192)) u_tx_cdc (
+    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(8192)) u_tx_cdc (
         .wr_clk   (s_axi_aclk),
         .wr_rst_n (s_axi_rst_n),
         .wr_en    (tx_fifo_wr_en),
@@ -174,12 +211,13 @@ module mac_10g_top (
 
     //=====================================================================
     // 3. RX AXI-Stream Interface (xgmii_clk → s_axi_aclk CDC)
+    // MI-055 (CRT-106): FIFO 扩展到 73 位 (data + keep + tlast)
     //=====================================================================
-    logic [71:0] rx_fifo_wr_data, rx_fifo_rd_data;
+    logic [72:0] rx_fifo_wr_data, rx_fifo_rd_data;
     logic        rx_fifo_wr_en, rx_fifo_full;
     logic        rx_fifo_rd_en, rx_fifo_empty;
 
-    cdc_async_fifo #(.DATA_WIDTH(72), .FIFO_DEPTH(65536)) u_rx_cdc (
+    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(65536)) u_rx_cdc (
         .wr_clk   (xgmii_clk),
         .wr_rst_n (xgmii_rst_n),
         .wr_en    (rx_fifo_wr_en),
@@ -207,6 +245,7 @@ module mac_10g_top (
 
     //=====================================================================
     // 4. MAC Core TX AXI-Stream breakout
+    // MI-055 (CRT-106 P0-023): 修正解包顺序, 解锁 tlast
     //=====================================================================
     logic [63:0]  mac_tx_axis_tdata;
     logic [7:0]   mac_tx_axis_tkeep;
@@ -215,23 +254,48 @@ module mac_10g_top (
 
     assign mac_tx_axis_tdata  = tx_fifo_rd_data[63:0];
     assign mac_tx_axis_tkeep  = tx_fifo_rd_data[71:64];
+    // MI-054 (CRT-101): tx_fifo_empty 现为寄存器版 (empty_reg),
+    //   打断 "empty→tvalid→tx_engine→tready→rd_en→rptr_gray_next→empty" 组合环
     assign mac_tx_axis_tvalid = !tx_fifo_empty;
-    assign mac_tx_axis_tlast  = 1'b0;
+    // MI-055 (CRT-106 P0-022): 从 FIFO 解包 tlast (原硬编码 1'b0)
+    assign mac_tx_axis_tlast  = tx_fifo_rd_data[72];
     assign tx_fifo_rd_en      = mac_tx_axis_tready && !tx_fifo_empty;
 
     //=====================================================================
     // 5. MAC Core RX AXI-Stream packing
+    // MI-055 (CRT-106 P0-024): 修正打包顺序, 携带 tlast
     //=====================================================================
     logic [63:0]  mac_rx_axis_tdata;
     logic [7:0]   mac_rx_axis_tkeep;
     logic         mac_rx_axis_tvalid, mac_rx_axis_tlast;
 
-    assign rx_fifo_wr_data  = {mac_rx_axis_tkeep, mac_rx_axis_tdata};
+    // MI-055: {tlast, tkeep, tdata} → [72]=tlast, [71:64]=tkeep, [63:0]=tdata
+    assign rx_fifo_wr_data  = {mac_rx_axis_tlast, mac_rx_axis_tkeep, mac_rx_axis_tdata};
     assign rx_fifo_wr_en    = mac_rx_axis_tvalid && !rx_fifo_full;
 
     //=====================================================================
     // 6. MAC Core
     //=====================================================================
+    // MI-056 (CRT-107 P0-020): 周期性统计快照脉冲 (原 stats_snapshot_i=1'b0 致统计恒 0)
+    //   每 65536 xgmii_clk 周期 (~419us @156.25MHz) 产生一拍 snapshot,
+    //   配合 mac_core 内部锁存, 使 TX/RX 统计寄存器周期刷新可读
+    logic stats_snapshot_pulse;
+    logic [15:0] stats_snap_cnt;
+    always_ff @(posedge xgmii_clk or negedge xgmii_rst_n) begin
+        if (!xgmii_rst_n) begin
+            stats_snap_cnt    <= '0;
+            stats_snapshot_pulse <= 1'b0;
+        end else begin
+            if (stats_snap_cnt == 16'hFFFF) begin
+                stats_snap_cnt    <= '0;
+                stats_snapshot_pulse <= 1'b1;
+            end else begin
+                stats_snap_cnt    <= stats_snap_cnt + 16'd1;
+                stats_snapshot_pulse <= 1'b0;
+            end
+        end
+    end
+
     logic [XGMII_DATA_W-1:0]  mac_xgmii_txd, mac_xgmii_rxd;
     logic [XGMII_CTRL_W-1:0]  mac_xgmii_txc, mac_xgmii_rxc;
     logic                     mac_xgmii_tx_valid, mac_xgmii_rx_valid;
@@ -243,6 +307,11 @@ module mac_10g_top (
     logic rx_frame_err, rx_fcs_err;
     logic pause_active, tx_busy, rx_busy;
     logic [1:0] addr_type;
+
+    // MI-059-B: 前置声明 (mac_core 使用, CSR+CDC 驱动)
+    logic [47:0] mac_addr_xgmii;
+    logic [63:0] hash_table_xgmii;
+    logic        stats_rd_ack_axi;  // stats_cdc_bridge 读应答
 
     mac_core_10g #(
         .DATA_WIDTH    (XGMII_DATA_W),
@@ -272,21 +341,22 @@ module mac_10g_top (
         .xgmii_rx_valid_i  (mac_xgmii_rx_valid),
         .tx_enable_i       (1'b1),
         .rx_enable_i       (1'b1),
-        .fcs_insert_i      (1'b0),
-        .fcs_strip_i       (1'b0),
+        .fcs_insert_i      (1'b1),             // MI-058-C3 / P1-020: 启用 FCS 插入 (IEEE 802.3)
+        .fcs_strip_i       (1'b1),             // MI-058-C3 / P1-020: 启用 FCS 剥离 (IEEE 802.3)
         .pad_enable_i      (1'b1),
-        .promiscuous_i     (1'b1),
-        .max_frame_len_i   (16'd16384),
-        .jumbo_enable_i    (1'b1),
+        .promiscuous_i     (1'b0),  // MI-060-B / CRT-202: 安全默认非混杂模式 (原硬编码 1 旁路 MAC 地址过滤, 违反 GJB 5435)
+        .max_frame_len_i   (16'd1518),         // MI-058-C3 / P1-019: 标准帧长 1518 (非 jumbo 16384)
+        .jumbo_enable_i    (1'b0),             // MI-058-C3 / P1-019: 禁用 jumbo, 启用 jabber 检测
         .ifg_delay_i       (8'd12),
         .vlan_mode_i       (2'b00),
         .vlan_tag_i        (16'h0000),
-        .mac_addr_i        (48'h0000_0000_0000),
-        .hash_table_i      (64'h0),
+        // MI-059-C3 / P2-017: 原硬连 0 致地址过滤不可配置, 现接 CSR (经 CDC 同步)
+        .mac_addr_i        (mac_addr_xgmii),
+        .hash_table_i      (hash_table_xgmii),
         .unicast_en_i      (1'b1),
         .multicast_en_i    (1'b1),
         .broadcast_en_i    (1'b1),
-        .stats_snapshot_i  (1'b0),
+        .stats_snapshot_i  (stats_snapshot_pulse),  // MI-056 (P0-020): 周期快照
         .stats_clear_i     (1'b0),
         .tx_frame_cnt_o    (mac_tx_frame_cnt),
         .tx_byte_cnt_o     (mac_tx_byte_cnt),
@@ -312,6 +382,8 @@ module mac_10g_top (
     //=====================================================================
     logic block_lock, hi_ber, rx_lol;
     logic pcs_ready;
+    // MI-056 (CRT-107 P0-019): PCS RX block 统计信号 (供 stats_collector)
+    logic pcs_rx_block_valid, pcs_rx_block_invalid;
 
     // GTY / Reset intra-connect signals
     logic [31:0] gty_tx_data,  gty_rx_data;
@@ -321,6 +393,7 @@ module mac_10g_top (
     logic        pma_tx_reset, pma_rx_reset;
     logic        pma_tx_userrdy, pma_rx_userrdy;
     logic        pma_tx_urd_done, pma_rx_urd_done;
+    logic [2:0]  pma_reset_fsm_state;  // MI-058-C4 / P1-033
 
     pcs_pma_wrapper #(
         .XGMII_DATA_WIDTH (64),
@@ -343,9 +416,9 @@ module mac_10g_top (
         .gty_tx_charisk_o  (gty_tx_charisk),
         .gty_rx_data_i     (gty_rx_data),
         .gty_rx_charisk_i  (gty_rx_charisk),
-        .gt_pll_locked_i   (gty_pll_locked),
-        .tx_resetdone_i    (tx_reset_done),
-        .rx_resetdone_i    (rx_reset_done),
+        .pll_locked_o      (gty_pll_locked),  // MI-060-C / CRT-209: PMA 输出驱动 (原 input 无驱动源)
+        .tx_resetdone_o    (tx_reset_done),
+        .rx_resetdone_o    (rx_reset_done),
         .txreset_o         (),
         .rxreset_o         (),
         .txuserrdy_o       (),
@@ -353,8 +426,20 @@ module mac_10g_top (
         .block_lock_o      (block_lock),
         .hi_ber_o          (hi_ber),
         .rx_lol_o          (rx_lol),
+        .rx_block_valid_o  (pcs_rx_block_valid),    // MI-056 (P0-019)
+        .rx_block_invalid_o(pcs_rx_block_invalid),  // MI-056 (P0-019)
         .pcs_ready_o       (pcs_ready),
-        .loopback_i        (2'b00)
+        .loopback_i        (2'b00),
+
+        // MI-052-E: GTY serial 端口连接
+        .gty_txp_o         (gty_txp),
+        .gty_txn_o         (gty_txn),
+        .gty_rxp_i         (gty_rxp),
+        .gty_rxn_i         (gty_rxn),
+        .gt_refclk_p_i     (gt_refclk_p),
+        .gt_refclk_n_i     (gt_refclk_n),
+        .txusrclk2_i       (pcs_clk),    // 简化: 使用 pcs_clk 作为用户时钟
+        .rxusrclk2_i       (pcs_clk)     // 真实实现需 BUFG_GT 从 TXOUTCLK/RXOUTCLK 生成
     );
 
     //=====================================================================
@@ -373,8 +458,49 @@ module mac_10g_top (
         .rx_reset         (pma_rx_reset),
         .tx_userrdy       (pma_tx_userrdy),
         .rx_userrdy       (pma_rx_userrdy),
-        .pcs_ready        ()
+        .pcs_ready        (),
+        .fsm_state_o      (pma_reset_fsm_state)  // MI-058-C4 / P1-033
     );
+
+    // MI-060-J C-B: 握手 CDC 同步 FSM 状态 (pcs_clk → s_axi_aclk)
+    //   替换 cdc_sync_2ff(N=3) — 多比特并行 2FF 存在 bit-skew, Vivado 标记 Unsafe
+    //   握手协议 (req/ack + 2FF) 保证多比特原子性, 数据路径转为 Unknown (非 Unsafe)
+    logic [2:0] pma_reset_fsm_state_sync;
+    logic [2:0] fsm_hs_dst_data;
+    logic       fsm_hs_dst_valid;
+    logic       fsm_hs_src_valid;
+    logic       fsm_hs_src_ready_unused;
+    logic [2:0] fsm_prev_state;
+
+    // 变化检测: FSM 状态变化时产生 src_valid 脉冲触发握手传输
+    always_ff @(posedge pcs_clk or negedge pcs_rst_n) begin
+        if (!pcs_rst_n)
+            fsm_prev_state <= 3'd0;
+        else
+            fsm_prev_state <= pma_reset_fsm_state;
+    end
+    assign fsm_hs_src_valid = (pma_reset_fsm_state != fsm_prev_state);
+
+    cdc_handshake_sync #(.N(3)) u_hs_sync_reset_fsm (
+        .src_clk    (pcs_clk),
+        .src_rst_n  (pcs_rst_n),
+        .src_data   (pma_reset_fsm_state),
+        .src_valid  (fsm_hs_src_valid),
+        .src_ready  (fsm_hs_src_ready_unused),
+        .dst_clk    (s_axi_aclk),
+        .dst_rst_n  (s_axi_rst_n),
+        .dst_data   (fsm_hs_dst_data),
+        .dst_valid  (fsm_hs_dst_valid)
+    );
+
+    // s_axi_aclk 域保持寄存器: dst_valid 脉冲时锁存数据
+    //   握手保证 dst_valid 时 fsm_hs_dst_data 已稳定, 持续输出直到下次更新
+    always_ff @(posedge s_axi_aclk or negedge s_axi_rst_n) begin
+        if (!s_axi_rst_n)
+            pma_reset_fsm_state_sync <= 3'd0;
+        else if (fsm_hs_dst_valid)
+            pma_reset_fsm_state_sync <= fsm_hs_dst_data;
+    end
 
     //=====================================================================
     // 9. PMA Link Monitor
@@ -383,18 +509,68 @@ module mac_10g_top (
     logic [31:0] pma_ber_err_cnt;
     logic [15:0] pma_lock_loss_cnt;
 
+    // MI-058-C5 / P1-030: mac_xgmii_rx_valid (xgmii_clk) → pma_link_monitor (pcs_clk) CDC
+    //   原设计直接跨域, 违反 GJB 7400 CDC
+    //   修复: 2-FF 同步器 (rx_valid_i 在 pma_link_monitor 内未使用, 但 CDC 合规)
+    logic mac_xgmii_rx_valid_pcs;
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rx_valid_pcs (
+        .clk_dst    (pcs_clk),
+        .rst_n_dst  (pcs_rst_n),
+        .signal_in  (mac_xgmii_rx_valid),
+        .signal_out (mac_xgmii_rx_valid_pcs)
+    );
+
     pma_link_monitor u_link_monitor (
         .clk              (pcs_clk),
         .rst_n            (pcs_rst_n),
         .pll_locked_i     (gty_pll_locked),
         .block_lock_i     (block_lock),
         .hi_ber_i         (hi_ber),
-        .rx_valid_i       (mac_xgmii_rx_valid),
+        .rx_valid_i       (mac_xgmii_rx_valid_pcs),  // MI-058-C5 / P1-030: CDC 同步
         .link_up_o        (pma_link_up),
         .link_down_pulse_o(pma_link_down_pulse),
         .ber_err_cnt_o    (pma_ber_err_cnt),
         .lock_loss_cnt_o  (pma_lock_loss_cnt)
     );
+
+    // MI-058-C5 / P0-029: pma_link_up (pcs_clk) → s_axi_aclk CDC
+    //   原设计直接跨域至 csr_reg_map / clk_gate_ctrl / link_up_o, 违反 GJB 7400 CDC
+    //   修复: 2-FF 同步器 (电平信号, 单比特)
+    logic pma_link_up_axi;
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_link_up_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (pma_link_up),
+        .signal_out (pma_link_up_axi)
+    );
+
+    // MI-058-C5: pma_link_down_pulse (pcs_clk, 单周期) → s_axi_aclk CDC
+    //   单周期脉冲跨域必须使用脉冲同步器 (toggle-based), 不能用 2-FF 直采
+    //   供 intr_ctrl.intr_sources[3] (s_axi_aclk 域)
+    logic pma_link_down_pulse_axi;
+    cdc_pulse_sync u_pulse_link_down_axi (
+        .src_clk    (pcs_clk),
+        .src_rst_n  (pcs_rst_n),
+        .pulse_in   (pma_link_down_pulse),
+        .dst_clk    (s_axi_aclk),
+        .dst_rst_n  (s_axi_rst_n),
+        .pulse_out  (pma_link_down_pulse_axi)
+    );
+
+    // MI-058-C5 / P0-029 扩展: PCS/PMA 状态信号 (pcs_clk) → s_axi_aclk CDC
+    //   原设计 block_lock/hi_ber/pcs_ready/pll_locked/tx_resetdone/rx_resetdone/rx_lol
+    //   直接跨域至 csr_reg_map + intr_ctrl (s_axi_aclk), 违反 GJB 7400 CDC
+    //   修复: 2-FF 同步器 (均为单比特电平信号)
+    logic block_lock_axi, hi_ber_axi, pcs_ready_axi;
+    logic pll_locked_axi, tx_resetdone_axi, rx_resetdone_axi, rx_lol_axi;
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_block_lock_axi (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(block_lock),     .signal_out(block_lock_axi));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_hi_ber_axi     (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(hi_ber),         .signal_out(hi_ber_axi));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_pcs_ready_axi  (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(pcs_ready),      .signal_out(pcs_ready_axi));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_pll_locked_axi (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(gty_pll_locked), .signal_out(pll_locked_axi));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_tx_rstdone_axi (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(tx_reset_done),  .signal_out(tx_resetdone_axi));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rx_rstdone_axi (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(rx_reset_done),  .signal_out(rx_resetdone_axi));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rx_lol_axi     (.clk_dst(s_axi_aclk), .rst_n_dst(s_axi_rst_n), .signal_in(rx_lol),         .signal_out(rx_lol_axi));
 
     //=====================================================================
     // 12. AXI4-Lite Interface
@@ -404,34 +580,54 @@ module mac_10g_top (
     logic [31:0] csr_bus_wr_data, csr_bus_rd_data;
     logic [3:0]  csr_bus_wr_strb;
 
+    // MI-048-B: 安全访问控制信号
+    logic        sec_unlock_wr;
+    logic [31:0] sec_unlock_data;
+    logic        sec_access_denied;
+
+    // MI-058-C5 / P1-031: stats CSR 读需经 CDC 桥, 非立即返回
+    //   is_stats_read: 当前读访问落在 STATS 区 (0x400-0x5FF)
+    //   reg_rd_ack: 非.stats 立即应答; stats 等待桥 ack (多周期 CDC 延迟)
+    // MI-058-E 修复: 移除 csr_bus_rd_en 依赖, 仅用地址判定 STATS 区
+    //   原逻辑 csr_bus_rd_en → is_stats_read → reg_rd_ack_combined → reg_rd_ack → reg_rd_en 形成组合环路 (LUTLP-1)
+    //   修复后 is_stats_read 仅依赖 csr_bus_addr, 断开环路
+    //   rd_state==READ 已保证读事务进行中, 无需 csr_bus_rd_en 额外限定
+    wire is_stats_read = (csr_bus_addr[11:8] >= 4'h4) && (csr_bus_addr[11:8] <= 4'h5);
+    wire reg_rd_ack_combined = !is_stats_read || stats_rd_ack_axi;
+
     axi_lite_if u_axi_lite_if (
-        .clk            (s_axi_aclk),
-        .rst_n          (s_axi_rst_n),
-        .s_axi_awaddr   (s_axi_awaddr),
-        .s_axi_awvalid  (s_axi_awvalid),
-        .s_axi_awready  (s_axi_awready),
-        .s_axi_wdata    (s_axi_wdata),
-        .s_axi_wstrb    (s_axi_wstrb),
-        .s_axi_wvalid   (s_axi_wvalid),
-        .s_axi_wready   (s_axi_wready),
-        .s_axi_bresp    (s_axi_bresp),
-        .s_axi_bvalid   (s_axi_bvalid),
-        .s_axi_bready   (s_axi_bready),
-        .s_axi_araddr   (s_axi_araddr),
-        .s_axi_arvalid  (s_axi_arvalid),
-        .s_axi_arready  (s_axi_arready),
-        .s_axi_rdata    (s_axi_rdata),
-        .s_axi_rresp    (s_axi_rresp),
-        .s_axi_rvalid   (s_axi_rvalid),
-        .s_axi_rready   (s_axi_rready),
-        .reg_addr       (csr_bus_addr),
-        .reg_wr_en      (csr_bus_wr_en),
-        .reg_rd_en      (csr_bus_rd_en),
-        .reg_wr_data    (csr_bus_wr_data),
-        .reg_wr_strb    (csr_bus_wr_strb),
-        .reg_rd_data    (csr_bus_rd_data),
-        .reg_rd_ack     (1'b1),
-        .reg_wr_ack     (1'b1)
+        .clk                (s_axi_aclk),
+        .rst_n              (s_axi_rst_n),
+        .s_axi_awaddr       (s_axi_awaddr),
+        .s_axi_awvalid      (s_axi_awvalid),
+        .s_axi_awready      (s_axi_awready),
+        .s_axi_wdata        (s_axi_wdata),
+        .s_axi_wstrb        (s_axi_wstrb),
+        .s_axi_wvalid       (s_axi_wvalid),
+        .s_axi_wready       (s_axi_wready),
+        .s_axi_bresp        (s_axi_bresp),
+        .s_axi_bvalid       (s_axi_bvalid),
+        .s_axi_bready       (s_axi_bready),
+        .s_axi_araddr       (s_axi_araddr),
+        .s_axi_arvalid      (s_axi_arvalid),
+        .s_axi_arready      (s_axi_arready),
+        .s_axi_rdata        (s_axi_rdata),
+        .s_axi_rresp        (s_axi_rresp),
+        .s_axi_rvalid       (s_axi_rvalid),
+        .s_axi_rready       (s_axi_rready),
+        .reg_addr           (csr_bus_addr),
+        .reg_wr_en          (csr_bus_wr_en),
+        .reg_rd_en          (csr_bus_rd_en),
+        .reg_wr_data        (csr_bus_wr_data),
+        .reg_wr_strb        (csr_bus_wr_strb),
+        .reg_rd_data        (csr_bus_rd_data),
+        .reg_rd_ack         (reg_rd_ack_combined),  // MI-058-C5: stats 读经 CDC 桥
+        .reg_wr_ack         (1'b1),
+        // MI-048-B: 安全访问控制
+        .boot_locked_i      (boot_locked_o),
+        .sec_unlock_wr_o    (sec_unlock_wr),
+        .sec_unlock_data_o  (sec_unlock_data),
+        .sec_access_denied_o(sec_access_denied)
     );
 
     //=====================================================================
@@ -450,6 +646,13 @@ module mac_10g_top (
     logic        mdio_err;
     logic [15:0] mdio_rd_data;
 
+    // MI-059-C3 / P2-017: MAC 地址过滤配置 (CSR 输出, s_axi_aclk 域)
+    logic [47:0] csr_mac_addr;       // 由 CSR MAC 区域寄存器聚合
+    logic [63:0] csr_hash_table;     // 由 CSR MAC 区域寄存器聚合
+    // CDC 同步后 (xgmii_clk 域), 供 mac_core_10g 使用
+    //   准静态配置寄存器, 多比特 2-FF 同步可接受 (GJB 7400: 配置变更频率远低于时钟周期)
+    // MI-059-B: mac_addr_xgmii / hash_table_xgmii 已前置声明 (line 306-307)
+
     csr_reg_map u_csr_reg_map (
         .clk                (s_axi_aclk),
         .rst_n              (s_axi_rst_n),
@@ -458,14 +661,14 @@ module mac_10g_top (
         .bus_addr           (csr_bus_addr),
         .bus_wr_data        (csr_bus_wr_data),
         .bus_rd_data        (csr_bus_rd_data),
-        .block_lock_i       (block_lock),
-        .hi_ber_i           (hi_ber),
-        .pcs_ready_i        (pcs_ready),
-        .pll_locked_i       (gty_pll_locked),
-        .tx_resetdone_i     (tx_reset_done),
-        .rx_resetdone_i     (rx_reset_done),
-        .link_up_i          (pma_link_up),
-        .reset_fsm_state_i  (3'd0),
+        .block_lock_i       (block_lock_axi),     // MI-058-C5: CDC 同步
+        .hi_ber_i           (hi_ber_axi),         // MI-058-C5: CDC 同步
+        .pcs_ready_i        (pcs_ready_axi),      // MI-058-C5: CDC 同步
+        .pll_locked_i       (pll_locked_axi),     // MI-058-C5: CDC 同步
+        .tx_resetdone_i     (tx_resetdone_axi),   // MI-058-C5: CDC 同步
+        .rx_resetdone_i     (rx_resetdone_axi),   // MI-058-C5: CDC 同步
+        .link_up_i          (pma_link_up_axi),  // MI-058-C5 / P0-029: CDC 同步
+        .reset_fsm_state_i  (pma_reset_fsm_state_sync),  // MI-058-C4 / P1-033
         .stats_csr_rd_en_o  (csr_stats_rd_en),
         .stats_csr_addr_o   (csr_stats_addr),
         .stats_csr_rd_data_i(csr_stats_rd_data),
@@ -483,7 +686,26 @@ module mac_10g_top (
         .mdio_busy_i        (mdio_busy),
         .mdio_done_i        (mdio_done),
         .mdio_err_i         (mdio_err),
-        .mdio_rd_data_i     (mdio_rd_data)
+        .mdio_rd_data_i     (mdio_rd_data),
+        // MI-059-C3 / P2-017: MAC 地址过滤配置输出
+        .mac_addr_o         (csr_mac_addr),
+        .hash_table_o       (csr_hash_table)
+    );
+
+    // MI-059-C3 / P2-017: MAC 地址/哈希表 CSR(s_axi_aclk) → MAC(xgmii_clk) CDC 同步
+    //   准静态配置寄存器, 使用 cdc_sync_2ff (3-FF) 多比特同步
+    //   ASYNC_REG 已在 cdc_sync_2ff RTL 内标注, XDC 备份约束见 cdc_timing.xdc 3n
+    cdc_sync_2ff #(.N(48), .SYNC_STAGES(3)) u_sync_mac_addr_xgmii (
+        .clk_dst    (xgmii_clk),
+        .rst_n_dst  (xgmii_rst_n),
+        .signal_in  (csr_mac_addr),
+        .signal_out (mac_addr_xgmii)
+    );
+    cdc_sync_2ff #(.N(64), .SYNC_STAGES(3)) u_sync_hash_table_xgmii (
+        .clk_dst    (xgmii_clk),
+        .rst_n_dst  (xgmii_rst_n),
+        .signal_in  (csr_hash_table),
+        .signal_out (hash_table_xgmii)
     );
 
     //=====================================================================
@@ -491,43 +713,59 @@ module mac_10g_top (
     //=====================================================================
     logic mdio_oe, mdio_out, mdio_in;
 
+    // MI-048-C: MDIO 写保护 (boot_locked 时禁止 MDIO 写操作)
+    logic mdio_wr_denied;
+
     mdio_master_45 u_mdio (
-        .clk          (s_axi_aclk),
-        .rst_n        (s_axi_rst_n),
-        .cmd_valid    (csr_mdio_start),
-        .op           (csr_mdio_op),
-        .phy_addr     (csr_mdio_phy_addr),
-        .devad        (csr_mdio_devad),
-        .reg_addr     (csr_mdio_reg_addr),
-        .wr_data      (csr_mdio_wr_data),
-        .clause45_en  (1'b1),
-        .busy         (mdio_busy),
-        .done         (mdio_done),
-        .rd_data      (mdio_rd_data),
-        .err          (mdio_err),
-        .mdc          (mdc),
-        .mdio_oe      (mdio_oe),
-        .mdio_out     (mdio_out),
-        .mdio_in      (mdio_in)
+        .clk              (s_axi_aclk),
+        .rst_n            (s_axi_rst_n),
+        .cmd_valid        (csr_mdio_start),
+        .op               (csr_mdio_op),
+        .phy_addr         (csr_mdio_phy_addr),
+        .devad            (csr_mdio_devad),
+        .reg_addr         (csr_mdio_reg_addr),
+        .wr_data          (csr_mdio_wr_data),
+        .clause45_en      (1'b1),
+        // MI-048-C: 写保护
+        .wr_protect_en_i  (boot_locked_o),   // 启动锁定时禁止 MDIO 写
+        .wr_denied_o      (mdio_wr_denied),
+        .busy             (mdio_busy),
+        .done             (mdio_done),
+        .rd_data          (mdio_rd_data),
+        .err              (mdio_err),
+        .mdc              (mdc),
+        .mdio_oe          (mdio_oe),
+        .mdio_out         (mdio_out),
+        .mdio_in          (mdio_in)
     );
 
-    assign mdio     = mdio_oe ? mdio_out : 1'bz;
-    assign mdio_in  = mdio;
+    // MI-060-C / CRT-209: 显式 IOBUF 替代 assign 三态 (修复 RPBF-3/HPDR-1)
+    //   原 assign mdio = mdio_oe ? mdio_out : 1'bz 综合器推断不完整 (DRC RPBF-3 + HPDR-1)
+    IOBUF u_mdio_iobuf (
+        .O  (mdio_in),   // 输入读回
+        .IO (mdio),      // 双向 pad
+        .I  (mdio_out),  // 输出驱动
+        .T  (~mdio_oe)   // T=0 输出使能, T=1 高阻输入
+    );
 
     //=====================================================================
     // 15. Interrupt Controller (via CSR sub-bus)
     //=====================================================================
+    // MI-060-B / CRT-202: failsafe_combined (s_axi_aclk 域) 接入中断控制器
+    //   声明提前 (赋值在 wdt_timeout_axi 同步器之后, 第 15b 节)
+    logic failsafe_combined;
+
     logic [7:0] intr_sources;
 
     assign intr_sources = {
         1'b0,                     // [7] reserved
-        1'b0,                     // [6]
+        failsafe_combined,        // [6] MI-060-B / CRT-202: 综合故障 (WDT/热关断/时钟丢失/安全故障)
         rx_fifo_full,             // [5] RX FIFO full
         tx_fifo_empty,            // [4] TX FIFO empty
-        pma_link_down_pulse,      // [3] link down
-        hi_ber,                   // [2] high BER
-        rx_lol,                   // [1] RX loss-of-lock
-        !pcs_ready                // [0] PCS not ready
+        pma_link_down_pulse_axi,  // [3] link down (MI-058-C5: CDC 同步)
+        hi_ber_axi,               // [2] high BER (MI-058-C5: CDC 同步)
+        rx_lol_axi,               // [1] RX loss-of-lock (MI-058-C5: CDC 同步)
+        !pcs_ready_axi            // [0] PCS not ready (MI-058-C5: CDC 同步)
     };
 
     intr_ctrl #(
@@ -545,23 +783,48 @@ module mac_10g_top (
     );
 
     //=====================================================================
-    // 16. Statistics Collector (via CSR sub-bus)
+    // 16. Statistics Collector (MI-058-C5: 移至 pcs_clk 域 + CDC 桥)
+    //    MI-058-C5 / P1-031: 原设计 stats_collector 在 xgmii_clk, 与 csr_reg_map
+    //      (s_axi_aclk) 读接口无 CDC; 且事件输入 (pcs_clk) 跨域至 xgmii_clk.
+    //      修复: 移至 pcs_clk (事件源域, 无需事件 CDC), CSR 读接口经 stats_cdc_bridge.
     //=====================================================================
+    logic        stats_capture;       // pcs_clk: 桥 → stats_collector 捕获脉冲
+    logic [31:0] stats_addr_pcs;      // pcs_clk: 桥 → stats_collector 地址
+    logic [31:0] stats_rd_data_pcs;   // pcs_clk: stats_collector → 桥 数据
+    logic        stats_rd_valid_pcs;  // pcs_clk: stats_collector → 桥 有效
+
     stats_collector u_stats_collector (
-        .clk               (xgmii_clk),
-        .rst_n             (xgmii_rst_n),
-        .rx_block_valid    (1'b0),
-        .rx_block_invalid  (1'b0),
-        .hi_ber_event      (hi_ber),
-        .lock_loss_event   (rx_lol),
-        .reset_event       (1'b0),
-        .link_up           (pma_link_up),
-        .rx_block_bytes    (6'd63),
-        .csr_wr_en         (1'b0),
-        .csr_rd_en         (csr_stats_rd_en),
-        .csr_addr          (csr_stats_addr),
+        .clk               (pcs_clk),               // MI-058-C5: xgmii_clk → pcs_clk (事件源域)
+        .rst_n             (pcs_rst_n),
+        .rx_block_valid    (pcs_rx_block_valid),    // pcs_clk 原生 (无 CDC)
+        .rx_block_invalid  (pcs_rx_block_invalid),  // pcs_clk 原生 (无 CDC)
+        .hi_ber_event      (hi_ber),                // pcs_clk 原生 (无 CDC)
+        .lock_loss_event   (rx_lol),                // pcs_clk 原生 (无 CDC)
+        .reset_event       (pma_link_down_pulse),   // pcs_clk 原生 (无 CDC)
+        .link_up           (pma_link_up),           // pcs_clk 原生 (无 CDC)
+        .rx_block_bytes    (6'd8),
+        .csr_wr_en         (1'b0),                  // MI-058-C5: 计数清零暂不启用 (原 csr_stats_wr_en 未声明)
+        .csr_rd_en         (stats_capture),         // MI-058-C5: 经 CDC 桥驱动
+        .csr_addr          (stats_addr_pcs),        // MI-058-C5: 经 CDC 桥同步
         .csr_wr_data       (32'h0),
-        .csr_rd_data       (csr_stats_rd_data)
+        .csr_rd_data       (stats_rd_data_pcs),     // MI-058-C5: 经 CDC 桥返回
+        .csr_rd_valid_o    (stats_rd_valid_pcs)     // MI-058-C5: 新增, 供桥握手
+    );
+
+    // MI-058-C5 / P1-031: stats CSR 读接口 CDC 握手桥 (s_axi_aclk ↔ pcs_clk)
+    stats_cdc_bridge u_stats_cdc_bridge (
+        .s_axi_aclk         (s_axi_aclk),
+        .s_axi_rst_n        (s_axi_rst_n),
+        .rd_req_i           (csr_stats_rd_en),      // csr_reg_map stats 读选通 (s_axi_aclk)
+        .rd_addr_i          (csr_stats_addr),       // csr_reg_map stats 地址 (s_axi_aclk)
+        .rd_data_o          (csr_stats_rd_data),    // 返回 csr_reg_map (s_axi_aclk)
+        .rd_ack_o           (stats_rd_ack_axi),     // 读完成 (s_axi_aclk)
+        .pcs_clk            (pcs_clk),
+        .pcs_rst_n          (pcs_rst_n),
+        .stats_capture_o    (stats_capture),
+        .stats_addr_o       (stats_addr_pcs),
+        .stats_rd_data_i    (stats_rd_data_pcs),
+        .stats_rd_valid_i   (stats_rd_valid_pcs)
     );
 
     //=====================================================================
@@ -573,18 +836,33 @@ module mac_10g_top (
     ) u_wdt_hb (
         .clk          (xgmii_clk),
         .rst_n        (xgmii_rst_n),
-        .heartbeat_i  (1'b0),
+        .heartbeat_i  (heartbeat_i),  // MI-060-B / CRT-202: 连接板级心跳 (原硬编码 1'b0 致看门狗永不触发)
         .timeout_i    (32'd125000000),
         .hb_thresh_i  (32'd1000000),
         .ctrl_i       (2'b11),
-        .wdt_timeout_o(),
-        .hb_warning_o (),
+        .wdt_timeout_o(wdt_timeout_o),
+        .hb_warning_o (hb_warning_o),
         .hb_count_o   ()
     );
 
+    // MI-060-B / CRT-202: wdt_timeout_o (xgmii_clk 域) CDC 同步至 s_axi_aclk 域
+    //   供 intr_ctrl 中断源 + failsafe_combined 使用 (原 failsafe_combined 死逻辑)
+    logic wdt_timeout_axi;
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_wdt_timeout_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (wdt_timeout_o),
+        .signal_out (wdt_timeout_axi)
+    );
+
+    // MI-060-B / CRT-202: failsafe_combined 赋值 (wdt_timeout_axi 同步后)
+    assign failsafe_combined = wdt_timeout_axi | thermal_shutdown_o | clk_lost_o | sec_fault_o;
+
+     //=====================================================================
+    // 18. Thermal Protect (MI-050-C: throttle_o 连接至 clk_gate_ctrl)
     //=====================================================================
-    // 18. Thermal Protect
-    //=====================================================================
+    logic thermal_throttle;  // MI-050-C: 温度降频信号
+
     thermal_protect #(
         .TEMP_ALARM   (16'd850),
         .TEMP_CRIT    (16'd950),
@@ -593,19 +871,43 @@ module mac_10g_top (
     ) u_thermal (
         .clk          (s_axi_aclk),
         .rst_n        (s_axi_rst_n),
-        .temp_i       (16'd250),
+        .temp_i       (temp_sensor_i),  // MI-060-B / CRT-202: 连接真实温度传感器 (原硬编码 16'd250=25°C 致热保护永不触发)
         .thresh_high_i(16'd850),
         .thresh_low_i (16'd700),
         .thresh_crit_i(16'd1000),
         .ctrl_i       (4'b0111),
-        .alarm_o      (),
-        .throttle_o   (),
-        .shutdown_o   ()
+        .alarm_o      (thermal_alarm_o),
+        .throttle_o   (thermal_throttle),  // MI-050-C: 连接至时钟门控
+        .shutdown_o   (thermal_shutdown_o)
+    );
+
+    //=====================================================================
+    // 21. Clock Gating Controller (MI-050-C / MAJ-013)
+    // GJB 546A: 时钟门控设计, 降低动态功耗
+    //=====================================================================
+    logic mac_core_clk_en, stats_clk_en, mdio_clk_en, intr_clk_en;
+    logic [3:0] gate_status;
+
+    clk_gate_ctrl u_clk_gate_ctrl (
+        .clk               (s_axi_aclk),
+        .rst_n             (s_axi_rst_n),
+        .thermal_throttle_i(thermal_throttle),
+        .link_up_i         (pma_link_up_axi),  // MI-058-C5 / P0-029: CDC 同步
+        .mdio_busy_i       (mdio_busy),
+        .csr_access_i      (csr_stats_rd_en | csr_intr_rd_en | csr_intr_wr_en),
+        .mac_core_clk_en   (mac_core_clk_en),
+        .stats_clk_en      (stats_clk_en),
+        .mdio_clk_en       (mdio_clk_en),
+        .intr_clk_en       (intr_clk_en),
+        .gate_status_o     (gate_status)
     );
 
     //=====================================================================
     // 19. Clock Monitor
     //=====================================================================
+    logic clk_mon_failsafe;  // clock_monitor 内部 failsafe 输出
+    logic [2:0] clk_lost_status;  // MI-051-D: clock_monitor 3位时钟丢失状态 [xgmii, pcs, axi]
+
     clock_monitor #(
         .CLK_LOST_THRESH (100),
         .MONITOR_PERIOD  (1000)
@@ -615,15 +917,52 @@ module mac_10g_top (
         .pcs_clk_i   (pcs_clk),
         .rst_n       (s_axi_rst_n),
         .enable_i    (1'b1),
-        .clk_lost_o  (),
-        .failsafe_o  ()
+        .clk_lost_o  (clk_lost_status),  // MI-051-D: 3-bit [xgmii, pcs, axi]
+        .failsafe_o  (clk_mon_failsafe)
+    );
+
+    // MI-051-D: clk_lost_o 汇总 (clock_monitor 输出 3 位, 顶层端口 1 位汇总)
+    assign clk_lost_o = |clk_lost_status;  // 任一时钟丢失即拉高
+
+    //=====================================================================
+    // 20. Security Boot Protect (MI-048-A: 安全启动/防篡改/故障注入防护)
+    //=====================================================================
+    logic [31:0] sec_status;
+
+    // MI-060-B / CRT-202: 移除明文参数覆盖, 使用 sec_boot_protect 默认值
+    //   mac_10g_pkg::SEC_UNLOCK_CODE (KEY^MASK 混淆), 符合 GJB 5435 信息安全
+    //   原 mac_10g_top.sv 以明文 32'h5EC4_A001 覆盖, 绕过 LL-R-043 混淆机制
+    sec_boot_protect u_sec_boot_protect (
+        .clk              (s_axi_aclk),
+        .rst_n            (s_axi_rst_n),
+        .cfg_done_i       (cfg_done_i),
+        .sec_boot_ok_i    (sec_boot_ok_i),
+        .tamper_detect_i  (tamper_detect_i),
+        .vccint_alarm_i   (vccint_alarm_i),
+        .vccaux_alarm_i   (vccaux_alarm_i),
+        .sec_unlock_wr_i  (sec_unlock_wr),
+        .sec_unlock_data_i(sec_unlock_data),
+        .boot_locked_o    (boot_locked_o),
+        .tamper_alarm_o   (tamper_alarm_o),
+        .glitch_alarm_o   (glitch_alarm_o),
+        .sec_fault_o      (sec_fault_o),
+        .sec_status_o     (sec_status)
     );
 
     //=====================================================================
     // Top-level outputs
     //=====================================================================
-    assign link_up_o  = pma_link_up;
-    assign pcs_ready_o = pcs_ready;
+    assign link_up_o  = pma_link_up_axi;   // MI-058-C5 / P0-029: CDC 同步 (s_axi_aclk 域)
+    assign pcs_ready_o = pcs_ready_axi;    // MI-058-C5: CDC 同步 (s_axi_aclk 域)
+
+    //=====================================================================
+    // MI-043/MI-048: Failsafe 综合故障指示
+    //=====================================================================
+    // failsafe_o: clock_monitor failsafe + 时钟丢失 + 安全故障 (篡改/Glitch)
+    // MI-060-B / CRT-202: failsafe_o 扩展包含 WDT 超时 + 热关断
+    //   原遗漏 wdt_timeout_o / thermal_shutdown_o, failsafe 仅含 clk/sec 故障
+    assign failsafe_o = clk_mon_failsafe | clk_lost_o | sec_fault_o
+                      | wdt_timeout_o | thermal_shutdown_o;
 
     //=====================================================================
     // REFACTOR: SVA assertions + cover properties (Phase 5 Batch 4)
@@ -638,8 +977,8 @@ module mac_10g_top (
     endproperty
     a_xgmii_rst_stable : assert property(p_rst_stable(xgmii_rst_n));
     a_pcs_rst_stable   : assert property(p_rst_stable(pcs_rst_n));
-    a_axi_rst_stable   : assert property(p_rst_stable(axi_rst_n));
-    a_gt_rst_stable    : assert property(p_rst_stable(gt_rst_n));
+    a_axi_rst_stable   : assert property(p_rst_stable(s_axi_rst_n));  // MI-060-C / CRT-209: axi_rst_n→s_axi_rst_n
+    // MI-060-C / CRT-209: a_gt_rst_stable 移除 (gt_rst_n 在 MI-052-G 已移除, 引用未声明信号致仿真编译失败)
 
     //---------------------------------------------------------------------
     // AS-02: Clock toggling — each clock must have both edges observed
@@ -650,7 +989,7 @@ module mac_10g_top (
     endproperty
     a_xgmii_toggle : assert property(p_clk_toggle(xgmii_clk, xgmii_rst_n));
     a_pcs_toggle   : assert property(p_clk_toggle(pcs_clk, xgmii_rst_n));
-    a_axi_toggle   : assert property(p_clk_toggle(s_axi_aclk, axi_rst_n));
+    a_axi_toggle   : assert property(p_clk_toggle(s_axi_aclk, s_axi_rst_n));  // MI-060-C / CRT-209: axi_rst_n→s_axi_rst_n
 
     //---------------------------------------------------------------------
     // AS-03: CDC FIFO no overflow after reset
@@ -665,7 +1004,7 @@ module mac_10g_top (
     // AS-04: AXI interface — write address handshake mutual exclusion
     //---------------------------------------------------------------------
     property p_axi_aw_mutex;
-        @(posedge s_axi_aclk) disable iff(!axi_rst_n)
+        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)  // MI-061-A / P0-003: axi_rst_n→s_axi_rst_n
         s_axi_awvalid && s_axi_awready |-> s_axi_awvalid ##1 !s_axi_awvalid;
     endproperty
     a_axi_aw_mutex : assert property(p_axi_aw_mutex);
@@ -674,7 +1013,7 @@ module mac_10g_top (
     // AS-05: AXI interface — read address handshake mutual exclusion
     //---------------------------------------------------------------------
     property p_axi_ar_mutex;
-        @(posedge s_axi_aclk) disable iff(!axi_rst_n)
+        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)  // MI-061-A / P0-003: axi_rst_n→s_axi_rst_n
         s_axi_arvalid && s_axi_arready |-> s_axi_arvalid ##1 !s_axi_arvalid;
     endproperty
     a_axi_ar_mutex : assert property(p_axi_ar_mutex);

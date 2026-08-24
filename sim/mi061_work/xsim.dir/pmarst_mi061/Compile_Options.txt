@@ -1,0 +1,1 @@
+-L "xil_defaultlib" "xil_defaultlib.tb_pma_reset_controller" -snapshot "pmarst_mi061" -debug "typical" -timescale "1ns/1ps" 

@@ -1,14 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 6a1e3309750f109eb8339dada8fda70b_3562ec3591fe11f1bcfc525400e6dd8f
-    ReservedCode1: zpKx5IsF2A7LZrmiUfa9Z+Z0t8kMzgaTAEemD7q0ZkRgquAUaqdU0eMQlfeVgviNT6D/3mY8y+eDcFnSnl4gvvrF/IrPX8awbCr6HBbZLT6wzXL2nrfKYK9nkD0pD3/gV2Ocl+EsCcEUcZIPoPoOHmAqk08CHYriOtkFbdgWPsa9kWdU++4O1tq33GI=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 6a1e3309750f109eb8339dada8fda70b_3562ec3591fe11f1bcfc525400e6dd8f
-    ReservedCode2: zpKx5IsF2A7LZrmiUfa9Z+Z0t8kMzgaTAEemD7q0ZkRgquAUaqdU0eMQlfeVgviNT6D/3mY8y+eDcFnSnl4gvvrF/IrPX8awbCr6HBbZLT6wzXL2nrfKYK9nkD0pD3/gV2Ocl+EsCcEUcZIPoPoOHmAqk08CHYriOtkFbdgWPsa9kWdU++4O1tq33GI=
----
-
 # PCS 子系统验证计划文档
 
 > **文档版本**: V1.0  
@@ -657,4 +646,3 @@ async def test_d00_data_block(dut):
 > **编制**: 验证工程师  
 > **关联评审项**: CRT-003 (TR-10G-MAC-2026-001)  
 > **下次评审**: Phase 1 启动前（2026-08-18）
-*（内容由AI生成，仅供参考）*

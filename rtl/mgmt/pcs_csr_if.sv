@@ -5,8 +5,6 @@
 //
 // Address Map: docs/CSR_Register_Map.md
 //==============================================================================
-`timescale 1ns / 1ps
-
 module pcs_csr_if #(
     parameter int           ADDR_WIDTH = 12,
     parameter int           DATA_WIDTH = 32

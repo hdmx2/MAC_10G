@@ -1,0 +1,1 @@
+-debug "typical" -timescale "1ns/1ps" -snapshot "tb_pcs_csr_if" "xil_defaultlib.tb_pcs_csr_if" 
