@@ -1,7 +1,7 @@
 # MAC_10G CI 基线报告（Baseline）
 
-> 生成时间: 2026-12-20 00:57:34 CST  
-> 仓库状态: `trae/agent-fba689a2c6824375` @ `e88e35c`  
+> 生成时间: 2026-12-20 01:03:42 CST  
+> 仓库状态: `trae/agent-fba689a2c6824375` @ `524ad7a`  
 > 运行环境: Python 3.13.5 / Linux  
 > 生成命令: `python3 ci/run_all.py --write-baseline`
 
@@ -12,10 +12,10 @@
 | 检查 | 结果 | 发现数 | 关键统计 |
 |---|---|---|---|
 | repo_hygiene | FAIL | 2539 | allowed_log_exceptions=2, artifacts_ignored_but_tracked=351, artifacts_not_ignored=2115, build_artifacts_tracked=2466, hardcoded_doc_files=35, hardcoded_other_files=0, hardcoded_script_files=38, tracked_files=2782, untracked_artifacts=0 |
-| param_consistency | FAIL | 3 | params=17, params_failed=3, sources=45, sources_matched=45, sources_missing=0, value_mismatches=6 |
+| param_consistency | PASS | 0 | params=17, params_failed=0, sources=45, sources_matched=45, sources_missing=0, value_mismatches=0 |
 | doc_traceability | FAIL | 79 | dd_headings=193, dd_refs=189, dd_refs_missing=28, rtl_toe_modules=0, rtm_ids=40, rtm_ids_missing_in_prd=15, toe_claims=36 |
 
-合计 **2621** 项失败发现，覆盖 **8** 个失败类别。
+合计 **2618** 项失败发现，覆盖 **7** 个失败类别。
 
 ### Workflow YAML 校验
 
@@ -79,7 +79,7 @@
 | `hardcoded-path-script` | `sim/run_impl_mi053.tcl` | 4 | 8 |
 | `hardcoded-path-script` | `sim/run_impl_mi057.tcl` | 4 | 10 |
 | `hardcoded-path-script` | `sim/run_lint_check.tcl` | 4 | 17 |
-| `hardcoded-path-script` | `sim/run_regression_mi059b.ps1` | 18 | 5 |
+| `hardcoded-path-script` | `sim/run_regression_mi059b.ps1` | 2 | 6 |
 | `hardcoded-path-script` | `sim/run_sim_mi056.tcl` | 1 | 3 |
 | `hardcoded-path-script` | `sim/run_sim_mi056_vivado.tcl` | 4 | 8 |
 | `hardcoded-path-script` | `sim/run_sim_mi058.ps1` | 4 | 5 |
@@ -91,17 +91,15 @@
 | 统计项 | 值 |
 |---|---|
 | params | 17 |
-| params_failed | 3 |
+| params_failed | 0 |
 | sources | 45 |
 | sources_matched | 45 |
 | sources_missing | 0 |
-| value_mismatches | 6 |
+| value_mismatches | 0 |
 
 ### 失败类别
 
-| 类别 | 数量 | 典型明细 |
-|---|---|---|
-| `param-doc-mismatch` | 3 | `docs/Detailed_Design.md:1706` CRC32_MAGIC（CRC32 残差魔数）：实测 0x6904BB59 ≠ 清单期望 0xC704DD7B（共 1 处）<br>`docs/Detailed_Design.md:1753` CRC32_POLY（MAC CRC32 多项式）：实测 0x04C11DB7 ≠ 清单期望 0xEDB88320（共 2 处）<br>`docs/High_Level_Design.md:200` CDC_FIFO_WIDTH（CDC FIFO 位宽（data + keep + tlast））：实测 72bit ≠ 清单期望 73bit（共 3 处） |
+无失败项。
 
 ### 说明
 
@@ -115,14 +113,14 @@
 | `XGMII_CTRL_WIDTH` | 8 bit | 8 bit | 8 bit | PASS |
 | `TX_FIFO_DEPTH` | 8192 条目 | 8192 条目 | 8192 条目 | PASS |
 | `RX_FIFO_DEPTH` | 65536 条目 | 65536 条目 | 65536 条目 | PASS |
-| `CDC_FIFO_WIDTH` | 73 bit | 73 bit | 72 bit ← `docs/High_Level_Design.md:200` | FAIL |
+| `CDC_FIFO_WIDTH` | 73 bit | 73 bit | 73 bit | PASS |
 | `TEMP_ALARM_C` | 85 °C | 85 °C | 85 °C | PASS |
 | `TEMP_CRIT_C` | 95 °C | 95 °C | 95 °C | PASS |
 | `TEMP_RECOVER_C` | 75 °C | 75 °C | 75 °C | PASS |
 | `WNS_TARGET_NS` | 0 ns | — | 0 ns | PASS |
 | `WHS_TARGET_NS` | 0.2 ns | 0.2 ns | 0.2 ns | PASS |
-| `CRC32_POLY` | 0xEDB88320 | 0xEDB88320 | 0x04C11DB7 ← `docs/Detailed_Design.md:1753`; 0xEDB88320 | FAIL |
-| `CRC32_MAGIC` | 0xC704DD7B | 0xC704DD7B | 0xC704DD7B; 0x6904BB59 ← `docs/Detailed_Design.md:1706` | FAIL |
+| `CRC32_POLY` | 0xEDB88320 | 0xEDB88320 | 0xEDB88320 | PASS |
+| `CRC32_MAGIC` | 0xC704DD7B | 0xC704DD7B | 0xC704DD7B | PASS |
 | `ELASTIC_FIFO_DEPTH` | 32 条目 | 32 条目 | 32 条目 | PASS |
 | `GEARBOX_TX_FIFO_DEPTH` | 16 条目 | 16 条目 | 16 条目 | PASS |
 | `GEARBOX_RX_FIFO_DEPTH` | 33 条目 | 33 条目 | 33 条目 | PASS |
@@ -242,7 +240,7 @@
 
 ## 5. 结论
 
-- 基线失败共 **2621** 项，均为存量问题，本阶段不修改 `rtl/`、`docs/`。
+- 基线失败共 **2618** 项，均为存量问题，本阶段不修改 `rtl/`、`docs/`。
 - `static-checks` 在 GitHub 上会显示为失败（红色），这是预期的基线状态；待后续批次整改后应逐步转绿。
 - `vivado-regression` 依赖自托管 runner，不影响 `static-checks` 的触发与结果。
 
