@@ -7,16 +7,17 @@
 // - Parameterize: DATA_WIDTH, IFG_MIN, PAD_MIN, CRC_POLY, CRC_INIT, FCS_INSERT
 // - Fix SVA NBA timing: as_tx_01 uses $past, as_tx_04 added for tx_done pulse
 // - Separate CRC engine from FSM (combinational next_crc, registered crc_reg)
-// - FCS byte ordering: MSB-first per IEEE 802.3
-// - IFG counter uses parameterized minimum
-// - txc decode: 0x01=preamble/SFD, 0x00=data, 0xFF=idle, 0xF0=partial-FCS
+// - FCS byte ordering: little-endian per IEEE 802.3 reflected CRC
+// - txc decode: 0x01=start, 0x00=data, 0xFF=idle, 0xF0=FCS terminate
 //=============================================================================
+
+import mac_10g_pkg::*;
 
 module tx_engine_10g #(
     parameter int DATA_WIDTH = 64,
     parameter int IFG_MIN    = 12,
     parameter int PAD_MIN    = 60,
-    parameter logic [31:0] CRC_POLY = 32'h04C11DB7,
+    parameter logic [31:0] CRC_POLY = 32'hEDB88320,
     parameter logic [31:0] CRC_INIT = 32'hFFFFFFFF
 ) (
     input  logic                     clk,
@@ -125,13 +126,35 @@ module tx_engine_10g #(
     };
 
     //=========================================================================
+    // CRC 步进: 最后一拍与 padding 同样参与累加
+    //   - pad_enable + tlast: 无效 lane 以 0 填充并计入 CRC (crc64b)
+    //   - 非 padding 尾拍: 仅有效 lane 参与 (crc64k)
+    //   - pad_active: 整拍 0 填充计入 CRC
+    //=========================================================================
+    logic [31:0] crc_data_next;
+    logic [31:0] crc_next;
+    always_comb begin
+        if (axis_tlast_i && pad_enable_i)
+            crc_data_next = crc64b(crc_reg, crc_masked_data);
+        else
+            crc_data_next = crc64k(crc_reg, axis_tdata_i, axis_tkeep_i);
+
+        if (pad_active)
+            crc_next = crc64b(crc_reg, 64'h0);
+        else if (axis_tvalid_i)
+            crc_next = crc_data_next;
+        else
+            crc_next = crc_reg;
+    end
+
+    //=========================================================================
     // XGMII output
     //=========================================================================
     always_comb begin
         case (state)
             ST_IDLE: begin
                 xgmii_txd_o = 64'h0707070707070707;
-                xgmii_txc_o = 8'hFF;
+                xgmii_txc_o = XGMII_TXC_IDLE;
                 xgmii_tx_valid_o = 1'b1;
             end
             ST_PREAMBLE: begin
@@ -140,36 +163,40 @@ module tx_engine_10g #(
                 // Lane 1-6 (bits[55:8]) = 6 x Preamble 0x55
                 // Lane 7 (bits[63:56])  = SFD 0xD5
                 xgmii_txd_o      = {8'hD5, 48'h555555555555, 8'hFB};
-                xgmii_txc_o      = 8'h01;
+                xgmii_txc_o      = XGMII_TXC_START;
                 xgmii_tx_valid_o = 1'b1;
             end
             ST_DATA: begin
-                // MI-061-B1 / CRT-201: 首个无效 lane=/T/(0xFD), 其余=idle(0x07)
-                xgmii_txd_o = pad_active ? 64'h0
-                                          : xgmii_lane_fill(axis_tdata_i, axis_tkeep_i);
-                xgmii_txc_o = pad_active ? 8'h00 : ~axis_tkeep_i;
+                // padding 拍必须作为数据延续: 无效 lane 填 0, txc=0x00,
+                // 不能插入 /T/, 否则 FCS 前会提前终止帧。
+                // 仅 pad_enable=0 的尾拍保留 /T/ 填充 (兼容旧行为)。
+                if (pad_active)
+                    xgmii_txd_o = 64'h0;
+                else if (axis_tlast_i && pad_enable_i)
+                    xgmii_txd_o = crc_masked_data;
+                else
+                    xgmii_txd_o = xgmii_lane_fill(axis_tdata_i, axis_tkeep_i);
+                xgmii_txc_o = (pad_active || (axis_tlast_i && pad_enable_i))
+                              ? XGMII_TXC_DATA : ~axis_tkeep_i;
                 xgmii_tx_valid_o = 1'b1;
             end
             ST_FCS: begin
-                // MI-058-C3 / P1-032: 修复 lanes 4-7 IDLE 当数据发送
-                //   原: txc_o=0x00 (全部数据), lanes 4-7 的 0x00 被当数据发送
-                //   修: txc_o=0xF0 (lanes 4-7 控制/IDLE, lanes 0-3 数据/FCS)
-                //   IEEE 802.3 Clause 46: FCS 4 字节后必须跟 IDLE 控制字符
-                // MI-058-C3 / P1-022: FCS 字节序 LSB-first (IEEE 802.3)
-                //   fcs_val[7:0] = ~crc[7:0] (LSB) → lane 0
-                //   fcs_val[31:24] = ~crc[31:24] (MSB) → lane 3
-                xgmii_txd_o = {8'h07, 8'h07, 8'h07, 8'h07, fcs_val[7:0], fcs_val[15:8], fcs_val[23:16], fcs_val[31:24]};
-                xgmii_txc_o = 8'hF0;  // lanes 4-7=control(IDLE), lanes 0-3=data(FCS)
+                // IEEE 802.3 Clause 46: FCS 4 字节后必须跟 /T/ + IDLE
+                // txc=0xF0: lanes0-3 数据(FCS), lane4=/T/, lanes5-7=/I/
+                // FCS 字节序: ~crc 小端 (lane0=LSB)
+                xgmii_txd_o = {8'h07, 8'h07, 8'h07, XGMII_CHAR_TERM,
+                               fcs_val[7:0], fcs_val[15:8], fcs_val[23:16], fcs_val[31:24]};
+                xgmii_txc_o = XGMII_TXC_TERM_4B;
                 xgmii_tx_valid_o = 1'b1;
             end
             ST_IFG: begin
                 xgmii_txd_o = 64'h0707070707070707;
-                xgmii_txc_o = 8'hFF;
+                xgmii_txc_o = XGMII_TXC_IDLE;
                 xgmii_tx_valid_o = 1'b1;
             end
             default: begin
                 xgmii_txd_o = 64'h0;
-                xgmii_txc_o = 8'hFF;
+                xgmii_txc_o = XGMII_TXC_IDLE;
                 xgmii_tx_valid_o = 1'b0;
             end
         endcase
@@ -223,6 +250,10 @@ module tx_engine_10g #(
             state           <= next_state;
             tx_frame_done_o <= 0;
 
+            // CRC 覆盖每一个 ST_DATA 输出拍: 最后一拍/padding 拍均参与累加
+            if (state == ST_DATA)
+                crc_reg <= crc_next;
+
             // === Transition actions ===
             if (next_state != state) begin
                 case (next_state)
@@ -244,7 +275,7 @@ module tx_engine_10g #(
                     end
                     ST_FCS: begin
                         fcs_cnt <= 0;
-                        fcs_val <= fcs_insert_i ? ~crc_reg : 32'h0;
+                        fcs_val <= fcs_insert_i ? ~crc_next : 32'h0;
                         tx_busy_o <= 1;
                     end
                     ST_IFG: begin
@@ -265,7 +296,6 @@ module tx_engine_10g #(
                             byte_cnt <= byte_cnt + 8;
                         end else if (axis_tvalid_i) begin
                             byte_cnt <= byte_cnt + 8;
-                            crc_reg  <= fcs_insert_i ? crc64b(crc_reg, crc_masked_data) : CRC_INIT;
                             if (axis_tlast_i && pad_enable_i && (byte_cnt + 8 < PAD_MIN))
                                 pad_active <= 1;
                         end

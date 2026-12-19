@@ -164,10 +164,10 @@ runner 时，该 workflow 只会停在排队状态，**不影响 `static-checks`
 | 检查 | 结果 | 失败发现 |
 |---|---|---|
 | `repo_hygiene` | FAIL | 2539（产物 2466、硬编码路径 73） |
-| `param_consistency` | FAIL | 4（均为文档不一致） |
+| `param_consistency` | FAIL | 3（均为文档不一致） |
 | `doc_traceability` | FAIL | 79（RTM 15、DD 章节 28、TOE 36） |
 
-合计 2622 项，完整类别与样例见 [baseline_report.md](baseline_report.md)。这些失败对应
+合计 2621 项，完整类别与样例见 [baseline_report.md](baseline_report.md)。这些失败对应
 仓库既有问题（2466 个被跟踪构建产物、Windows 硬编码路径、PRD/HLD/DD/RTM 参数与
 追溯链不一致、TOE 声明无 RTL 实现），按本阶段要求**不做修复**。
 

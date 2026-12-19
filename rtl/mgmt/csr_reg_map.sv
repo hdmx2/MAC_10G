@@ -57,7 +57,11 @@ module csr_reg_map (
     // MI-059-C3 / P2-017: MAC 地址过滤配置输出 (s_axi_aclk 域)
     //   由 MAC 区域寄存器 (0x600-0x60F) 聚合而成, 供顶层 CDC 同步至 xgmii_clk
     output logic [47:0]  mac_addr_o,        // {MAC_ADDR_HIGH[15:0], MAC_ADDR_LOW[31:0]}
-    output logic [63:0]  hash_table_o       // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
+    output logic [63:0]  hash_table_o,      // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
+    // MI-064: 安全状态可观测输入 (只读, 0x610-0x617)
+    input  logic [31:0]  sec_status_i,
+    input  logic         sec_access_denied_i,
+    input  logic         mdio_wr_denied_i
 );
 
     //===================================================================
@@ -204,7 +208,7 @@ module csr_reg_map (
             mac_addr_high_reg   <= 32'h0;
             hash_table_low_reg  <= 32'h0;
             hash_table_high_reg <= 32'h0;
-        end else if (in_mac && bus_wr_en) begin
+        end else if (in_mac && bus_wr_en && (bus_addr[7:4] == 4'h0)) begin
             // MI-059-C3: 直接使用 bus_addr[3:2] 而非 wire mac_idx, 避免 delta-cycle
             //   竞争 (wire 更新滞后于 bus_addr blocking 赋值, always_ff 可能看到
             //   新 bus_addr 但旧 mac_idx, 导致写错寄存器)
@@ -261,25 +265,8 @@ module csr_reg_map (
     assign stats_csr_addr_o  = {20'h0, bus_addr};
 
     //===================================================================
-    // Interrupt local register file (0x300-0x30F) + pass-through
+    // Interrupt: pass-through read/write (status/enable owned by intr_ctrl)
     //===================================================================
-    logic [31:0] intr_status_reg, intr_enable_reg;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            intr_status_reg <= 32'h0;
-            intr_enable_reg <= 32'h0;
-        end else begin
-            if (in_intr && bus_wr_en) begin
-                case (bus_addr[7:2])
-                    6'd1: intr_enable_reg <= bus_wr_data;                       // INTR_ENABLE
-                    6'd2: intr_status_reg <= intr_status_reg | bus_wr_data;     // INTR_SET (set bits)
-                    6'd3: intr_status_reg <= intr_status_reg & ~bus_wr_data;    // INTR_CLEAR (clear bits)
-                endcase
-            end
-        end
-    end
-
     // Interrupt: pass-through read/write strobe
     assign intr_csr_wr_en_o  = p2p_wr;
     assign intr_csr_rd_en_o  = p2p_rd;
@@ -318,20 +305,18 @@ module csr_reg_map (
                     default: bus_rd_data = 32'h0;
                 endcase
             end else if (in_intr) begin
-                case (bus_addr[7:2])
-                    6'd0: bus_rd_data = intr_status_reg;
-                    6'd1: bus_rd_data = intr_enable_reg;
-                    default: bus_rd_data = intr_csr_rd_data_i;
-                endcase
+                bus_rd_data = intr_csr_rd_data_i;
             end else if (in_stats) begin
                 bus_rd_data = stats_csr_rd_data_i;
             end else if (in_mac) begin
-                // MI-059-C3 / P2-017: MAC 区域读出 (直接用 bus_addr[3:2] 避免 delta-cycle)
-                case (bus_addr[3:2])
-                    2'd0: bus_rd_data = mac_addr_low_reg;
-                    2'd1: bus_rd_data = mac_addr_high_reg;
-                    2'd2: bus_rd_data = hash_table_low_reg;
-                    2'd3: bus_rd_data = hash_table_high_reg;
+                // 0x600-0x60F config, 0x610-0x617 security status (read-only)
+                case (bus_addr[4:2])
+                    3'd0: bus_rd_data = mac_addr_low_reg;
+                    3'd1: bus_rd_data = mac_addr_high_reg;
+                    3'd2: bus_rd_data = hash_table_low_reg;
+                    3'd3: bus_rd_data = hash_table_high_reg;
+                    3'd4: bus_rd_data = sec_status_i;
+                    3'd5: bus_rd_data = {30'h0, mdio_wr_denied_i, sec_access_denied_i};
                     default: bus_rd_data = 32'h0;
                 endcase
             end

@@ -151,7 +151,7 @@ PARAMS = [
     {
         "id": "CRC32_POLY",
         "title": "MAC CRC32 多项式",
-        "expected": 0x04C11DB7,
+        "expected": 0xEDB88320,
         "kind": "hex",
         "unit": "",
         "sources": [
