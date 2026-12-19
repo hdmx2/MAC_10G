@@ -1,0 +1,127 @@
+name: vivado-regression
+
+# Vivado 2020.2 回归：仅能在带 Vivado 的自托管 Windows runner 上运行。
+# 与 static-checks 完全独立；没有 runner 时本 workflow 处于排队状态，不影响静态检查。
+#
+# 前置条件（runner）：
+#   - 标签：self-hosted, windows, vivado-2020.2
+#   - Vivado 2020.2 安装于 C:\Xilinx\Vivado\2020.2
+#   - 允许创建 C:\work\MAC_10G junction（仓库脚本内硬编码该路径）
+#
+# 如需每周定时回归，取消下面 schedule 注释：
+# schedule:
+#   - cron: "0 18 * * 0"
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_synthesis:
+        description: "回归后同时运行综合（synth/run_vivado.tcl）"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vivado-regression-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  vivado-regression:
+    name: Vivado 2020.2 regression (self-hosted)
+    runs-on: [self-hosted, windows, vivado-2020.2]
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: powershell
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare hardcoded workspace path (C:\work\MAC_10G)
+        run: |
+          $workspace = $env:GITHUB_WORKSPACE
+          $legacy = "C:\work\MAC_10G"
+          if (Test-Path $legacy) {
+              $item = Get-Item $legacy -Force
+              $targets = @($item.Target)
+              if ($item.LinkType -eq "Junction" -and $targets -contains $workspace) {
+                  Write-Host "Junction already points to $workspace"
+              } elseif ((Resolve-Path $legacy).Path -eq (Resolve-Path $workspace).Path) {
+                  Write-Host "Runner workspace is already $legacy"
+              } else {
+                  throw "C:\work\MAC_10G 已存在且不指向当前 workspace；请清理该目录后重试"
+              }
+          } else {
+              New-Item -ItemType Directory -Force -Path "C:\work" | Out-Null
+              New-Item -ItemType Junction -Path $legacy -Target $workspace | Out-Null
+              Write-Host "Created junction: $legacy -> $workspace"
+          }
+
+      - name: Check Vivado toolchain
+        run: |
+          $vivadoRoot = "C:\Xilinx\Vivado\2020.2"
+          foreach ($tool in @("$vivadoRoot\bin\xvlog.bat", "$vivadoRoot\bin\xelab.bat",
+                              "$vivadoRoot\bin\xsim.bat", "$vivadoRoot\bin\vivado.bat")) {
+              if (-not (Test-Path $tool)) { throw "缺少工具: $tool" }
+          }
+          & "$vivadoRoot\bin\vivado.bat" -version
+          if ($LASTEXITCODE -ne 0) { throw "vivado -version 失败（exit $LASTEXITCODE）" }
+
+      - name: Run MI-059-B regression
+        run: |
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "sim\run_regression_mi059b.ps1"
+          if ($LASTEXITCODE -ne 0) {
+              throw "sim/run_regression_mi059b.ps1 失败（exit $LASTEXITCODE）"
+          }
+
+      - name: Gate regression result
+        run: |
+          $log = "C:\work\MAC_10G\sim\mi059b_regression_log.txt"
+          if (-not (Test-Path $log)) { throw "未找到回归日志: $log" }
+          $summary = Select-String -Path $log -Pattern '^FAIL:\s*(\d+)' | Select-Object -Last 1
+          if (-not $summary) { throw "回归日志中未找到 FAIL: <n> 汇总行" }
+          $failCount = [int]$summary.Matches[0].Groups[1].Value
+          Write-Host "Regression FAIL count: $failCount"
+          if ($failCount -ne 0) { throw "MI-059-B 回归失败数 = $failCount" }
+
+      - name: Run synthesis
+        if: ${{ success() && (github.event_name != 'workflow_dispatch' || inputs.run_synthesis == true) }}
+        run: |
+          $vivado = "C:\Xilinx\Vivado\2020.2\bin\vivado.bat"
+          & $vivado -mode batch -notrace `
+              -source "synth\run_vivado.tcl" `
+              -log "synth\vivado_regression.log" `
+              -journal "synth\vivado_regression.jou"
+          if ($LASTEXITCODE -ne 0) {
+              throw "synth/run_vivado.tcl 失败（exit $LASTEXITCODE）"
+          }
+
+      - name: Gate synthesis timing
+        if: ${{ success() && (github.event_name != 'workflow_dispatch' || inputs.run_synthesis == true) }}
+        run: |
+          $log = "C:\work\MAC_10G\synth\vivado_regression.log"
+          if (-not (Test-Path $log)) { throw "未找到综合日志: $log" }
+          if (Select-String -Path $log -Pattern "STATUS\s*:\s*FAIL") {
+              throw "综合时序未通过（见 $log）"
+          }
+          Write-Host "Synthesis timing gate: PASS"
+
+      - name: Upload logs and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vivado-regression-${{ github.run_id }}
+          path: |
+            sim/mi059b_regression_log.txt
+            sim/*.log
+            sim/logs/*.log
+            synth/vivado_regression.log
+            synth/vivado_regression.jou
+            synth/reports/**
+            synth/mac_10g_synth/**/*.rpt
+            synth/mac_10g_synth/**/*.rpx
+          if-no-files-found: warn
+          retention-days: 14
