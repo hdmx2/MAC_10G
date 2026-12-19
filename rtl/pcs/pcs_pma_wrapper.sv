@@ -395,7 +395,8 @@ module pcs_pma_wrapper #(
     // ===================================================================
     // 12. pcs_rx_elastic_buffer ── RX clock-domain compensation
     // ===================================================================
-    wire [PCS_BLOCK_WIDTH-1:0] eb_rd_data;
+    // 74 bit entry: [63:0]=rxd, [71:64]=rxc, [73:72]=reserved
+    wire [73:0] eb_rd_data;
     wire                       eb_rd_valid;
     wire                       eb_overflow;
     wire                       eb_underflow;
@@ -404,7 +405,7 @@ module pcs_pma_wrapper #(
         .wr_clk      (pcs_clk),
         .rd_clk      (xgmii_clk),
         .rst_n       (rst_n),
-        .wr_data_i   ({dec_rxc[1:0], dec_rxd[63:0]}),
+        .wr_data_i   ({2'b00, dec_rxc, dec_rxd[63:0]}),
         .wr_valid_i  (dec_valid),
         .rd_data_o   (eb_rd_data),
         .rd_valid_o  (eb_rd_valid),
@@ -418,7 +419,7 @@ module pcs_pma_wrapper #(
     // 13. RX CDC → xgmii_clk domain output
     // ===================================================================
     assign xgmii_rxd_o      = eb_rd_data[63:0];
-    assign xgmii_rxc_o      = {6'd0, eb_rd_data[65:64]};
+    assign xgmii_rxc_o      = eb_rd_data[71:64];
     assign xgmii_rx_valid_o = eb_rd_valid;
 
     // ===================================================================
