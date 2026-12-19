@@ -374,10 +374,10 @@ module pma_gthe4_real #(
     //==========================================================================
     // 5. 输出寄存器 (改善时序, 隔离 GTHE4 primitive 输出与下游 PCS)
     //    MI-058-C2 / P1-013: 添加异步复位 (统一复位约定, GJB 7400)
-    //      rx_reset_i 为 GTHE4 GTRXRESET (高有效), 反相作为 RX 域低有效复位
+    //      rx_reset_i 为 GTHE4 GTRXRESET (高有效), 直接作为 RX 域异步复位
     //==========================================================================
-    always_ff @(posedge rxusrclk2_i or negedge rx_reset_i) begin
-        if (!rx_reset_i) begin
+    always_ff @(posedge rxusrclk2_i or posedge rx_reset_i) begin
+        if (rx_reset_i) begin
             rx_data_o            <= '0;
             rx_byte_is_aligned_o <= 1'b0;
             rx_byte_realign_o    <= 1'b0;
@@ -404,8 +404,8 @@ module pma_gthe4_real #(
     //    MI-058-C2 / P1-013: 添加异步复位 (统一复位约定)
     //    Detailed_Design §9.2.6 设计要点 2: 2FF 同步 + ASYNC_REG
     //==========================================================================
-    always_ff @(posedge rxusrclk2_i or negedge rx_reset_i) begin
-        if (!rx_reset_i) begin
+    always_ff @(posedge rxusrclk2_i or posedge rx_reset_i) begin
+        if (rx_reset_i) begin
             rx_data_valid_meta <= 1'b0;
             rx_data_valid_sync <= 1'b0;
         end else begin
@@ -430,19 +430,20 @@ module pma_gthe4_real #(
     //==========================================================================
 `ifdef XSIM
     // SVA-1: tx_resetdone 有效时, QPLL 必须已锁定
-    assert property (@(posedge txusrclk2_i) disable iff (!tx_reset_i)
+    //   tx_reset_i 与 GTTXRESET 同极性 (高有效), 复位期间断言不检查
+    assert property (@(posedge txusrclk2_i) disable iff (tx_reset_i)
         tx_resetdone_o |-> gt_pll_locked_o);
 
     // SVA-2: rx_resetdone 有效时, QPLL 必须已锁定
-    assert property (@(posedge rxusrclk2_i) disable iff (!rx_reset_i)
+    assert property (@(posedge rxusrclk2_i) disable iff (rx_reset_i)
         rx_resetdone_o |-> gt_pll_locked_o);
 
     // COVER: TX 复位完成序列
-    cover property (@(posedge txusrclk2_i) disable iff (!tx_reset_i)
+    cover property (@(posedge txusrclk2_i) disable iff (tx_reset_i)
         !tx_resetdone_o ##[1:100] tx_resetdone_o);
 
     // COVER: RX 数据有效序列
-    cover property (@(posedge txusrclk2_i) disable iff (!rx_reset_i)
+    cover property (@(posedge rxusrclk2_i) disable iff (rx_reset_i)
         rx_resetdone_o ##[1:50] rx_valid_o);
 `endif
 

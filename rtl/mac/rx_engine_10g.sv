@@ -163,7 +163,8 @@ module rx_engine_10g #(
                         byte_cnt      <= 8;
                         // MI-061-B3: keep 感知 CRC (pre_keep: 1=数据 lane)
                         crc_reg       <= crc64k(32'hFFFFFFFF, pre_data, pre_keep);
-                    end else if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
+                    end else if (xgmii_rx_valid_i && xgmii_rxc_i != XGMII_TXC_IDLE &&
+                                 !xgmii_is_term(xgmii_rxc_i)) begin
                         $display("[DBG-RX-TRANS] %0t: direct rxd=%016h rxc=%02h state=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, state);
                         // MI-061-B1: 第一拍 DA 捕获 (PAUSE 检测)
                         pause_da_match <= (xgmii_rxd_i[47:0] == PAUSE_DA);
@@ -191,18 +192,18 @@ module rx_engine_10g #(
                         //   修: tvalid=1, tlast=1, tuser=CRC错误标志 — 标记帧结束
                         axis_tvalid_o  <= 1;
                         axis_tlast_o   <= 1;
-                        axis_tuser_o   <= (crc_reg != CRC_MAGIC) ? 1'b1 : 1'b0;
+                        axis_tuser_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC) ? 1'b1 : 1'b0;
                         axis_tdata_o   <= '0;
                         axis_tkeep_o   <= '0;
                         rx_busy_o      <= 0;
-                        rx_fcs_err_o   <= (crc_reg != CRC_MAGIC);
+                        rx_fcs_err_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC);
                         rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
                         rx_frame_cnt_o <= rx_frame_cnt_o + 1;
                         crc_reg        <= 32'hFFFFFFFF;
                         // MI-047-D: Frame classification counters
                         if ((byte_cnt - 4) < MIN_FRAME_LEN) begin
                             rx_runt_cnt_o    <= rx_runt_cnt_o + 1;
-                        end else if (crc_reg != CRC_MAGIC) begin
+                        end else if (crc32_reverse(crc_reg) != CRC_MAGIC) begin
                             rx_fcs_err_cnt_o <= rx_fcs_err_cnt_o + 1;
                         end else begin
                             rx_good_cnt_o    <= rx_good_cnt_o + 1;
@@ -255,15 +256,10 @@ module rx_engine_10g #(
                             rx_pause_quanta_o <= {xgmii_rxd_i[7:0], xgmii_rxd_i[15:8]};
                             pause_pending     <= 1'b0;
                         end
-                        if (xgmii_rx_valid_i && xgmii_rxc_i != 8'hFF && xgmii_rxc_i != 8'hFE) begin
-                            // MI-061-B1 / CRT-201: FCS 拍识别 — 仅入 CRC, 不转发 AXIS
-                            //   TX FCS 拍格式 (tx_engine ST_FCS): lanes0-3=FCS 数据, lanes4-7
-                            //   =idle 0x07 + txc[7:4]=F。FCS 属于 CRC 校验域的一部分
-                            //   (M+FCS 残差=魔数), 但不属于转发给下游的载荷。
-                            //   原实现将 FCS 4 字节当数据转发, 且依赖 addr_pass 门控
-                            //   "意外"遮挡 — 语义错误。
-                            if ((xgmii_rxc_i[7:4] == 4'hF) && (xgmii_rxc_i[3:0] == 4'h0) &&
-                                (xgmii_rxd_i[63:32] == 32'h0707_0707)) begin
+                        if (xgmii_rx_valid_i && xgmii_rxc_i != XGMII_TXC_IDLE) begin
+                            // FCS 拍: lane0-3=FCS, lane4=/T/, lanes5-7=/I/
+                            //   (tx_engine ST_FCS → txc=0xF0)
+                            if (xgmii_rxc_i == XGMII_TXC_TERM_4B) begin
                                 crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
                                 byte_cnt      <= byte_cnt + 8;
                                 axis_tvalid_o <= 1'b0;
@@ -286,7 +282,7 @@ module rx_engine_10g #(
                         // MI-055: ST_CHECK 仅持续 1 拍 (next_state=ST_IDLE), 此分支为安全冗余
                         axis_tvalid_o  <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o      <= 0;
-                        rx_fcs_err_o   <= (crc_reg != CRC_MAGIC);
+                        rx_fcs_err_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC);
                         rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
                     end
 
@@ -333,10 +329,8 @@ module rx_engine_10g #(
             ST_DATA: begin
                 if (byte_cnt > max_frame_len_i && !jumbo_enable_i)
                     next_state = ST_DROP;
-                else if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFF)
+                else if (xgmii_rx_valid_i && xgmii_rxc_i == XGMII_TXC_IDLE)
                     next_state = ST_CHECK;
-                else if (xgmii_rx_valid_i && xgmii_rxc_i == 8'hFE)
-                    next_state = ST_DROP;
                 else if (!xgmii_rx_valid_i)
                     next_state = ST_IDLE;
             end

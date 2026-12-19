@@ -584,6 +584,9 @@ module mac_10g_top (
     logic        sec_unlock_wr;
     logic [31:0] sec_unlock_data;
     logic        sec_access_denied;
+    logic [31:0] sec_status;
+
+    logic        mdio_wr_denied;
 
     // MI-058-C5 / P1-031: stats CSR 读需经 CDC 桥, 非立即返回
     //   is_stats_read: 当前读访问落在 STATS 区 (0x400-0x5FF)
@@ -689,7 +692,11 @@ module mac_10g_top (
         .mdio_rd_data_i     (mdio_rd_data),
         // MI-059-C3 / P2-017: MAC 地址过滤配置输出
         .mac_addr_o         (csr_mac_addr),
-        .hash_table_o       (csr_hash_table)
+        .hash_table_o       (csr_hash_table),
+        // MI-064: 安全状态可观测寄存器 (只读 0x610/0x614)
+        .sec_status_i       (sec_status),
+        .sec_access_denied_i(sec_access_denied),
+        .mdio_wr_denied_i   (mdio_wr_denied)
     );
 
     // MI-059-C3 / P2-017: MAC 地址/哈希表 CSR(s_axi_aclk) → MAC(xgmii_clk) CDC 同步
@@ -714,7 +721,6 @@ module mac_10g_top (
     logic mdio_oe, mdio_out, mdio_in;
 
     // MI-048-C: MDIO 写保护 (boot_locked 时禁止 MDIO 写操作)
-    logic mdio_wr_denied;
 
     mdio_master_45 u_mdio (
         .clk              (s_axi_aclk),
@@ -927,7 +933,6 @@ module mac_10g_top (
     //=====================================================================
     // 20. Security Boot Protect (MI-048-A: 安全启动/防篡改/故障注入防护)
     //=====================================================================
-    logic [31:0] sec_status;
 
     // MI-060-B / CRT-202: 移除明文参数覆盖, 使用 sec_boot_protect 默认值
     //   mac_10g_pkg::SEC_UNLOCK_CODE (KEY^MASK 混淆), 符合 GJB 5435 信息安全
