@@ -314,15 +314,13 @@ module cdc_async_fifo #(
     //=========================================================================
     generate
         if (FWFT) begin : gen_fwft
-            // 预取当前数据 (rptr_bin 指向的地址)
-            // MI-054 修复 (CRT-101 + FWFT 回归):
-            //   MI-041 将 rd_addr_prefetch 改为 rptr_bin+1 (无条件预取) 打断组合环,
-            //   但 rptr_bin+1 指向 NEXT word, 导致 FWFT 输出错误数据。
-            //   MI-054: 改回 rptr_bin (当前 word), 组合环已由 empty 寄存器化打断。
-            //   empty_reg (寄存器) → rd_en → rptr_gray_next → rptr_gray (寄存器)
-            //   路径中有 2 级寄存器, 无 LUT 级组合环。
+            // FWFT 预取: 本拍未读时预取当前 word; 本拍发生读时同沿预取 NEXT word,
+            // 避免 rd_ptr 已自增而 rd_data 仍停留在旧 word 造成连续读重复字。
+            // 读指针推进仍由 (rd_en && !empty_comb) 保护, 预取地址不反馈到 empty。
             (* dont_touch = "true" *) logic [ADDR_WIDTH-1:0] rd_addr_prefetch;
-            assign rd_addr_prefetch = rptr_bin[ADDR_WIDTH-1:0];
+            logic rd_advance;
+            assign rd_advance      = rd_en && !empty_comb;
+            assign rd_addr_prefetch = rptr_bin[ADDR_WIDTH-1:0] + rd_advance;
             // MI-045: 统一异步复位风格 (posedge clk or negedge rst_n)
             always_ff @(posedge rd_clk or negedge rd_rst_n) begin
                 if (!rd_rst_n) begin
