@@ -10,9 +10,9 @@ module pcs_rx_elastic_buffer #(
     input  logic        wr_clk,
     input  logic        rd_clk,
     input  logic        rst_n,
-    input  logic [65:0] wr_data_i,
+    input  logic [73:0] wr_data_i,
     input  logic        wr_valid_i,
-    output logic [65:0] rd_data_o,
+    output logic [73:0] rd_data_o,
     output logic        rd_valid_o,
     output logic        half_full_o,
     output logic        overflow_o,
@@ -23,7 +23,7 @@ module pcs_rx_elastic_buffer #(
     localparam ADDR_W = $clog2(FIFO_DEPTH);
     localparam PT_W   = ADDR_W + 1;
 
-    (* ram_style = "block" *) logic [65:0] fifo_mem [0:FIFO_DEPTH-1];
+    (* ram_style = "block" *) logic [73:0] fifo_mem [0:FIFO_DEPTH-1];
 
     logic [PT_W-1:0] wr_ptr_bin;
     logic [PT_W-1:0] rd_ptr_bin;
@@ -83,7 +83,7 @@ module pcs_rx_elastic_buffer #(
     always_ff @(posedge rd_clk or negedge rst_n) begin
         if (!rst_n) begin
             rd_ptr_bin      <= '0;
-            rd_data_o       <= 66'd0;
+            rd_data_o       <= 74'd0;
             rd_valid_o      <= 1'b0;
             drain_delay_cnt <= 8'd0;
             delay_once_armed <= 1'b0;
