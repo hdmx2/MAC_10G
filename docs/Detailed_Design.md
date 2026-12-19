@@ -113,6 +113,10 @@
 
 ### 1.5 控制字符映射表
 
+> **txc 位序约定（IEEE 802.3 Clause 46）**：`txc[i] = 1` 表示 Lane i 为控制字符，`txc[0]` 对应 Lane 0。
+> 因此 START = `0x01`（Lane 0 = /S/），TERM 覆盖 `0xF0/0xF8/0xFC/0xFE`（/T/ 分别位于 Lane 4/3/2/1），
+> IDLE = `0xFF`（8 Lane 全 /I/）。RTL 中以 `mac_10g_pkg` 的 `XGMII_TXC_*` 常量统一引用。
+
 | XGMII txc[i] | XGMII txd[7:0] | 控制字符名 | 编码值 | 用途 |
 |-------------|-----------------|-----------|--------|------|
 | 1 | `0xFB` | /S/ (Start) | `0xFB` | 帧起始，限于 Lane 0 |
@@ -124,37 +128,40 @@
 
 ### 1.6 Block Type Field 编码表
 
-| txc 模式 (hex) | 控制字符数 | Block Type | 格式 | 典型场景 |
-|----------------|-----------|------------|------|---------|
-| 0xFF | 8C | `0x1E` | C₀C₁C₂C₃C₄C₅C₆C₇ | 全 IDLE 帧间隙 |
-| 0xFE | 7C+1D | `0x2D` | C₀C₁C₂C₃C₄C₅C₆D₇ | — |
-| 0xFC | 6C+2D | `0x33` | C₀C₁C₂C₃C₄C₅D₆D₇ | — |
-| 0xF8 | 5C+3D | `0x4B` | C₀C₁C₂C₃C₄D₅D₆D₇ | — |
-| 0xF0 | 4C+4D | `0x55` | C₀C₁C₂C₃D₄D₅D₆D₇ | — |
-| 0xE0 | 3C+5D | `0x66` | C₀C₁C₂D₃D₄D₅D₆D₇ | — |
-| 0xC0 | 2C+6D | `0x78` | C₀C₁D₂D₃D₄D₅D₆D₇ | — |
-| 0x80 | 1C+7D | `0x78` | C₀D₁D₂D₃D₄D₅D₆D₇ | /S/ 起始块 (C₀=0xFB) |
-| 0x01 | T+7D | `0x87` | T₀D₁D₂D₃D₄D₅D₆D₇ | /T/ 在 Lane 0 |
-| 0x03 | T+6D | `0x99` | D₀T₁D₂D₃D₄D₅D₆D₇ | /T/ 在 Lane 1 |
-| 0x07 | T+5D | `0xAA` | D₀D₁T₂D₃D₄D₅D₆D₇ | /T/ 在 Lane 2 |
-| 0x0F | T+4D | `0xB4` | D₀D₁D₂T₃D₄D₅D₆D₇ | /T/ 在 Lane 3 |
-| 0x1F | T+3D | `0xCC` | D₀D₁D₂D₃T₄D₅D₆D₇ | /T/ 在 Lane 4 |
-| 0x3F | T+2D | `0xD2` | D₀D₁D₂D₃D₄T₅D₆D₇ | /T/ 在 Lane 5 |
-| 0x7F | T+1D | `0xE1` | D₀D₁D₂D₃D₄D₅T₆D₇ | /T/ 在 Lane 6 |
-| 0x00 | 0C+8D | — | D₀D₁D₂D₃D₄D₅D₆D₇ | 纯数据块 (Sync Header=01) |
+| txc 模式 (hex) | 控制字符数 | Block Type | 控制 lane | 典型场景 |
+|----------------|-----------|------------|-----------|---------|
+| 0xFF | 8C | `0x1E` | Lane 0-7 全 /I/ | 全 IDLE 帧间隙 |
+| 0x01 | /S/ + 7D | `0x78` | Lane 0 = /S/ | 帧起始块 |
+| 0x01 | /O/ + 7D | `0x4B` | Lane 0 = /O/ | 有序集块 |
+| 0x80 | 1C + 7D | `0x87` | Lane 7 = /T/ | 7 数据字节尾拍 |
+| 0xC0 | 2C + 6D | `0x99` | Lane 6 = /T/ | 6 数据字节尾拍 |
+| 0xE0 | 3C + 5D | `0xAA` | Lane 5 = /T/ | 5 数据字节尾拍 |
+| 0xF0 | 4C + 4D | `0xB4` | Lane 4 = /T/ | 4 数据字节尾拍（FCS 拍） |
+| 0xF8 | 5C + 3D | `0xCC` | Lane 3 = /T/ | 3 数据字节尾拍 |
+| 0xFC | 6C + 2D | `0xD2` | Lane 2 = /T/ | 2 数据字节尾拍 |
+| 0xFE | 7C + 1D | `0xE1` | Lane 1 = /T/ | 1 数据字节尾拍 |
+| 0x7F | 7C + 1D | `0x2D` | Lane 0-6 = /I/ | 仅 Lane 7 数据 |
+| 0x03 | 6C + 2D | `0x33` | Lane 0-5 = /I/ | 仅 Lane 6-7 数据（占位，10GBASE-R 不产生） |
+| 0x07 | 3C + 5D | `0x66` | Lane 0-2 = /I/ | Lane 3-7 数据 |
+| 0x0F | 4C + 4D | `0x55` | Lane 0-3 = /I/ | Lane 4-7 数据 |
+| 0x00 | 0C + 8D | — | — | 纯数据块 (Sync Header=01) |
+
+> 尾拍块的数据字节自 payload 低位（`block[17:10]`）起连续放置，`/T/` 位置由 BTF 隐式表示，
+> 其后的控制 lane 在 payload 中填 `0x00`。因此 1/2/3/4 字节尾拍对应的 56-bit 数据位段为
+> `[17:10] / [25:10] / [33:10] / [41:10]`。
 
 ### 1.7 设计要点
 
 1. **合并两个 XGMII 字**：pcs_clk @322.265625MHz 频率是 xgmii_clk @156.25MHz 的约 2.06 倍，每个 pcs_clk 周期可处理 2 个 XGMII 字，编码为 2 个 66-bit 块。
 2. **Block Type Field LUT 实现**：用组合逻辑 ROM（case 语句）根据 txc 模式查找 Block Type Field，共 16 种有效模式（含全数据），面积 ≤ 50 LUT。
-3. **控制字符编码查找**：控制字符 8-bit 值（0xFB/0xFD/0xFE/0x07/0x9C）直接透传到 payload 对应字节位置。
-4. **错误处理**：若 txc 模式不属于上述有效编码，标记为 /E/ 错误块（Block Type = `0xFF`，全 /E/ 传播）。
+3. **控制字符编码查找**：/S/、/O/ 的 8-bit 值（0xFB/0x9C）由 BTF（`0x78`/`0x4B`）隐式表示，payload 只承载其后的 7 个数据字节；/T/ 位置同样由 BTF（`0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1`）隐式表示，尾拍 payload 只承载有效数据字节，其余控制 lane 填 `0x00`；全 IDLE 块（`0x1E`）payload 填 `0x07`。
+4. **错误处理**：若 txc 模式不属于上述有效编码，标记为 /E/ 错误块（Block Type = `0xFF`，全 /E/ 传播）。帧尾拍（`0xF0/0xF8/0xFC/0xFE` 等）必须走 TERM 分支，不得落入 default。
 5. **TDD 测试用例**：
    - 纯数据块编码（txc=0x00）
-   - /S/ 起始块编码（txc=0x80, txd[7:0]=0xFB）
-   - /T/ 终止块编码（各 Lane 位置）
-   - 全 IDLE 帧间隙编码（txc=0xFF, txd 全 0x07）
-   - 无效 txc 模式错误传播（txc=0xAA）
+   - /S/ 起始块编码（txc=0x01, txd[7:0]=0xFB → BTF=0x78）
+   - /T/ 终止块编码（txc=0x80/0xC0/0xE0/0xF0/0xF8/0xFC/0xFE → BTF=0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1）
+   - 全 IDLE 帧间隙编码（txc=0xFF, txd 全 0x07 → BTF=0x1E）
+   - 无效 txc 模式错误传播（BTF=0xFF）
 
 ---
 
@@ -229,29 +236,32 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 
 ### 2.5 Block Type Field 反向映射表
 
-| Block Type | 编码值 | txc 模式（hex） | 控制字符位置 | 说明 |
-|-----------|--------|-----------------|-------------|------|
-| `0x1E` | 0001_1110 | `0xFF` | Lane 7:0 全部 | 8C |
-| `0x2D` | 0010_1101 | `0xFE` | Lane 7:1 (7C) | Lane 0 = 数据 |
-| `0x33` | 0011_0011 | `0xFC` | Lane 7:2 (6C) | Lane 1:0 = 数据 |
-| `0x4B` | 0100_1011 | `0xF8` | Lane 7:3 (5C) | — |
-| `0x55` | 0101_0101 | `0xF0` | Lane 7:4 (4C) | — |
-| `0x66` | 0110_0110 | `0xE0` | Lane 7:5 (3C) | — |
-| `0x78` | 0111_1000 | `0xC0` or `0x80` | Lane 7:6 (2C) 或 Lane 7 (1C) | /S/ 起始块 |
-| `0x87` | 1000_0111 | `0x01` | Lane 0 (1T) | /T/ 终止块，Lane 0 |
-| `0x99` | 1001_1001 | `0x03` | Lane 1 (1T) | /T/ 终止块，Lane 1 |
-| `0xAA` | 1010_1010 | `0x07` | Lane 2 (1T) | /T/ 终止块，Lane 2 |
-| `0xB4` | 1011_0100 | `0x0F` | Lane 3 (1T) | /T/ 终止块，Lane 3 |
-| `0xCC` | 1100_1100 | `0x1F` | Lane 4 (1T) | /T/ 终止块，Lane 4 |
-| `0xD2` | 1101_0010 | `0x3F` | Lane 5 (1T) | /T/ 终止块，Lane 5 |
-| `0xE1` | 1110_0001 | `0x7F` | Lane 6 (1T) | /T/ 终止块，Lane 6 |
-| `0xFF` | 1111_1111 | — | 全控制 | /E/ 错误传播块 |
+> `rxc[i] = 1` 表示输出 Lane i 为控制字符（Lane 0 对应 `rxc[0]`）；/T/ 位置由 BTF 决定，
+> 其后未使用的 lane 输出 /I/（`0x07`）。数据字节自 payload 低位（`block[17:10]`）起按 lane 递增顺序取出。
+
+| Block Type | 编码值 | 输出 txc（hex） | 数据 lane | 说明 |
+|-----------|--------|-----------------|-----------|------|
+| `0x1E` | 0001_1110 | `0xFF` | 无 | 8C，全 /I/ |
+| `0x78` | 0111_1000 | `0x01` | Lane 1-7 | /S/ + 7D |
+| `0x4B` | 0100_1011 | `0x01` | Lane 1-7 | /O/ + 7D |
+| `0x87` | 1000_0111 | `0x80` | Lane 0-6 | /T/ 在 Lane 7 |
+| `0x99` | 1001_1001 | `0xC0` | Lane 0-5 | /T/ 在 Lane 6 |
+| `0xAA` | 1010_1010 | `0xE0` | Lane 0-4 | /T/ 在 Lane 5 |
+| `0xB4` | 1011_0100 | `0xF0` | Lane 0-3 | /T/ 在 Lane 4（FCS 拍） |
+| `0xCC` | 1100_1100 | `0xF8` | Lane 0-2 | /T/ 在 Lane 3 |
+| `0xD2` | 1101_0010 | `0xFC` | Lane 0-1 | /T/ 在 Lane 2 |
+| `0xE1` | 1110_0001 | `0xFE` | Lane 0 | /T/ 在 Lane 1 |
+| `0x2D` | 0010_1101 | `0x7F` | Lane 7 | 7C+1D |
+| `0x33` | 0011_0011 | `0x03` | Lane 6-7 | 6C+2D |
+| `0x66` | 0110_0110 | `0x07` | Lane 3-7 | 3C+5D |
+| `0x55` | 0101_0101 | `0x0F` | Lane 4-7 | 4C+4D |
+| `0xFF` | 1111_1111 | `0xFF` | 无 | /E/ 错误块（`ctrl_err` 置位） |
 
 ### 2.6 设计要点
 
-1. **控制字符恢复**：从 Block Type Field 解码出 `txc` 的位置模式；控制字符值按 Lane 顺序（从 Lane 7 到 Lane 0）从 payload 中提取。
-2. **/S/ 起始块检测**：`txc=0x80` 且 `rxd[7:0]=0xFB` → 标记 frame_start。
-3. **/T/ 终止块检测**：`txc` 仅最低连续位为 1 → 对应 Lane 的字节为 /T/ (0xFD)，后续 Lane 为 IDLE (0x07)。
+1. **控制字符恢复**：从 BTF 解码出 `rxc` 的位置模式，/T/ 位置由 BTF 隐式给出；数据字节按 Lane 递增顺序从 payload 低位（`block[17:10]` 起）提取。
+2. **/S/ 起始块检测**：`BTF=0x78` → `rxc=0x01`，`rxd[7:0]=0xFB`，标记 frame_start。
+3. **/T/ 终止块检测**：`BTF` 属于 `0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1` → 对应 Lane 的字节为 /T/ (0xFD)，后续 Lane 为 IDLE (0x07)。
 4. **同步头错误统计**：`sh_err_o` 脉冲输出给 `pcs_ber_monitor` 进行 BER 监测。
 5. **TDD 测试用例**：
    - 纯数据块解码（SH=01）
@@ -1530,7 +1540,7 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 
 1. **STALL 机制（继承 1G 设计）**：上游 AXI-Stream 的 CDC FIFO 可能短暂空（读快写慢的跨时钟域效应），STALL 状态等待重填而非立即触发 underrun。超时阈值 128 周期（@156.25MHz ≈ 0.82μs）。
 2. **tkeep 处理**：最后一拍数据通过 `tkeep` 指示有效字节（仅当 `tlast=1` 时有效），非最后一拍 `tkeep` 必须为 8'hFF。
-3. **FCS 插入**：FCS 为 CRC32 的按位取反，MSB 先发送。插入时机：数据发送完毕后紧跟 4 字节 FCS。
+3. **FCS 插入**：FCS 为反射 CRC32（poly `0xEDB88320`）结果的按位取反，**小端发送**：Lane 0 = `~crc[7:0]`，Lane 1 = `~crc[15:8]`，Lane 2 = `~crc[23:16]`，Lane 3 = `~crc[31:24]`。插入时机：数据发送完毕后紧跟 4 字节 FCS（txc=`0xF0`，Lane 4 = /T/）。
 4. **前导码格式**：1 个 XGMII 周期 = 8 字节，恰好填入全部前导码（7×0x55 + 1×0xD5），仅需 1 个周期。
 5. **IFG 缺陷机制**：CSR 可配置 `IFG_DEFICIT` 寄存器，当设置为非零值时实际 IFG = 12 - deficit。用于硬件压力测试。
 6. **TDD 测试用例**：
@@ -1637,8 +1647,8 @@ RX CDC FIFO (xgmii_clk → mac_clk):
           │  │    │  FCS_CHECK │                                 │
           │  │    │ 校验CRC32  │                                 │
           │  │    │ 残余值     │                                 │
-          │  │    │ 0x6904BB59 │  ← 直通CRC残差（与标准残差    │
-          │  │    │             │     0xC704DD7B互补，见LL-008）│
+          │  │    │ 0xC704DD7B │  ← 反射 CRC 残差                   │
+          │  │    │             │     (寄存器残差 0xDEBB20E3 位反转) │
           │  │    └──┬──┬─────┘                                 │
           │  │       │  │                                       │
           │  │  通过 │  │ 不通过                                │
@@ -1703,7 +1713,7 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 1. **SFD 检测**：在 64-bit 数据流中定位 0xD5 字节。使用 Barrel Shifter 进行字节偏移检测（XGMII Lane 0-7 任意位置）。
 2. **前导码处理**：检测到 SFD 后，SFD 之前的前导码字节被丢弃，SFD 本身也不纳入帧数据。
 3. **/T/ 终止检测**：解析 `xgmii_rxc` 指示的控制字符，当检测到 /T/ (0xFD) 时标记帧结束。后续 IDLE 列填充到当前 XGMII 字边界。
-4. **CRC32 校验（Magic Number）**：`crc32_chk_10g` 的残差期望值为 `0x6904BB59`（RTL 直通 CRC 残差，与 IEEE 802.3 标准残差 `0xC704DD7B` 互补；`0xC704DD7B = crc32(0xFFFFFFFF, ~0x6904BB59)`，详见 Lessons_Learned LL-008）。若残差 ≠ 0x6904BB59 → FCS 错误。
+4. **CRC32 校验（Magic Number）**：采用反射 CRC-32（poly `0xEDB88320`，init `0xFFFFFFFF`，LSB-first 逐字节处理）。对「数据 + 小端 FCS」计算后，32 位寄存器残差为 `0xDEBB20E3`，经 `crc32_reverse()` 位反转后即为标准残差期望值为 `0xC704DD7B`。RTL 判据统一为 `crc32_reverse(crc_reg) == 32'hC704DD7B`，不等则 `rx_fcs_err_o=1`。
 5. **FCS 剥离**：`fcs_strip_i=1` 时，传递给 AXI-Stream 的帧不含最后 4 字节 FCS。`tlast` 在 `tkeep != 8'hFF` 的最后一个数据拍上置位。
 6. **并发事件处理**：如果同一周期同时检测到 /T/ 和 rx_err，优先丢弃帧（rx_err 优先级高于 /T/）。
 7. **TDD 测试用例**：
@@ -1723,13 +1733,15 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 
 `crc32_gen_10g` 实现 IEEE 802.3 规定的 32-bit CRC 生成器，用于 TX 路径的帧校验序列（FCS）计算。采用 64-bit 并行计算架构，满足 156.25MHz 下每周期处理 64-bit 的吞吐要求。
 
-**多项式**：`0x04C11DB7`（IEEE 802.3 CRC32）
+**多项式**：`0xEDB88320`（IEEE 802.3 CRC32 的反射形式，= bit-reverse(`0x04C11DB7`)）
 **数学表达式**：G(x) = x^32 + x^26 + x^23 + x^22 + x^16 + x^12 + x^11 + x^10 + x^8 + x^7 + x^5 + x^4 + x^2 + x + 1
+**算法方向**：反射（LSB-first），逐字节按 lane0→lane7 处理，`crc = (crc >> 1) ^ POLY`（当 `crc[0] ^ d[i] == 1`）
 
 **使用方式**：
 - 对帧的所有字段（DA/SA/Length/Type/Data/Pad）计算 CRC32，初始值为 `0xFFFFFFFF`
 - 计算结果按位取反：`FCS = ~crc32_result`
-- FCS MSB 先发送
+- **FCS 小端发送**：Lane 0 = `~crc[7:0]`、Lane 1 = `~crc[15:8]`、Lane 2 = `~crc[23:16]`、Lane 3 = `~crc[31:24]`
+- 与软件 `zlib.crc32()` 结果一致（已用参考模型交叉验证）
 
 ### 13.2 接口信号表
 
@@ -1750,7 +1762,7 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 |------|--------|------|
 | `DATA_WIDTH` | 64 | 并行数据位宽 |
 | `CRC_WIDTH` | 32 | CRC 结果位宽 |
-| `POLYNOMIAL` | 32'h04C11DB7 | IEEE 802.3 CRC32 多项式 |
+| `POLYNOMIAL` | 32'hEDB88320 | IEEE 802.3 CRC32 反射多项式（bit-reverse of 0x04C11DB7） |
 | `INIT_VALUE` | 32'hFFFFFFFF | CRC 初始值 |
 
 ### 13.4 64-bit 并行 CRC32 计算架构
@@ -1900,7 +1912,7 @@ Stage 1 (前半 XOR + 预计算)        Stage 2 (后半 XOR)           Stage 3 (
 |------|--------|------|
 | `DATA_WIDTH` | 64 | 并行数据位宽 |
 | `CRC_WIDTH` | 32 | CRC 结果位宽 |
-| `POLYNOMIAL` | 32'h04C11DB7 | IEEE 802.3 CRC32 多项式 |
+| `POLYNOMIAL` | 32'hEDB88320 | IEEE 802.3 CRC32 反射多项式（bit-reverse of 0x04C11DB7） |
 | `INIT_VALUE` | 32'hFFFFFFFF | CRC 初始值 |
 | `MAGIC_NUMBER` | 32'hC704DD7B | 期望残差（IEEE 802.3 Magic Number） |
 
@@ -1939,7 +1951,7 @@ crc32_chk_10g (RX):
 
 1. **代码复用**：`crc32_chk_10g` 与 `crc32_gen_10g` 共享相同的 64-bit 并行 CRC32 计算矩阵。推荐设计为一个公共 `crc32_core` 模块，生成器和校验器各自实例化。
 2. **FCS 包含在计算中**：校验器的 `init_i` 到最后一拍数据（含 FCS）均驱动 `valid_i=1`，使 FCS 4 字节参与整个 CRC 计算。
-3. **Magic Number 验证**：IEEE 802.3 标准规定：若包含 FCS 的帧经 CRC32 处理后残差为 `0xC704DD7B`，则帧无错。**字节序约定**：此 Magic Number 为 big-endian 表述（MSB 先发送），与 IEEE 802.3 FCS 的 MSB-first 发送顺序一致。接收端重组时需注意字节序：若以 little-endian 读取则需字节反转。
+3. **Magic Number 验证**：IEEE 802.3 标准规定：若包含 FCS 的帧经 CRC32 处理后残差为 `0xC704DD7B`，则帧无错。**字节序约定**：RTL 使用反射 CRC-32（poly `0xEDB88320`，LSB-first），对「数据 + 小端 FCS（Lane 0 = `~crc[7:0]`）」计算后寄存器残差为 `0xDEBB20E3`；该值是 `0xC704DD7B` 的位反转形式，因此 `rx_engine_10g` 在比较前调用 `mac_10g_pkg::crc32_reverse()`，判据统一写作 `crc32_reverse(crc_reg) == 32'hC704DD7B`。
 4. **流水线延迟**：同 `crc32_gen_10g`，3 级流水线。`remainder_valid_o` 在数据输入完毕后的第 3 个周期置位。
 5. **TDD 测试用例**：
    - 无错误帧 Magic Number 验证（CRC32 残差 = 0xC704DD7B）
