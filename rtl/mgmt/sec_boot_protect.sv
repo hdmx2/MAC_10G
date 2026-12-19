@@ -165,8 +165,8 @@ module sec_boot_protect #(
     //=========================================================================
     // 输出逻辑
     //=========================================================================
-    // 启动锁定: 非 BOOT_OK 状态时锁定, 或篡改锁定
-    assign boot_locked_o = (boot_state != BOOT_OK) || (boot_state == TAMPER_LOCK);
+    // 启动锁定: 非 BOOT_OK 状态或运行期尚未解锁时锁定; 解锁码参与门控
+    assign boot_locked_o = (boot_state != BOOT_OK) || !runtime_unlocked;
 
     // 篡改告警: 锁存型
     assign tamper_alarm_o = tamper_latched;
