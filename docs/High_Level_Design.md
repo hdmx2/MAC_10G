@@ -197,8 +197,8 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 │  ┌───────┴──────────┐ ┌──────────┴───────────────┐          │                     │
 │  │ CSR Registers    │ │  TX/RX Async FIFO        │          │                     │
 │  │ csr_reg.sv       │ │  (CDC: s_axi ↔ xgmii)    │          │                     │
-│  │ (0x0000-0xFFFF)  │ │  TX: 72-bit × 8192       │          │                     │
-│  └───────┬──────────┘ │  RX: 72-bit × 65536      │          │                     │
+│  │ (0x0000-0xFFFF)  │ │  TX: 73-bit × 8192       │          │                     │
+│  └───────┬──────────┘ │  RX: 73-bit × 65536      │          │                     │
 │          │            └──────────┬───────────────┘          │                     │
 │  ┌───────┴───────────────────────┴─────────────────────────┴──────┐               │
 │  │              CDC 配置同步层 (Handshake / 2-FF / Pulse)           │               │
@@ -367,8 +367,8 @@ mac_10g_top                                        [修改] 扩展自 mac_1g_top
 │   ├── clock_monitor                              [复用] 双向时钟丢失检测
 │   │   └── xgmii_clk ↔ s_axi_aclk 互检
 │   ├── cdc_async_fifo (×5)                        [复用] 参数化 FIFO
-│   │   ├── tx_fifo：s_axi_aclk → xgmii_clk       72-bit × 8192
-│   │   ├── rx_fifo：xgmii_clk → s_axi_aclk       72-bit × 65536
+│   │   ├── tx_fifo：s_axi_aclk → xgmii_clk       73-bit × 8192
+│   │   ├── rx_fifo：xgmii_clk → s_axi_aclk       73-bit × 65536
 │   │   ├── tx_fifo_10g：xgmii → pcs              66-bit × 512 [新增]
 │   │   ├── rx_fifo_10g：pcs → xgmii              66-bit × 512 [新增]
 │   │   └── mdio_cdc_fifo：s_axi → mdio_clk       32-bit × 16
@@ -539,7 +539,7 @@ mac_10g_top                                        [修改] 扩展自 mac_1g_top
 ### 3.3.1 数据流接口（TX 方向）
 
 ```
-axis_if_tx ──(72-bit FIFO写)──► cdc_async_fifo(tx) ──(72-bit FIFO读)──► tx_engine_10g
+axis_if_tx ──(73-bit FIFO写)──► cdc_async_fifo(tx) ──(73-bit FIFO读)──► tx_engine_10g
                                                         xgmii_clk 域
                                                                          │
                                                                          │ 64-bit data + tkeep + tlast
@@ -595,7 +595,7 @@ rx_engine_10g ◄── sfd_detect_64b (byte-lane 偏移)
       ├──► stats_block_10g (统计更新)
       └──► flow_ctrl_pfc(rx) (PFC 帧识别)
       │
-      │ 72-bit (data + frame_err + tkeep)
+      │ 73-bit (data + frame_err + tkeep)
       ▼
 cdc_async_fifo(rx) ──(xgmii_clk→s_axi_aclk)──► axis_if_rx ──► TCP/IP 协议栈
 ```
@@ -735,8 +735,8 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 
 | 编号 | CDC 路径 | 方向 | 信号类型 | 位宽 | CDC 方法 | FIFO/同步器参数 | 设计依据 |
 |------|---------|------|---------|------|---------|---------------|---------|
-| C01 | s_axi_aclk → xgmii_clk | TX 数据流 | AXI-Stream 数据 + tkeep + tlast | 72-bit (64 data + 8 meta) | `cdc_async_fifo` (FWFT) | 深度 8192 (distributed RAM) | 最坏背压 + 时钟比 + margin（见 §5.4） |
-| C02 | xgmii_clk → s_axi_aclk | RX 数据流 | MAC 帧数据 + tkeep + frame_err | 72-bit (64 data + 8 meta) | `cdc_async_fifo` (BRAM) | 深度 65536 (BRAM) | 线速 + 最大帧 + 背压 + margin（见 §5.4） |
+| C01 | s_axi_aclk → xgmii_clk | TX 数据流 | AXI-Stream 数据 + tkeep + tlast | 73-bit (64 data + 8 meta) | `cdc_async_fifo` (FWFT) | 深度 8192 (distributed RAM) | 最坏背压 + 时钟比 + margin（见 §5.4） |
+| C02 | xgmii_clk → s_axi_aclk | RX 数据流 | MAC 帧数据 + tkeep + frame_err | 73-bit (64 data + 8 meta) | `cdc_async_fifo` (BRAM) | 深度 65536 (BRAM) | 线速 + 最大帧 + 背压 + margin（见 §5.4） |
 | C03 | xgmii_clk ↔ pcs_clk | PCS 数据流 | 66-bit 编码数据块 | 66-bit | `cdc_async_fifo` + Elastic Buffer | 深度 512 FIFO + EB ±16 字 | ±100ppm 补偿、Xilinx IP 弹性缓冲 |
 | C04 | s_axi_aclk → xgmii_clk | 多比特配置 | CSR 配置数据 | 38/33/64-bit | `cdc_handshake_sync` | req/ack 握手，3 级流水 | P0-02 经验：多比特必须原子传输，防总线撕裂 |
 | C05 | s_axi_aclk → ref_clk | PLL 锁定状态 | lock 指示 | 1-bit | `cdc_sync_2ff` | 2-FF (ASYNC_REG) | 电平信号，2-FF 防亚稳态 |
@@ -750,6 +750,8 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 | C13 | s_axi_aclk → xgmii_clk | 环回控制 | loopback_mode | 2-bit | `cdc_sync_2ff` | 2-FF | 新增 10G 功能 |
 | C14 | s_axi_aclk → pcs_clk | PCS 配置 | PCS CSR 写 | 32-bit | `cdc_handshake_sync` | 握手通道 | 通过 MDIO 间接访问为主 |
 | C15 | xgmii_clk → s_axi_aclk | WDT 心跳 | 活动/重传脉冲 | 2-bit | 脉冲展宽 + 2-FF | 源域 16 周期脉冲 → 2-FF | V7-P1-02 经验 |
+
+> 说明：`8 meta` = `tkeep[7:0]` + `tlast`（8 + 1 bit），即 FIFO 条目 = 64-bit data + 8-bit keep + 1-bit tlast = 73 bit。
 
 ### 4.3.1 与 1G CDC 矩阵的差异
 
@@ -774,7 +776,7 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 取决于写时钟（100MHz × 64-bit = 6.4Gbps）和读时钟（156.25MHz × 64-bit = 10Gbps）的速率差：
 - 写入速率 6.4 Gbps < 读取速率 10 Gbps → FIFO 趋向空
 - FIFO 深度 = 读写抖动缓冲 + 最大帧缓冲
-- 估算值：8192 条目（72-bit），使用 distributed RAM（匹配 FWFT show-ahead 模式）
+- 估算值：8192 条目（73-bit），使用 distributed RAM（匹配 FWFT show-ahead 模式）
 
 ### 4.4.2 RX 异步 FIFO（C02：xgmii_clk → s_axi_aclk）
 
@@ -828,12 +830,12 @@ AXI-Stream DMA
   ▼                                                                                            
 ┌──────────┐                                                                                   
 │axis_if_tx │──┐                                                                                
-│(拼接成72-bit)│ 写入 (100MHz)                                                                  
+│(拼接成73-bit)│ 写入 (100MHz)                                                                  
 └──────────┘  │                                                                                
               ▼                                                                                
      ┌────────────────┐                                                                        
      │ TX Async FIFO  │                                                                        
-     │ (72-bit × 8192)│──► 读出 (156.25MHz)     ┌──────────────────┐                           
+     │ (73-bit × 8192)│──► 读出 (156.25MHz)     ┌──────────────────┐                           
      │ s_axi→xgmii CDC│                         │ process at        │                           
      └────────────────┘                         │ 156.25MHz        │                           
               │                                  │ 8-byte/cycle      │                           
@@ -902,8 +904,8 @@ AXI-Stream DMA
 
 | 节点 | 输入格式 | 输出格式 | 转换逻辑 | 位置 |
 |------|---------|---------|---------|------|
-| **N1: AXI-S → FIFO** | 64-bit data + tkeep[7:0] + tlast | 72-bit FIFO 条目 (64 data + 8 meta) | axis_if_tx 将 tkeep/tlast 打包到高位 | s_axi_aclk 域 |
-| **N2: FIFO → Engine** | 72-bit FIFO 条目 | 64-bit data + 8-bit byte_valid | tx_engine_10g 解包，byte_valid[tkeep] 驱动 padding/FCS | xgmii_clk 域 |
+| **N1: AXI-S → FIFO** | 64-bit data + tkeep[7:0] + tlast | 73-bit FIFO 条目 (64 data + 8 keep + 1 tlast) | axis_if_tx 将 tkeep/tlast 打包到高位 | s_axi_aclk 域 |
+| **N2: FIFO → Engine** | 73-bit FIFO 条目 | 64-bit data + 8-bit byte_valid | tx_engine_10g 解包，byte_valid[tkeep] 驱动 padding/FCS | xgmii_clk 域 |
 | **N3: Engine → XGMII** | 64-bit data + 8-bit byte_valid / tkeep | txd[63:0] + txc[7:0] | xgmii_if 编码：byte_valid[7:0] → txc 控制位 (1=data, 0=ctrl) + START/TERM/IDLE 控制字符 | xgmii_clk 域 |
 | **N4: XGMII → PCS** | txd[63:0] + txc[7:0] | 66-bit 编码块 | pcs_pma_wrapper 64B/66B 编码：加 2-bit sync header (01=Data, 10=Control) | xgmii→pcs CDC |
 
@@ -974,8 +976,8 @@ AXI-Stream DMA
        │                                                                                        
        ▼                                                                                        
 ┌──────────────────┐                                   ┌──────────────────┐                   
-│ 72-bit 数据包     │──► 写入 (156.25MHz)               │   RX Async FIFO  │                   
-│ (64 data +        │                                   │ (72-bit × 65536) │                   
+│ 73-bit 数据包     │──► 写入 (156.25MHz)               │   RX Async FIFO  │                   
+│ (64 data +        │                                   │ (73-bit × 65536) │                   
 │  tkeep + frm_err) │                                   │ xgmii→s_axi CDC  │──► 读出 (100MHz)  
 └──────────────────┘                                   └──────────────────┘                   
                                                                           │                    
@@ -1003,8 +1005,8 @@ AXI-Stream DMA
 | **N5: SerDes → PCS** | 串行 10.3125Gbps | 32/40-bit parallel | GTH RX PMA，CDR 时钟恢复 | pcs_clk 域 |
 | **N6: PCS → XGMII** | 66-bit 编码块 | rxd[63:0] + rxc[7:0] | pcs_pma_wrapper：64B/66B 解码后弹性缓冲恢复 64-bit 对齐 | pcs→xgmii CDC |
 | **N7: XGMII → Engine** | rxd[63:0] + rxc[7:0] | 64-bit data + 8-bit byte_valid | xgmii_if 解码 txc 控制位为 byte_valid，sfd_detect 定位起始 | xgmii_clk 域 |
-| **N8: Engine → FIFO** | 64-bit data + byte_valid + frame_err | 72-bit FIFO 条目 | rx_engine_10g 打包元信息到高位 | xgmii_clk 域 |
-| **N9: FIFO → AXI-S** | 72-bit FIFO 条目 | 64-bit data + tkeep[7:0] + tlast + tuser | axis_if_rx 解包，tuser 编码 frame_err | s_axi_aclk 域 |
+| **N8: Engine → FIFO** | 64-bit data + byte_valid + frame_err | 73-bit FIFO 条目 | rx_engine_10g 打包元信息到高位 | xgmii_clk 域 |
+| **N9: FIFO → AXI-S** | 73-bit FIFO 条目 | 64-bit data + tkeep[7:0] + tlast + tuser | axis_if_rx 解包，tuser 编码 frame_err | s_axi_aclk 域 |
 
 ## 5.3 位宽转换总结表
 
@@ -1022,7 +1024,7 @@ AXI-Stream DMA
 ### 5.4.1 TX FIFO（C01：s_axi_aclk → xgmii_clk）
 
 **参数**：
-- 写时钟：s_axi_aclk = 100 MHz，写位宽 = 64-bit（经 axis_if_tx 打包为 72-bit 写 FIFO）
+- 写时钟：s_axi_aclk = 100 MHz，写位宽 = 64-bit（经 axis_if_tx 打包为 73-bit 写 FIFO）
 - 读时钟：xgmii_clk = 156.25 MHz，读位宽 = 64-bit
 - 写速率：100M × 64b = 6.4 Gbps
 - 读速率：156.25M × 64b = 10 Gbps
@@ -1030,7 +1032,7 @@ AXI-Stream DMA
 **分析**：读速率 (10G) > 写速率 (6.4G)，FIFO 趋向空。瓶颈在写侧，深度需求主要来自：
 1. **读写跨域抖动**：异步 FIFO 在 rdempty 判断到实际数据到达有 ~4 个读周期延迟
 2. **最大帧缓冲**：为减少 STALL，至少缓冲 1 个完整帧。但写速率只有 6.4Gbps，不会出现写满情况
-3. **FIFO 协议开销**：72-bit 写（含 tkeep/tlast），对应 64-bit 读
+3. **FIFO 协议开销**：73-bit 写（含 tkeep/tlast），对应 64-bit 读
 
 **计算公式**：
 ```
@@ -1048,7 +1050,7 @@ FIFO_final = FIFO_min × safety_factor(2) = 256
 ### 5.4.2 RX FIFO（C02：xgmii_clk → s_axi_aclk）
 
 **参数**：
-- 写时钟：xgmii_clk = 156.25 MHz，写位宽 = 64-bit（72-bit 含 meta）
+- 写时钟：xgmii_clk = 156.25 MHz，写位宽 = 64-bit（73-bit 含 meta）
 - 读时钟：s_axi_aclk = 100 MHz，读位宽 = 64-bit
 - 写速率：156.25M × 64b = 10 Gbps
 - 读速率：100M × 64b = 6.4 Gbps
@@ -1116,7 +1118,7 @@ FIFO_final = FIFO_min × safety_factor(2) = 256
 
 ```
 
-**实际取值**：65536 × 72-bit ≈ 4.7 Mbit（约 131 个 36Kb BRAM），在 xczu15eg 可承受范围内。
+**实际取值**：65536 × 73-bit ≈ 4.78 Mbit（约 131 个 36Kb BRAM），在 xczu15eg 可承受范围内。
 
 ### 5.4.3 PCS FIFO（C03：xgmii_clk ↔ pcs_clk）
 
@@ -2047,7 +2049,7 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 | `mdio_master` | `rtl/management/mdio_master.sv` | 新增 C45 帧格式支持；新增 C45 Address Frame + Data Frame 两阶段协议 | 中度（~20% 新增） | 中 |
 | `irq_gen` | `rtl/management/irq_gen.sv` | 中断源 4→11；新增中断向量化输出；新增 IRQ_ENABLE/STATUS/PENDING 字段扩展 | 轻微（~15% 修改） | 低 |
 | `axi_lite_if` | `rtl/interface/axi_lite_if.sv` | 地址位宽 12→16-bit（信号宽度影响译码） | 轻微（~10% 修改） | 低 |
-| `axis_if_tx` | `rtl/interface/axis_if_tx.sv` | 数据位宽 8→64-bit；tkeep[7:0] 处理；72-bit FIFO 打包逻辑 | 中度（~40% 修改） | 中 |
+| `axis_if_tx` | `rtl/interface/axis_if_tx.sv` | 数据位宽 8→64-bit；tkeep[7:0] 处理；73-bit FIFO 打包逻辑 | 中度（~40% 修改） | 中 |
 | `axis_if_rx` | `rtl/interface/axis_if_rx.sv` | 数据位宽 8→64-bit；tkeep/tlast 生成 | 中度（~35% 修改） | 中 |
 | `rx_parser` | `rtl/tcpudp/l3/rx_parser.sv` | 从 8-bit AXI-Stream 改为 64-bit AXI-Stream 输入，内部解析器适配 | 中度（~25% 修改） | 中 |
 | `eth_tx` | `rtl/tcpudp/l3/eth_tx.sv` | 从 8-bit 输出改为 64-bit 输出 | 中度（~20% 修改） | 低 |
@@ -2186,8 +2188,8 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 | 模块 | LUT | FF | BRAM (36Kb) | DSP | 估算依据 |
 |------|-----|----|-----------|-----|---------|
 | `cdc_async_fifo` (×5) | 500 | 500 | 0 (distributed RAM) | 0 | 异步 FIFO 控制逻辑（数据存储用 distributed RAM） |
-| TX FIFO (8192×72) | 0 | 0 | 0 | 0 | distributed RAM ~590Kbit |
-| RX FIFO (65536×72) | 0 | 0 | 131 | 0 | BRAM 存储：65536×72 ≈ 4.7Mbit ≈ 131 个 36Kb BRAM |
+| TX FIFO (8192×73) | 0 | 0 | 0 | 0 | distributed RAM ~598Kbit |
+| RX FIFO (65536×73) | 0 | 0 | 131 | 0 | BRAM 存储：65536×73 ≈ 4.78Mbit ≈ 131 个 36Kb BRAM |
 | PCS TX FIFO (512×66) | 0 | 0 | 0 | 0 | distributed RAM ~34Kbit |
 | PCS RX FIFO (512×66) | 0 | 0 | 0 | 0 | distributed RAM ~34Kbit |
 | `cdc_sync_2ff` (×20) | 100 | 300 | 0 | 0 | 每实例 ~5 FF |
