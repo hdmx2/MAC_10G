@@ -765,16 +765,16 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 | 系统级典型功耗（10G 线速） | ≤ 30 W | 系统级预算：含 MAC + PCS/PMA + 4ch GTY + DDR + PS 侧（CRT-002 评审修正，详见 HLD §9.4 功耗预算评估） |
 | 系统级最大功耗（最坏工况） | ≤ 40 W | 含 100% 动态翻转 + 最高结温条件下的功耗上限 |
 | **FPGA 单芯片功耗预算** | **≤ 1.5 W** | **MI-062-B 变更审批后**：原 MI-050-A 定义 1.0W，实测 1.399W 超预算，变更申请 CR-062-001 上调至 1.5W（覆盖实测 + 7% 余量），详见 Power_Derating_Spec §1.1 |
-| FPGA 单芯片实测 | 1.399 W | MI-060-J power_impl.rpt (Run6, Low 置信度) |
+| FPGA 单芯片实测 | 1.393 W | MI-062-C power_impl.rpt (synth_verify_mi062c_0824, 2026-08-24) |
 | 散热方案 | 风冷（散热片+风扇） | 裕量 > 40%，满足 GJB 7400 热设计要求 |
 | 说明 | — | 系统级 30W 预算基于 HLD §9.2 资源预估的初步估算（含 4ch GTY 全负载）；FPGA 单芯片 1.5W 预算基于 Vivado 实测回灌 |
 
 > **MI-061-C 数值回灌 (CRT-203/204 + P1-002/P1-004 闭环)**: 真实 GTHE4 primitive 实现后 Vivado report_power 实测数据（MI-060-J power_impl.rpt，2026-08-13 Run6）：
-> - Total On-Chip Power: **1.399 W** (含 Device Static 0.736W + Dynamic 0.664W)
-> - Junction Temperature: 26.4°C (Tj_max=**100°C** 工业级，热裕量 73.6°C；最坏 100°C 极限环境 Tj=101.4°C 超规格，见 Thermal_Margin_Analysis §5.3 缓解措施)
+> - Total On-Chip Power: **1.393 W** (MI-062-C synth_verify_mi062c_0824, 2026-08-24 回灌; 原 MI-060-J 1.399W, 含 Device Static 0.736W + Dynamic 0.664W)
+> - Junction Temperature: 26.4°C (Tj_max=**100°C** 工业级，热裕量 73.6°C；最坏 100°C 极限环境 Tj=101.39°C 超规格，见 Thermal_Margin_Analysis §5.3 缓解措施)
 > - Confidence Level: **Low**（默认翻转率估算，I/O 活动率未指定，需 Phase 2 上板 SAIF 回灌提升置信度至 High）
-> - 功耗预算 30W 与实测 1.399W 的差异分析：30W 预算为 4 通道 GTY 全负载上限估算，当前实现为 1 通道 GTHE4，且未含 DDR/PS 侧功耗。Phase 2 板级实测后将更新预算精度。
-> - **矛盾溯源**: 早期 0.782W 源于 GTY 存根估算；MI-057-D 回灌 1.209W；MI-060-D 回灌 1.378W (synth_verify_mi059f)；MI-060-B/C 新增 temp_sensor/heartbeat 逻辑 (+0.021W) 后 MI-060-J 实测 **1.399W 为当前权威值**。
+> - 功耗预算 30W 与实测 1.393W (MI-062-C 回灌) 的差异分析：30W 预算为 4 通道 GTY 全负载上限估算，当前实现为 1 通道 GTHE4，且未含 DDR/PS 侧功耗。Phase 2 板级实测后将更新预算精度。
+> - **矛盾溯源**: 早期 0.782W 源于 GTY 存根估算；MI-057-D 回灌 1.209W；MI-060-D 回灌 1.378W (synth_verify_mi059f)；MI-060-B/C 新增 temp_sensor/heartbeat 逻辑 (+0.021W) 后 MI-060-J 实测 1.399W；MI-062-C synth_verify_mi062c_0824 (2026-08-24) 回灌 **1.393W 为当前权威值**。
 
 ### 10.2 器件选型
 

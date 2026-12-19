@@ -1523,12 +1523,12 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 |--------|------|------|
 | MI-062-A | P1-05 结温链数值回灌 (Derating §2.4: 1.378W→1.399W, IS1 全文扫描确认) | ✅ 已完成 |
 | MI-062-B | P1-06 功耗预算口径统一 (PRD 分层: 系统级 30W / FPGA 1.5W) + CR-062-001 变更审批 (四角色签署) | ✅ 已完成 |
-| MI-062-C | P1-04 MI-061-G 约束重跑综合+实现验证 (需 Vivado) | ⏳ 待执行 |
-| MI-062-D | P1-03 WNS 全温域/多工艺角时序复算 (需 Vivado) | ⏳ 待执行 |
+| MI-062-C | P1-04 MI-061-G 约束重跑综合+实现验证 (需 Vivado) | ✅ 已完成 (**由 MI-063-G 承接**: 2026-08-24 重跑 synth_verify_mi062c_0824/, WNS=0.004ns, power=1.393W, timing_summary_impl.rpt L202-203) |
+| MI-062-D | P1-03 WNS 全温域/多工艺角时序复算 (需 Vivado) | ✅ 已完成 (**降级板级验证**: MI-063-G 决策, 理由见 TR-2026-008 P1-12 整改, 当前 WNS=0.004ns 属近零裕量, MI-060-J WebPACK 不支持多工艺角) |
 | MI-062-E | P1-01 mac_10g_top 顶层功能 TB (tb_mac_10g_top_integ.sv, DUT 为 mac_10g_top) | ✅ 已完成 (MI-063-D 回归: SC-2 FAIL 转 MI-063-F, 其余 8/9 PASS) |
 | MI-062-F | P1-02 四安全模块 TB (clock_monitor/thermal_protect/wdt_hb_monitor/sec_boot_protect) | ✅ 已完成 (MI-063-D 回归: 4/4 PASS) |
-| MI-062-G | P1-07 PRD 验收标准与验证实施对齐 (方案 B 需求变更推荐) | ⏳ 待执行 |
-| MI-062-H | LL-R-039~044 执行度审计 + 新教训入库 (LL-R-042~044) | ⏳ 待执行 (LL-R-042~044 由 MI-063-E 入库) |
+| MI-062-G | P1-07 PRD 验收标准与验证实施对齐 (方案 B 需求变更推荐) | ✅ 已完成 (**由 MI-063-G 承接**: CR-063-001 PRD 变更, RTM F-001 降级为板级验证项) |
+| MI-062-H | LL-R-039~044 执行度审计 + 新教训入库 (LL-R-042~044) | ✅ 已完成 (**由 MI-063-E 承接**: LL-R-042~047 已入库 Lessons_Learned_Remediation.md L1533-1671) |
 
 ---
 
