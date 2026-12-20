@@ -32,6 +32,7 @@ module tb_pcs_rx_elastic_buffer;
         .wr_clk      (wr_clk),
         .rd_clk      (rd_clk),
         .rst_n       (rst_n),
+        .rd_rst_n    (rst_n),   // MI-065-CR: 读侧 (xgmii) 复位, TB 与写侧同源
         .wr_data_i   (wr_data_i),
         .wr_valid_i  (wr_valid_i),
         .rd_data_o   (rd_data_o),

@@ -9,6 +9,7 @@ module pcs_rx_elastic_buffer_tb;
     logic        wr_clk;
     logic        rd_clk;
     logic        rst_n;
+    logic        rd_rst_n;   // MI-065-CR: 读侧 (xgmii) 复位, TB 与 rst_n 同步驱动
     logic [65:0] wr_data_i;
     logic        wr_valid_i;
     logic [65:0] rd_data_o;
@@ -30,6 +31,9 @@ module pcs_rx_elastic_buffer_tb;
         .OVERFLOW_THRESHOLD(7),
         .UNDERFLOW_THRESHOLD(1)
     ) dut (.*);
+
+    // MI-065-CR: 新端口 rd_rst_n 与 rst_n 同步 (TB 无独立 xgmii 复位)
+    always_comb rd_rst_n = rst_n;
 
     integer tc_pass, tc_fail, test_id, i, j;
 

@@ -48,6 +48,7 @@ module pcs_pma_wrapper_tb;
         .xgmii_clk      (xgmii_clk),
         .gt_refclk      (gt_refclk),
         .rst_n          (rst_n),
+        .xgmii_rst_n    (rst_n),   // MI-065-CR: wrapper 新增 xgmii 域复位, TB 与 pcs 复位同源
         .xgmii_txd_i    (xgmii_txd_i),
         .xgmii_txc_i    (xgmii_txc_i),
         .xgmii_tx_valid_i(xgmii_tx_valid_i),
