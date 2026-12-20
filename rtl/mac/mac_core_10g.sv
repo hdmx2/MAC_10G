@@ -72,8 +72,8 @@ module mac_core_10g #(
     input  logic [15:0]              max_frame_len_i,
     input  logic                     jumbo_enable_i,
     input  logic [7:0]               ifg_delay_i,
-    input  logic [1:0]               vlan_mode_i,
-    input  logic [15:0]              vlan_tag_i,
+    input  logic [1:0]               vlan_mode_i,   // 0011: 保留, VLAN 未接入 (遗留清单)
+    input  logic [15:0]              vlan_tag_i,    // 0011: 保留, VLAN 未接入
     input  logic [47:0]              mac_addr_i,
     input  logic [63:0]              hash_table_i,
     input  logic                     unicast_en_i,
@@ -127,10 +127,7 @@ module mac_core_10g #(
     logic [31:0] crc_gen_fcs;
     logic        crc_gen_fcs_valid;
 
-    // VLAN Tag outputs (monitors TX XGMII data stream)
-    logic        vlan_tx_data_valid;
-    logic [63:0] vlan_tx_data;
-    logic [7:0]  vlan_tx_keep;
+    // 0011: VLAN 端口保留但未接入数据通路 (见下文 §3 说明与遗留清单)
 
     //=====================================================================
     // Internal wires — RX path
@@ -228,21 +225,11 @@ module mac_core_10g #(
         .fcs_valid_o   (crc_gen_fcs_valid)
     );
 
-    //=====================================================================
-    // 3. VLAN Tag — processes TX XGMII data stream (parallel)
-    //=====================================================================
-    vlan_tag_10g u_vlan_tag (
-        .clk          (clk),
-        .rst_n        (rst_n),
-        .data_valid_i (xgmii_tx_valid_o && (xgmii_txc_o != 8'hFF)),
-        .data_i       (xgmii_txd_o),
-        .keep_i       (xgmii_txc_o),
-        .vlan_mode_i  (vlan_mode_i),
-        .vlan_tag_i   (vlan_tag_i),
-        .data_valid_o (vlan_tx_data_valid),
-        .data_o       (vlan_tx_data),
-        .keep_o       (vlan_tx_keep)
-    );
+    // 0011: VLAN 数据通路未接入 — 原 u_vlan_tag 例化输出悬空 (不参与收发),
+    //   且 vlan_tag_10g 的接口与 DD §5.2 定义不一致 (缺 tx_sof/eof、insert_en/
+    //   strip_en、TCI 配置、rx_vlan_detected 与计数), CSR 亦无 VLAN 配置寄存器;
+    //   直接串入 TX 会因模块寄存器输出在帧首产生 1 拍气泡并吞掉 idle。
+    //   本批不改数据通路: 端口保留 (顶层接 0), 模块与 TB 保留, 见 0011 遗留清单。
 
     //=====================================================================
     // 4. RX Engine — XGMII to AXI-Stream conversion (main RX path)

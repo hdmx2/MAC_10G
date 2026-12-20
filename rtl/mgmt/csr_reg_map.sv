@@ -65,6 +65,11 @@ module csr_reg_map (
     output logic [63:0]  hash_table_o,      // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
     // MI-065-SEC: PCS_CTRL 导出给数据面使能 (bit0=tx_enable, bit1=rx_enable, 复位 0)
     output logic [31:0]  pcs_ctrl_o,
+    // 0011: PMA_CTRL 导出 (bit1=tx_invert, bit2=rx_invert, bit3=tx_disable, bit4=rx_disable)
+    output logic [31:0]  pma_ctrl_o,
+    // 0011: 自清控制位改为单拍脉冲输出 (读回恒 0, 与 DD/CSR 映射一致)
+    output logic         pcs_sw_reset_o,      // PCS_CTRL[5] sw_reset_pcs
+    output logic         pma_soft_reset_o,    // PMA_CTRL[0] soft_reset_pma
     // MI-064: 安全状态可观测输入 (只读, 0x610-0x617)
     input  logic [31:0]  sec_status_i,
     input  logic         sec_access_denied_i,
@@ -155,7 +160,8 @@ module csr_reg_map (
             end
         end else if (in_pcs && bus_wr_en && pcs_idx < 6'd58) begin
             case (pcs_idx)
-                6'd0: pcs_regs[0] <= bus_wr_data;       // PCS_CTRL
+                // 0011: bit5=sw_reset_pcs 自清 — 存储位恒 0, 脉冲由 pcs_sw_reset_pulse 产生
+                6'd0: pcs_regs[0] <= bus_wr_data & 32'hFFFF_FFDF;  // PCS_CTRL
                 6'd3: pcs_regs[3] <= bus_wr_data;       // PCS_BER_CONFIG
                 default: ;  // RO registers ignore writes
             endcase
@@ -192,7 +198,8 @@ module csr_reg_map (
             end
         end else if (in_pma && bus_wr_en && pma_idx < 6'd58) begin
             case (pma_idx)
-                6'd0: pma_regs[0] <= bus_wr_data;       // PMA_CTRL
+                // 0011: bit0=soft_reset_pma 自清 — 存储位恒 0, 脉冲由 pma_soft_reset_pulse 产生
+                6'd0: pma_regs[0] <= bus_wr_data & 32'hFFFF_FFFE;  // PMA_CTRL
                 default: ;  // RO registers
             endcase
         end
@@ -262,6 +269,24 @@ module csr_reg_map (
     // MI-065-SEC: PCS_CTRL 复位值 0 → tx_enable=rx_enable=0 (PRD S-002.4 默认关闭)
     //   注: 与原 pcs_regs[0] 复位值一致, 此处只做只读导出, 不改变写入路径
     assign pcs_ctrl_o     = pcs_regs[0];
+
+    // 0011: 自清控制位 → 单拍脉冲 (写 1 当拍有效, 次拍自清, 读回恒 0)
+    logic pcs_sw_reset_pulse, pma_soft_reset_pulse;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pcs_sw_reset_pulse   <= 1'b0;
+            pma_soft_reset_pulse <= 1'b0;
+        end else begin
+            pcs_sw_reset_pulse   <= in_pcs && bus_wr_en && (pcs_idx == 6'd0) && bus_wr_data[5];
+            pma_soft_reset_pulse <= in_pma && bus_wr_en && (pma_idx == 6'd0) && bus_wr_data[0];
+        end
+    end
+
+    assign pcs_sw_reset_o   = pcs_sw_reset_pulse;
+    assign pma_soft_reset_o = pma_soft_reset_pulse;
+    // 0011: PMA_CTRL 只读导出 (bit0 恒 0, 其余为真实写入值)
+    assign pma_ctrl_o       = pma_regs[0];
 
     //===================================================================
     // MDIO local register management (0x200-0x20F)
