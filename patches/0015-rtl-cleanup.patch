@@ -1,0 +1,406 @@
+From ead5d60574b4a9988670f77d6612b407b05da1e0 Mon Sep 17 00:00:00 2001
+From: MAC_10G RTL <rtl@mac10g.local>
+Date: Sun, 20 Dec 2026 15:07:50 +0800
+Subject: [PATCH] =?UTF-8?q?refactor(rtl):=20=E6=B8=85=E7=90=86=E6=AD=BB?=
+ =?UTF-8?q?=E6=A8=A1=E5=9D=97=E5=B9=B6=E4=BF=AE=E6=AD=A3=E9=A1=B6=E5=B1=82?=
+ =?UTF-8?q?=E6=96=AD=E8=A8=80?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ ci/param_consistency.py       | 12 ++++++-
+ ci/params_manifest.py         | 11 ++++--
+ rtl/cdc/clk_gen.sv            |  1 +
+ rtl/interface/xgmii_if.sv     |  1 +
+ rtl/mac/crc32_chk_10g.sv      |  2 +-
+ rtl/mac/mac_10g_pkg.sv        |  9 +++++
+ rtl/mac/rx_engine_10g.sv      |  4 +--
+ rtl/mgmt/pcs_csr_if.sv        |  2 ++
+ rtl/pcs/pcs_64b66b_enc.sv     | 13 ++++++-
+ rtl/top/mac_10g_top.sv        | 66 +++++++++++++++++------------------
+ sim/run_regression_mi059b.ps1 |  5 ++-
+ sim/tb_clk_gen.py             |  1 +
+ sim/tb_mgmt/tb_pcs_csr_if.sv  |  2 +-
+ sim/tb_xgmii_if.py            |  1 +
+ synth/run_vivado.tcl          |  6 ++++
+ 15 files changed, 92 insertions(+), 44 deletions(-)
+
+diff --git a/ci/param_consistency.py b/ci/param_consistency.py
+index 2f786ed..2bad66d 100644
+--- a/ci/param_consistency.py
++++ b/ci/param_consistency.py
+@@ -10,8 +10,18 @@ from common import REPO_ROOT, CheckResult, line_number, read_text, run_main
+ from params_manifest import PARAMS
+ 
+ 
++# 0015: top 改用 pkg 常量名引用 FIFO 深度, 清单正则可能捕获符号名 → 在此解析
++SYMBOLS = {
++    "TX_CDC_FIFO_DEPTH": 8192,
++    "RX_CDC_FIFO_DEPTH": 16384,
++}
++
++
+ def parse_value(raw: str, kind: str):
+-    text = raw.strip().replace("_", "")
++    text = raw.strip()
++    if text in SYMBOLS:
++        return SYMBOLS[text]
++    text = text.replace("_", "")
+     if kind == "int":
+         return int(text, 10)
+     if kind == "float":
+diff --git a/ci/params_manifest.py b/ci/params_manifest.py
+index e233f64..8ab9dd9 100644
+--- a/ci/params_manifest.py
++++ b/ci/params_manifest.py
+@@ -42,7 +42,9 @@ PARAMS = [
+         "unit": "条目",
+         "sources": [
+             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
+-             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\(\d+\),\s*\.FIFO_DEPTH\((?P<value>\d+)\)\)\s*u_tx_cdc"},
++             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\(\d+\),\s*\.FIFO_DEPTH\((?P<value>TX_CDC_FIFO_DEPTH|\d+)\)\)\s*u_tx_cdc"},
++            {"kind": "rtl", "path": "rtl/mac/mac_10g_pkg.sv",
++             "regex": r"TX_CDC_FIFO_DEPTH\s*=\s*(?P<value>\d+)"},
+             {"kind": "doc", "path": "docs/High_Level_Design.md",
+              "regex": r"FIFO 深度\**\s*\|[^|\n]*\|[^|\n]*TX:\s*(?P<value>\d+)"},
+             {"kind": "doc", "path": "docs/REV-INDEX-10G-MAC.md",
+@@ -58,7 +60,10 @@ PARAMS = [
+         "sources": [
+             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
+              # MI-067: 允许实例参数跨行并带附加参数 (ALMOST_FULL_THRESH)
+-             "regex": r"cdc_async_fifo\s*#\([^;]*?\.FIFO_DEPTH\((?P<value>\d+)\)[^;]*?u_rx_cdc"},
++             # 0015: 深度可由 pkg 常量名给出
++             "regex": r"cdc_async_fifo\s*#\([^;]*?\.FIFO_DEPTH\((?P<value>RX_CDC_FIFO_DEPTH|\d+)\)[^;]*?u_rx_cdc"},
++            {"kind": "rtl", "path": "rtl/mac/mac_10g_pkg.sv",
++             "regex": r"RX_CDC_FIFO_DEPTH\s*=\s*(?P<value>\d+)"},
+             {"kind": "doc", "path": "docs/High_Level_Design.md",
+              "regex": r"FIFO 深度\**\s*\|[^|\n]*\|[^|\n]*TX:\s*\d+\s*/\s*RX:\s*(?P<value>\d+)"},
+             {"kind": "doc", "path": "docs/REV-INDEX-10G-MAC.md",
+@@ -73,7 +78,7 @@ PARAMS = [
+         "unit": "bit",
+         "sources": [
+             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
+-             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\(\d+\)\)\s*u_(?:tx|rx)_cdc"},
++             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\("},
+             {"kind": "doc", "path": "docs/High_Level_Design.md",
+              "regex": r"TX:\s*(?P<value>\d+)-bit\s*×\s*8192"},
+             {"kind": "doc", "path": "docs/High_Level_Design.md",
+diff --git a/rtl/cdc/clk_gen.sv b/rtl/cdc/clk_gen.sv
+index fb9f9c2..6d2e531 100644
+--- a/rtl/cdc/clk_gen.sv
++++ b/rtl/cdc/clk_gen.sv
+@@ -1,5 +1,6 @@
+ `timescale 1ns / 1ps
+ //=============================================================================
++// OBSOLETE (0015): 顶层未例化，仅自身 TB 使用；已从综合/回归清单移除，勿新增引用。
+ // clk_gen.sv — 时钟生成模块 (参数化分频/倍频配置寄存器接口)
+ // 项目: MAC_10G Phase 1
+ //=============================================================================
+diff --git a/rtl/interface/xgmii_if.sv b/rtl/interface/xgmii_if.sv
+index daeb81a..d1f4493 100644
+--- a/rtl/interface/xgmii_if.sv
++++ b/rtl/interface/xgmii_if.sv
+@@ -1,5 +1,6 @@
+ `timescale 1ns / 1ps
+ //=============================================================================
++// OBSOLETE (0015): 顶层未例化，仅自身 TB 使用；已从综合/回归清单移除，勿新增引用。
+ // xgmii_if.sv — XGMII接口适配 (64-bit SDR @ 156.25MHz)
+ // 项目: MAC_10G Phase 1
+ // 遵循: IEEE 802.3 Clause 46
+diff --git a/rtl/mac/crc32_chk_10g.sv b/rtl/mac/crc32_chk_10g.sv
+index aa32a15..1ce939a 100644
+--- a/rtl/mac/crc32_chk_10g.sv
++++ b/rtl/mac/crc32_chk_10g.sv
+@@ -28,7 +28,7 @@ module crc32_chk_10g (
+ 
+     import mac_10g_pkg::*;
+ 
+-    localparam logic [31:0] CRC_MAGIC = 32'hC704DD7B;  // MI-061-B3: = pkg CRC32_MAGIC
++    localparam logic [31:0] CRC_MAGIC = mac_10g_pkg::CRC32_MAGIC;  // 0015: 统一取 pkg 魔数
+ 
+     typedef enum logic [1:0] {IDLE = 2'b00, ACTIVE = 2'b01, CHECK = 2'b10} state_t;
+     state_t     state;
+diff --git a/rtl/mac/mac_10g_pkg.sv b/rtl/mac/mac_10g_pkg.sv
+index 986bca0..15f29d0 100644
+--- a/rtl/mac/mac_10g_pkg.sv
++++ b/rtl/mac/mac_10g_pkg.sv
+@@ -12,6 +12,15 @@ package mac_10g_pkg;
+     localparam logic [31:0] CRC32_POLY = 32'hEDB88320;
+     localparam logic [31:0] CRC32_INIT = 32'hFFFFFFFF;
+ 
++    //=========================================================================
++    // 0015: 数据面公共常量 — 单一来源 (原分散在 top/rx_engine/crc32_chk)
++    //   数值与既有实现保持一致, 不得在此处改变语义
++    //=========================================================================
++    localparam int XGMII_DATA_W      = 64;     // XGMII 数据位宽 (8 字节)
++    localparam int XGMII_CTRL_W      = 8;      // XGMII 控制位宽 (1 bit/lane)
++    localparam int TX_CDC_FIFO_DEPTH = 8192;   // MAC→PCS TX CDC 深度 (73bit 条目)
++    localparam int RX_CDC_FIFO_DEPTH = 16384;  // PCS→MAC RX CDC 深度 (73bit 条目)
++
+     //=========================================================================
+     // XGMII 控制码 (IEEE 802.3 Clause 46, txc bit0 = lane0)
+     //   txc[i]=1 表示 lane i 为控制字符, 数据字节为 8'h00 时表示纯数据
+diff --git a/rtl/mac/rx_engine_10g.sv b/rtl/mac/rx_engine_10g.sv
+index 1e5cd97..aed7090 100644
+--- a/rtl/mac/rx_engine_10g.sv
++++ b/rtl/mac/rx_engine_10g.sv
+@@ -20,11 +20,11 @@
+ import mac_10g_pkg::*;
+ 
+ module rx_engine_10g #(
+-    parameter int DATA_WIDTH        = 64,
++    parameter int DATA_WIDTH        = mac_10g_pkg::XGMII_DATA_W,
+     parameter int MIN_FRAME_LEN     = 64,
+     // MI-061-B3 / CRT-201: 残差魔数修正 0x6904BB59→0xC704DD7B (= pkg CRC32_MAGIC)
+     //   独立参考实现证实: M + FCS(大端补码序) 残差恒为 0xC704DD7B
+-    parameter int CRC_MAGIC         = 32'hC704DD7B
++    parameter int CRC_MAGIC         = mac_10g_pkg::CRC32_MAGIC  // 0015: 统一取 pkg 魔数
+ ) (
+     input  logic                     clk,
+     input  logic                     rst_n,
+diff --git a/rtl/mgmt/pcs_csr_if.sv b/rtl/mgmt/pcs_csr_if.sv
+index f25cd6c..d1280f4 100644
+--- a/rtl/mgmt/pcs_csr_if.sv
++++ b/rtl/mgmt/pcs_csr_if.sv
+@@ -1,5 +1,7 @@
+ `timescale 1ns / 1ps
+ //==============================================================================
++// OBSOLETE (0015): 顶层未例化（真实 CSR 路径为 csr_reg_map），仅自身 TB 使用；
++//   已从综合/回归清单移除，文件保留仅作参考，勿新增引用。
+ // pcs_csr_if — PCS/PMA CSR Register Aggregation (AXI4-Lite Slave)
+ // WBS-4-C.1  |  Phase 4 Batch 3  |  GREEN — Full Implementation
+ //
+diff --git a/rtl/pcs/pcs_64b66b_enc.sv b/rtl/pcs/pcs_64b66b_enc.sv
+index 077f84f..e6ab3a4 100644
+--- a/rtl/pcs/pcs_64b66b_enc.sv
++++ b/rtl/pcs/pcs_64b66b_enc.sv
+@@ -140,7 +140,8 @@ module pcs_64b66b_enc (
+             //   与 dec 的 0x33/0x66/0x55/0x2D 语义对齐: 数据仍自 payload 低位起
+             8'h03: begin              // controls0-1, data lanes2-7
+                 // 注: 802.3 表 49-1 无 "2C+6D (全 /I/)" 编码, 10GBASE-R 数据通路
+-                //     不会产生该 txc; 此处仅为占位映射, 不保证与 dec 往返一致
++                //     不会产生该 txc; 此处仅为占位映射, 不保证与 dec 往返一致。
++                //     0015: 已加不可达断言 a_txc_03_unreachable, 行为保持不变。
+                 enc_block0[9:2]   = 8'h33;  // 6C+2D
+                 enc_block0[57:10] = txd_q[63:16];
+             end
+@@ -421,5 +422,15 @@ module pcs_64b66b_enc (
+ 
+ 
+ 
++`ifdef XSIM
++    // 0015: txc=0x03 (2 控制 + 6 数据) 在 IEEE 802.3 表 49-1 无对应 BTF,
++    //   10GBASE-R 数据通路不会产生; 编码分支保留占位 (不删、不改行为),
++    //   以不可达断言防止后续误用。
++    a_txc_03_unreachable: assert property (
++        @(posedge clk) disable iff (!rst_n)
++        xgmii_valid_i |-> (xgmii_txc_i != 8'h03)
++    ) else $error("[pcs_64b66b_enc] txc=0x03 (2C+6D) is not a valid 10GBASE-R BTF");
++`endif
++
+ endmodule
+ 
+diff --git a/rtl/top/mac_10g_top.sv b/rtl/top/mac_10g_top.sv
+index 223d22b..f3d0508 100644
+--- a/rtl/top/mac_10g_top.sv
++++ b/rtl/top/mac_10g_top.sv
+@@ -3,24 +3,20 @@
+ // mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 REFACTOR)
+ // WBS-5-D.1 | TDD REFACTOR: 7 SVA assertions + 5 cover properties, regression 4/4 PASS
+ //
+-// 实例化模块 (22 modules):
+-//   1. reset_sync × 4                    (xgmii / pcs / s_axi / gt_ref)
+-//   2. axis_if_tx / axis_if_rx
+-//   3. cdc_async_fifo × 2               (TX / RX CDC)
+-//   4. mac_core_10g                      (MAC Core)
+-//   5. pcs_pma_wrapper                   (PCS + PMA chain)
+-//   6. pma_link_monitor                  (link status)
+-//   7. pma_reset_controller              (GTY reset FSM)
+-//   8. axi_lite_if                       (AXI4-Lite slave)
+-//   9. csr_reg_map                       (register map hub)
+-//  10. mdio_master_45                    (Clause 45 MDIO)
+-//  11. intr_ctrl                         (interrupt controller)
+-//  12. stats_collector                   (statistics)
+-//  13. wdt_hb_monitor                    (watchdog)
+-//  14. thermal_protect                   (thermal)
+-//  15. clock_monitor                     (clock monitor)
+-//  16. sec_boot_protect                  (security boot protect, MI-048)
+-//  17. clk_gate_ctrl                     (预留、未实现, MI-067 起不例化)
++// 实例化模块 (实际统计, 0015 核对):
++//   功能模块 18 类 / 22 个实例:
++//     mac_core_10g ×1, pcs_pma_wrapper ×1, axi_lite_if ×1,
++//     axis_if_tx ×1, axis_if_rx ×1, cdc_async_fifo ×2 (TX/RX),
++//     csr_reg_map ×1, mdio_master_45 ×1, intr_ctrl ×1,
++//     stats_collector ×1, stats_cdc_bridge ×1, wdt_hb_monitor ×1,
++//     thermal_protect ×1, clock_monitor ×1, sec_boot_protect ×1,
++//     pma_link_monitor ×1, reset_sync ×3 (xgmii/pcs/s_axi),
++//     cdc_handshake_sync ×2 (复位 FSM / 统计 416bit)
++//   CDC/时钟原语:
++//     cdc_sync_2ff ×29, cdc_pulse_sync ×8, BUFG_GT ×2,
++//     BUFG_GT_SYNC ×2, IOBUF ×1
++//   合计 23 类 / 64 个实例 (含原语)。
++//   注: pma_reset_controller 在 pcs_pma_wrapper 内例化, 不在本层。
+ //
+ // 时钟域 (5):
+ //   xgmii_clk (156.25 MHz) — MAC Core / XGMII / adapter
+@@ -154,13 +150,9 @@ module mac_10g_top (
+     output logic        sec_fault_o         // 安全故障 (接入 Failsafe)
+ );
+ 
+-    import mac_10g_pkg::*;
+-
+     //=====================================================================
+-    // 参数
++    // 参数 (XGMII_DATA_W / XGMII_CTRL_W 由 mac_10g_pkg 统一提供, 0015)
+     //=====================================================================
+-    localparam XGMII_DATA_W = 64;
+-    localparam XGMII_CTRL_W = 8;
+ 
+     //=====================================================================
+     // 0. PCS 域用户时钟: GT TXOUTCLK/RXOUTCLK → BUFG_GT (MI-065-CR)
+@@ -402,7 +394,7 @@ module mac_10g_top (
+         .fifo_full      (tx_fifo_full)
+     );
+ 
+-    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(8192)) u_tx_cdc (
++    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(TX_CDC_FIFO_DEPTH)) u_tx_cdc (
+         .wr_clk   (s_axi_aclk),
+         .wr_rst_n (s_axi_rst_n),
+         .wr_en    (tx_fifo_wr_en),
+@@ -429,7 +421,7 @@ module mac_10g_top (
+     //   容量核算 (HLD §5.4.2): 16384 × 8 B = 131072 B, 10 Gb/s 线速可缓冲 104.9 µs,
+     //   满足"最大帧 + 100 µs 背压窗口"; 原 65536 为 4× 过度设计 (~131 个 RAMB36)。
+     //   ALMOST_FULL_THRESH=64: 提前 64 条目 (512 B) 拉背压, 给 rx_engine 在途拍留余量。
+-    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(16384),
++    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(RX_CDC_FIFO_DEPTH),
+                      .ALMOST_FULL_THRESH(64)) u_rx_cdc (
+         .wr_clk      (xgmii_clk),
+         .wr_rst_n    (xgmii_rst_n),
+@@ -1525,38 +1517,44 @@ module mac_10g_top (
+     a_tx_fifo_no_ovf : assert property(p_cdc_no_overflow(1'b0, tx_fifo_full));
+ 
+     //---------------------------------------------------------------------
+-    // AS-04: AXI interface — write address handshake mutual exclusion
++    // AS-04: AXI AW — VALID 不得在握手前撤销 (0015 修正)
++    //   原断言要求握手后下一拍立即撤 awvalid, 会误报合法的背靠背写;
++    //   改为 AXI 协议本身要求: valid && !ready 时下一拍 valid 必须保持
+     //---------------------------------------------------------------------
+     property p_axi_aw_mutex;
+-        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)  // MI-061-A / P0-003: axi_rst_n→s_axi_rst_n
+-        s_axi_awvalid && s_axi_awready |-> s_axi_awvalid ##1 !s_axi_awvalid;
++        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)
++        s_axi_awvalid && !s_axi_awready |-> ##1 s_axi_awvalid;
+     endproperty
+     a_axi_aw_mutex : assert property(p_axi_aw_mutex);
+ 
+     //---------------------------------------------------------------------
+-    // AS-05: AXI interface — read address handshake mutual exclusion
++    // AS-05: AXI AR — VALID 不得在握手前撤销 (0015 修正, 同 AS-04)
+     //---------------------------------------------------------------------
+     property p_axi_ar_mutex;
+-        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)  // MI-061-A / P0-003: axi_rst_n→s_axi_rst_n
+-        s_axi_arvalid && s_axi_arready |-> s_axi_arvalid ##1 !s_axi_arvalid;
++        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)
++        s_axi_arvalid && !s_axi_arready |-> ##1 s_axi_arvalid;
+     endproperty
+     a_axi_ar_mutex : assert property(p_axi_ar_mutex);
+ 
+     //---------------------------------------------------------------------
+     // AS-06: Link up is eventually stable after reset
++    //   0015: link_up_o 为 s_axi_aclk 域信号 (pma_link_up_axi), 原在 xgmii
++    //   域采样属跨域断言; 改到其目标域 (s_axi_aclk/s_axi_rst_n)
+     //---------------------------------------------------------------------
+     property p_link_up_stable;
+-        @(posedge xgmii_clk) disable iff(!xgmii_rst_n)
++        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)
+         link_up_o |-> ##1 $stable(link_up_o);
+     endproperty
+     a_link_up_stable : assert property(p_link_up_stable);
+ 
+     //---------------------------------------------------------------------
+-    // AS-07: PCS ready propagates to output
++    // AS-07: PCS ready propagates to output (0015: 3-FF CDC 滞后)
++    //   pcs_ready_o = pcs_ready_axi, 经 3 级同步, 不能同拍检查;
++    //   改为 rose 后 3~6 个 pcs_clk 内到达输出
+     //---------------------------------------------------------------------
+     property p_pcs_ready;
+         @(posedge pcs_clk_int) disable iff(!pcs_rst_n)
+-        pcs_ready |-> pcs_ready_o;
++        $rose(pcs_ready) |-> ##[3:6] pcs_ready_o;
+     endproperty
+     a_pcs_ready : assert property(p_pcs_ready);
+ 
+diff --git a/sim/run_regression_mi059b.ps1 b/sim/run_regression_mi059b.ps1
+index 5cad5ec..29eede2 100644
+--- a/sim/run_regression_mi059b.ps1
++++ b/sim/run_regression_mi059b.ps1
+@@ -150,13 +150,16 @@ foreach ($subDir in $subTbDirs) {
+         foreach ($tb in $subTbFiles) {
+             # Skip helper/min TBs
+             if ($tb.BaseName -match "_min$") { continue }
++            # 0015: tb_pcs_csr_if 仅测死模块 pcs_csr_if (顶层未例化), 移出回归
++            if ($tb.BaseName -eq "tb_pcs_csr_if") { continue }
+             $allTbs += [PSCustomObject]@{Name=$tb.BaseName; Path=$tb.FullName}
+         }
+     }
+ }
+ 
+ # Also add tb_mgmt TBs
+-$mgmtTbs = @("tb_csr_reg_map", "tb_intr_ctrl", "tb_mdio_master_45", "tb_pcs_csr_if", "tb_stats_collector")
++# 0015: tb_pcs_csr_if 已移出 (pcs_csr_if 为死模块)
++$mgmtTbs = @("tb_csr_reg_map", "tb_intr_ctrl", "tb_mdio_master_45", "tb_stats_collector")
+ foreach ($mgmtTb in $mgmtTbs) {
+     $mgmtPath = Join-Path $simDir "tb_mgmt\$mgmtTb.sv"
+     if (Test-Path $mgmtPath) {
+diff --git a/sim/tb_clk_gen.py b/sim/tb_clk_gen.py
+index 4f8c813..5646c8f 100644
+--- a/sim/tb_clk_gen.py
++++ b/sim/tb_clk_gen.py
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env python3
++# OBSOLETE (0015): 仅测死模块 clk_gen（顶层未例化），已从回归清单移除，勿再执行。
+ """
+ TB: clk_gen — 时钟生成模块 cocotb测试
+ """
+diff --git a/sim/tb_mgmt/tb_pcs_csr_if.sv b/sim/tb_mgmt/tb_pcs_csr_if.sv
+index 311b7be..a2a8a97 100644
+--- a/sim/tb_mgmt/tb_pcs_csr_if.sv
++++ b/sim/tb_mgmt/tb_pcs_csr_if.sv
+@@ -1,5 +1,5 @@
+ //==============================================================================
+-// tb_pcs_csr_if — Testbench for pcs_csr_if (AXI4-Lite CSR Register Aggregation)
++// OBSOLETE (0015): 仅测死模块 pcs_csr_if（顶层未例化），已从回归清单移除。
+ // WBS-4-C.1  |  Phase 4 Batch 3  |  RED — Expect all TC FAIL (stub outputs=0)
+ //==============================================================================
+ `timescale 1ns / 1ps
+diff --git a/sim/tb_xgmii_if.py b/sim/tb_xgmii_if.py
+index 820c3e6..928dc43 100644
+--- a/sim/tb_xgmii_if.py
++++ b/sim/tb_xgmii_if.py
+@@ -1,4 +1,5 @@
+ #!/usr/bin/env python3
++# OBSOLETE (0015): 仅测死模块 xgmii_if（顶层未例化），已从回归清单移除，勿再执行。
+ """TB: xgmii_if — XGMII接口适配 cocotb测试"""
+ import cocotb
+ from cocotb.clock import Clock
+diff --git a/synth/run_vivado.tcl b/synth/run_vivado.tcl
+index 866a459..14effbb 100644
+--- a/synth/run_vivado.tcl
++++ b/synth/run_vivado.tcl
+@@ -64,6 +64,12 @@ if {[llength $pma_files] > 0} { add_files -fileset sources_1 $pma_files }
+ set mgmt_files [glob -nocomplain ${rtl_root}/mgmt/*.sv]
+ if {[llength $mgmt_files] > 0} { add_files -fileset sources_1 $mgmt_files }
+ 
++# --- 0015: 死模块排除 (顶层无例化, 仅自身 TB 使用; 文件保留) ---
++set cdc_files  [lsearch -all -inline -not $cdc_files  ${rtl_root}/cdc/clk_gen.sv]
++set if_files   [lsearch -all -inline -not $if_files   ${rtl_root}/interface/xgmii_if.sv]
++set mgmt_files [lsearch -all -inline -not $mgmt_files ${rtl_root}/mgmt/pcs_csr_if.sv]
++puts "\[INFO\] 0015 excluded dead modules: clk_gen.sv / xgmii_if.sv / pcs_csr_if.sv"
++
+ # --- Top-level (last) ---
+ set top_files [glob -nocomplain ${rtl_root}/top/mac_10g_top.sv]
+ if {[llength $top_files] > 0} { add_files -fileset sources_1 $top_files }
+-- 
+2.47.3
+
