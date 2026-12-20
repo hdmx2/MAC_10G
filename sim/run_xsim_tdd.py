@@ -1,5 +1,17 @@
 #!/usr/bin/env python3
 """
+DEPRECATED (0013): 本脚本不可在当前仓库结构下修复，已从回归入口移除，勿新增调用。
+  1) TB_WRAPPERS 引用的 10 个 *_wrap.sv 全部缺失 (rtl/cdc、rtl/interface、rtl/top 下均无)，而
+     xgmii_if / axis_if_tx / axis_if_rx / axi_lite_if 需要 module 包裹才能作为 XSim 顶层仿真；
+  2) RTL_SRCS["mac_10g_top"] 只列 cdc/interface/top，缺 rtl/mac、rtl/pcs、rtl/pma、rtl/mgmt，
+     而 mac_10g_top 例化 mac_core_10g / pcs_pma_wrapper / csr_reg_map / mdio_master_45 /
+     intr_ctrl / stats_collector / stats_cdc_bridge / pma_link_monitor / wdt_hb_monitor /
+     thermal_protect，xelab 必然 "Module not found"；
+  3) RTL_SRCS["mac_10g_top"] 的包路径指向 rtl/top/mac_10g_pkg.sv，实际为 rtl/mac/mac_10g_pkg.sv；
+  4) 未带 -d XSIM -d BEHAVIORAL，pma_gtys_wrapper 会引用 GTHE4 原语。
+现回归入口为 sim/run_regression_mi059b.ps1 (见 .github/workflows/vivado-regression.yml)。
+
+--- 原始说明 (保留备查) ---
 MAC_10G Phase 1 - XSim TDD Test Runner
 Uses XSim (xvlog + xelab + xsim) for simulation with TCL-driven testbenches.
 Supports RED (compile-only) → GREEN (full sim) → COMMIT cycle.
