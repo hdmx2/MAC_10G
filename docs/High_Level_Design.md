@@ -658,6 +658,8 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，用户逻辑可见时钟合计 6 �
 
 > **注意**：xgmii_clk 和 ref_clk 虽然频率相同（156.25MHz），但来自不同时钟源（xgmii_clk 来自 PLL/振荡器，ref_clk 来自专用晶振），必须视为独立时钟域。此外，GTY CDR 恢复时钟（gty_cdr_clk）虽由 GTY 内部管理，但在 CDC 策略评估中应予以关注。
 >
+> **块率（0012）**：10.3125 Gbps ÷ 66 bit ≈ 156.25 M blocks/s，与 xgmii_clk 156.25 MHz **一字一块**严格对应；TX 编码器只输出单块（不再隔拍注入零块），PCS 侧 66×156.25M 与 Gearbox 32×322.265625M 收支平衡，正常速率下不得出现 gearbox TX 溢出。
+>
 > **MI-065-CR 实际域数**：PCS 域时钟不再取板级 `pcs_clk`，而由 GT `TXOUTCLK`（TXOUTCLKSEL=TXOUTCLKPMA）经 `BUFG_GT`（DIV=1）产生 `txusrclk2` = 322.265625 MHz，并同时作为 PCS 工作时钟；`RXOUTCLK` 经第二个 `BUFG_GT` 产生 `rxusrclk2`（已引出，本批未作为工作时钟）。因此综合/实现阶段真实时钟为：`s_axi_aclk` / `xgmii_clk` / `txusrclk2`(=pcs 域) / `rxusrclk2` / `gt_refclk` / `gty_cdr_clk`（内部）共 6 个；`pcs_clk` 端口仅用于 XSIM 仿真分支。
 
 ## 4.2 时钟域架构图

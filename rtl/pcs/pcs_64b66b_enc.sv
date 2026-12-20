@@ -31,7 +31,6 @@ module pcs_64b66b_enc (
 
     output reg  [65:0] tx_block0_o,
 
-    output reg  [65:0] tx_block1_o,
 
     output reg         tx_valid_o,
 
@@ -79,13 +78,11 @@ module pcs_64b66b_enc (
 
     reg [65:0] enc_block0;
 
-    reg [65:0] enc_block1;
 
 
 
     always @* begin
         enc_block0 = 66'h0;
-        enc_block1 = 66'h0;
         enc_block0[1:0] = 2'b10;  // default SH=10
 
         // txc bit0 = lane0; 控制字符位于 txc 置 1 的 lane
@@ -212,7 +209,6 @@ module pcs_64b66b_enc (
 
             tx_block0_o <= 66'h0;
 
-            tx_block1_o <= 66'h0;
 
             tx_valid_o  <= 1'b0;
 
@@ -222,7 +218,6 @@ module pcs_64b66b_enc (
 
             tx_block0_o <= enc_block0;
 
-            tx_block1_o <= enc_block1;
 
             tx_valid_o  <= valid_q;
 
