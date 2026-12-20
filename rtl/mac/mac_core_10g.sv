@@ -95,6 +95,10 @@ module mac_core_10g #(
     output logic [15:0]              rx_fcs_err_cnt_o,
     output logic [31:0]              rx_pause_cnt_o,
     output logic [31:0]              rx_good_cnt_o,
+    // MI-067: 统计计数器溢出(饱和)标志, 粘滞到 stats_clear_i
+    //   0=tx_frame 1=tx_byte 2=tx_pause 3=rx_frame 4=rx_byte
+    //   5=rx_runt 6=rx_jabber 7=rx_fcs_err 8=rx_pause 9=rx_good
+    output logic [10:0]              stats_ovf_o,
 
     // ------------------------------------------------------------------
     // Status outputs
@@ -380,7 +384,9 @@ module mac_core_10g #(
         .rx_jabber_cnt_o    (rx_jabber_cnt_o),
         .rx_fcs_err_cnt_o   (rx_fcs_err_cnt_o),
         .rx_pause_cnt_o     (rx_pause_cnt_o),
-        .rx_good_cnt_o      (rx_good_cnt_o)
+        .rx_good_cnt_o      (rx_good_cnt_o),
+        // MI-067: 溢出标志上报
+        .ovf_o              (stats_ovf_o)
     );
 
 endmodule

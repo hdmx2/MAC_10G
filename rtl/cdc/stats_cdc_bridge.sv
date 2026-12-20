@@ -147,8 +147,11 @@ module stats_cdc_bridge (
     //   当 req_sync_pulse 到达 pcs_clk 时地址已稳定 ≥3 axi 周期.
     //   多比特直接传递 + set_max_delay -datapath_only (GJB 7400 握手 CDC),
     //   不使用 2-FF 同步 (多比特 2-FF 仍会比特偏斜, 握手稳定性才是正确方案).
+    // MI-067: 地址由 6-bit 拓宽为 12-bit
+    //   原实现只传 [5:0], 0x400/0x500 区与 STATS_OVF(0x5F0) 全部折叠到同一
+    //   6-bit 索引 (0x5F0→0x30), 与 link_up_duration_hi 冲突, 溢出状态无法回读.
     assign stats_capture_o = req_sync_pulse;
-    assign stats_addr_o    = {26'h0, rd_addr_lat[5:0]};
+    assign stats_addr_o    = {20'h0, rd_addr_lat[11:0]};
 
 
     //=========================================================================
