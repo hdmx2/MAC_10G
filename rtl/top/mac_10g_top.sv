@@ -37,7 +37,7 @@ module mac_10g_top (
     // 全局时钟和复位
     //=====================================================================
     input  logic        xgmii_clk,      // 156.25 MHz XGMII
-    input  logic        pcs_clk,        // 322.266 MHz PCS
+    input  logic        pcs_clk,        // 322.266 MHz (MI-065-CR: 仅 XSIM 分支使用; 综合时由 GT 用户时钟派生)
     input  logic        s_axi_aclk,     // 100 MHz AXI-Lite
     input  logic        gt_refclk_p,    // GTY refclk P
     input  logic        gt_refclk_n,    // GTY refclk N
@@ -102,6 +102,9 @@ module mac_10g_top (
     output logic        mac_irq_o,
     output logic        link_up_o,
     output logic        pcs_ready_o,
+    // MI-065-CR: GT 用户时钟 (BUFG_GT 输出, 供板级观测/下一批拆分 RX 域)
+    output logic        gty_txusrclk2_o,
+    output logic        gty_rxusrclk2_o,
     // MI-065-DP: PCS 弹性缓冲水位事件 (与 RX LOL 分离上报, s_axi_aclk 域)
     output logic        pcs_eb_overflow_o,
     output logic        pcs_eb_underflow_o,
@@ -155,6 +158,71 @@ module mac_10g_top (
     localparam XGMII_CTRL_W = 8;
 
     //=====================================================================
+    // 0. PCS 域用户时钟: GT TXOUTCLK/RXOUTCLK → BUFG_GT (MI-065-CR)
+    //   原实现把板级 pcs_clk 直接接 TXUSRCLK2/RXUSRCLK2, 与 GT 实际用户时钟
+    //   不同源, 上板会失步。现改为:
+    //     TXOUTCLK (TXOUTCLKSEL=TXOUTCLKPMA) --BUFG_GT(DIV=1)--> txusrclk2
+    //     → 既作 pcs 域工作时钟 (pcs_clk_int), 也回灌 GT 的 TXUSRCLK2/RXUSRCLK2
+    //     RXOUTCLK --BUFG_GT(DIV=1)--> rxusrclk2 (引出, 供下一批拆分 RX 用户域)
+    //   分频关系: GTHE4 内部数据宽度 DATA_WIDTH=32 → 用户时钟 = 10.3125G/32
+    //   = 322.265625 MHz, 与 pcs 域标称频率一致, 故 BUFG_GT DIV=1。
+    //   仿真 (XSIM): 无 GT/BUFG_GT 原语, pcs 域沿用板级 pcs_clk 输入。
+    //=====================================================================
+    logic pcs_clk_int;      // PCS 域工作时钟 (由 GT 用户时钟派生)
+    logic gty_txoutclk;     // GT TXOUTCLK (BUFG_GT 输入)
+    logic gty_rxoutclk;     // GT RXOUTCLK (BUFG_GT 输入)
+    logic gty_txusrclk2;    // GT TX 用户时钟 (BUFG_GT 输出)
+    logic gty_rxusrclk2;    // GT RX 用户时钟 (BUFG_GT 输出, 当前未作 PCS 工作时钟)
+
+`ifdef XSIM
+    // 仿真: 无 GT 原语与 BUFG_GT, 直接使用板级 pcs_clk
+    assign gty_txusrclk2 = pcs_clk;
+    assign gty_rxusrclk2 = pcs_clk;
+    assign pcs_clk_int   = pcs_clk;
+`else
+    logic bufg_gt_ce_tx, bufg_gt_clr_tx;
+    logic bufg_gt_ce_rx, bufg_gt_clr_rx;
+
+    // BUFG_GT_SYNC: 把 CE/CLR 同步到 GT 用户时钟域 (UG576 推荐模板)
+    BUFG_GT_SYNC u_bufg_gt_sync_tx (
+        .CE      (1'b1),
+        .CLK     (gty_txoutclk),
+        .CLR     (~rst_n),
+        .CESYNC  (bufg_gt_ce_tx),
+        .CLRSYNC (bufg_gt_clr_tx)
+    );
+    BUFG_GT u_bufg_gt_txusrclk2 (
+        .O       (gty_txusrclk2),
+        .CE      (bufg_gt_ce_tx),
+        .CEMASK  (1'b0),
+        .CLR     (bufg_gt_clr_tx),
+        .CLRMASK (1'b0),
+        .DIV     (3'b000),        // DIV=1: 322.265625 MHz
+        .I       (gty_txoutclk)
+    );
+
+    BUFG_GT_SYNC u_bufg_gt_sync_rx (
+        .CE      (1'b1),
+        .CLK     (gty_rxoutclk),
+        .CLR     (~rst_n),
+        .CESYNC  (bufg_gt_ce_rx),
+        .CLRSYNC (bufg_gt_clr_rx)
+    );
+    BUFG_GT u_bufg_gt_rxusrclk2 (
+        .O       (gty_rxusrclk2),
+        .CE      (bufg_gt_ce_rx),
+        .CEMASK  (1'b0),
+        .CLR     (bufg_gt_clr_rx),
+        .CLRMASK (1'b0),
+        .DIV     (3'b000),        // DIV=1: 322.265625 MHz
+        .I       (gty_rxoutclk)
+    );
+
+    // PCS 域工作时钟 = TX 用户时钟 (单一用户时钟域, RX 侧由 GT 内部 RX buffer 吸收 ppm 差)
+    assign pcs_clk_int = gty_txusrclk2;
+`endif
+
+    //=====================================================================
     // 1. 复位同步 (4 instances, 1 per clock domain)
     //=====================================================================
     logic xgmii_rst_n, pcs_rst_n, s_axi_rst_n;
@@ -166,7 +234,7 @@ module mac_10g_top (
     );
 
     reset_sync u_rst_pcs (
-        .clk_dst        (pcs_clk),
+        .clk_dst        (pcs_clk_int),
         .async_rst_n_in (rst_n),
         .sync_rst_n_out (pcs_rst_n)
     );
@@ -444,10 +512,7 @@ module mac_10g_top (
     logic [3:0]  gty_tx_charisk, gty_rx_charisk;
     logic        tx_reset_done, rx_reset_done;
     logic        gty_pll_locked;
-    logic        pma_tx_reset, pma_rx_reset;
-    logic        pma_tx_userrdy, pma_rx_userrdy;
-    logic        pma_tx_urd_done, pma_rx_urd_done;
-    logic [2:0]  pma_reset_fsm_state;  // MI-058-C4 / P1-033
+    logic [2:0]  pma_reset_fsm_state;  // MI-065-CR: 取 wrapper 内部 reset FSM 真实状态
 
     pcs_pma_wrapper #(
         .XGMII_DATA_WIDTH (64),
@@ -456,10 +521,11 @@ module mac_10g_top (
         .GTY_DATA_WIDTH   (32),
         .GTY_CHARISK_WIDTH(4)
     ) u_pcs_pma (
-        .pcs_clk           (pcs_clk),
+        .pcs_clk           (pcs_clk_int),
         .xgmii_clk         (xgmii_clk),
         .gt_refclk         (gt_refclk_p),
         .rst_n             (pcs_rst_n),
+        .xgmii_rst_n       (xgmii_rst_n),           // MI-065-CR: 弹性缓冲读侧复位 (xgmii 域)
         .xgmii_txd_i       (mac_xgmii_txd),
         .xgmii_txc_i       (mac_xgmii_txc),
         .xgmii_tx_valid_i  (mac_xgmii_tx_valid),
@@ -485,6 +551,7 @@ module mac_10g_top (
         .rx_block_valid_o  (pcs_rx_block_valid),    // MI-056 (P0-019)
         .rx_block_invalid_o(pcs_rx_block_invalid),  // MI-056 (P0-019)
         .pcs_ready_o       (pcs_ready),
+        .fsm_state_o       (pma_reset_fsm_state),   // MI-065-CR: 真实 FSM 状态 (原取重复实例)
         .loopback_i        (2'b00),
 
         // MI-052-E: GTY serial 端口连接
@@ -494,29 +561,24 @@ module mac_10g_top (
         .gty_rxn_i         (gty_rxn),
         .gt_refclk_p_i     (gt_refclk_p),
         .gt_refclk_n_i     (gt_refclk_n),
-        .txusrclk2_i       (pcs_clk),    // 简化: 使用 pcs_clk 作为用户时钟
-        .rxusrclk2_i       (pcs_clk)     // 真实实现需 BUFG_GT 从 TXOUTCLK/RXOUTCLK 生成
+        // MI-065-CR: GT 用户时钟由 TXOUTCLK/RXOUTCLK 经 BUFG_GT 派生 (不再用板级 pcs_clk)
+        .txusrclk2_i       (pcs_clk_int),   // = BUFG_GT(TXOUTCLK), 322.265625 MHz
+        .rxusrclk2_i       (pcs_clk_int),   // 统一用户时钟: RX 侧 ppm 差由 GT 内部 RX buffer 吸收
+`ifdef XSIM
+        .txoutclk_o        (),              // 仿真无 GT, 时钟由 TB 提供
+        .rxoutclk_o        ()
+`else
+        .txoutclk_o        (gty_txoutclk),  // GT TXOUTCLK → 顶层 BUFG_GT
+        .rxoutclk_o        (gty_rxoutclk)   // GT RXOUTCLK → 顶层 BUFG_GT
+`endif
     );
 
     //=====================================================================
-    // 8. PMA Reset Controller
+    // 8. (MI-065-CR 删除) 原 pma_reset_controller 重复实例
+    //   原顶层实例的 tx_userrdy_done/rx_userrdy_done 输入未驱动 (恒 0), 且与
+    //   pcs_pma_wrapper 内部唯一的 reset FSM 并行运行, CSR 读到的状态来自该无效
+    //   实例。现统一由 wrapper 内部 FSM 输出 fsm_state_o, 顶层只做 CDC 同步。
     //=====================================================================
-    pma_reset_controller u_pma_reset (
-        .clk              (pcs_clk),
-        .rst_n            (pcs_rst_n),
-        .gt_pll_locked    (gty_pll_locked),
-        .tx_resetdone     (tx_reset_done),
-        .rx_resetdone     (rx_reset_done),
-        .tx_userrdy_done  (pma_tx_urd_done),
-        .rx_userrdy_done  (pma_rx_urd_done),
-        .block_lock       (block_lock),
-        .tx_reset         (pma_tx_reset),
-        .rx_reset         (pma_rx_reset),
-        .tx_userrdy       (pma_tx_userrdy),
-        .rx_userrdy       (pma_rx_userrdy),
-        .pcs_ready        (),
-        .fsm_state_o      (pma_reset_fsm_state)  // MI-058-C4 / P1-033
-    );
 
     // MI-060-J C-B: 握手 CDC 同步 FSM 状态 (pcs_clk → s_axi_aclk)
     //   替换 cdc_sync_2ff(N=3) — 多比特并行 2FF 存在 bit-skew, Vivado 标记 Unsafe
@@ -529,7 +591,7 @@ module mac_10g_top (
     logic [2:0] fsm_prev_state;
 
     // 变化检测: FSM 状态变化时产生 src_valid 脉冲触发握手传输
-    always_ff @(posedge pcs_clk or negedge pcs_rst_n) begin
+    always_ff @(posedge pcs_clk_int or negedge pcs_rst_n) begin
         if (!pcs_rst_n)
             fsm_prev_state <= 3'd0;
         else
@@ -538,7 +600,7 @@ module mac_10g_top (
     assign fsm_hs_src_valid = (pma_reset_fsm_state != fsm_prev_state);
 
     cdc_handshake_sync #(.N(3)) u_hs_sync_reset_fsm (
-        .src_clk    (pcs_clk),
+        .src_clk    (pcs_clk_int),
         .src_rst_n  (pcs_rst_n),
         .src_data   (pma_reset_fsm_state),
         .src_valid  (fsm_hs_src_valid),
@@ -565,19 +627,19 @@ module mac_10g_top (
     logic [31:0] pma_ber_err_cnt;
     logic [15:0] pma_lock_loss_cnt;
 
-    // MI-058-C5 / P1-030: mac_xgmii_rx_valid (xgmii_clk) → pma_link_monitor (pcs_clk) CDC
+    // MI-058-C5 / P1-030: mac_xgmii_rx_valid (xgmii_clk) → pma_link_monitor (pcs_clk_int) CDC
     //   原设计直接跨域, 违反 GJB 7400 CDC
     //   修复: 2-FF 同步器 (rx_valid_i 在 pma_link_monitor 内未使用, 但 CDC 合规)
     logic mac_xgmii_rx_valid_pcs;
     cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rx_valid_pcs (
-        .clk_dst    (pcs_clk),
+        .clk_dst    (pcs_clk_int),
         .rst_n_dst  (pcs_rst_n),
         .signal_in  (mac_xgmii_rx_valid),
         .signal_out (mac_xgmii_rx_valid_pcs)
     );
 
     pma_link_monitor u_link_monitor (
-        .clk              (pcs_clk),
+        .clk              (pcs_clk_int),
         .rst_n            (pcs_rst_n),
         .pll_locked_i     (gty_pll_locked),
         .block_lock_i     (block_lock),
@@ -589,7 +651,7 @@ module mac_10g_top (
         .lock_loss_cnt_o  (pma_lock_loss_cnt)
     );
 
-    // MI-058-C5 / P0-029: pma_link_up (pcs_clk) → s_axi_aclk CDC
+    // MI-058-C5 / P0-029: pma_link_up (pcs_clk_int) → s_axi_aclk CDC
     //   原设计直接跨域至 csr_reg_map / clk_gate_ctrl / link_up_o, 违反 GJB 7400 CDC
     //   修复: 2-FF 同步器 (电平信号, 单比特)
     logic pma_link_up_axi;
@@ -600,7 +662,7 @@ module mac_10g_top (
         .signal_out (pma_link_up_axi)
     );
 
-    // MI-065-DP: 弹性缓冲 overflow/underflow (pcs_clk) → s_axi_aclk 状态输出
+    // MI-065-DP: 弹性缓冲 overflow/underflow (pcs_clk_int) → s_axi_aclk 状态输出
     //   与 rx_lol 分离, 单独指示时钟补偿余量不足, 不再被当作 PCS 失锁
     logic pcs_eb_overflow_axi, pcs_eb_underflow_axi;
     cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_eb_ovf_axi (
@@ -623,7 +685,7 @@ module mac_10g_top (
     //   供 intr_ctrl.intr_sources[3] (s_axi_aclk 域)
     logic pma_link_down_pulse_axi;
     cdc_pulse_sync u_pulse_link_down_axi (
-        .src_clk    (pcs_clk),
+        .src_clk    (pcs_clk_int),
         .src_rst_n  (pcs_rst_n),
         .pulse_in   (pma_link_down_pulse),
         .dst_clk    (s_axi_aclk),
@@ -631,7 +693,7 @@ module mac_10g_top (
         .pulse_out  (pma_link_down_pulse_axi)
     );
 
-    // MI-058-C5 / P0-029 扩展: PCS/PMA 状态信号 (pcs_clk) → s_axi_aclk CDC
+    // MI-058-C5 / P0-029 扩展: PCS/PMA 状态信号 (pcs_clk_int) → s_axi_aclk CDC
     //   原设计 block_lock/hi_ber/pcs_ready/pll_locked/tx_resetdone/rx_resetdone/rx_lol
     //   直接跨域至 csr_reg_map + intr_ctrl (s_axi_aclk), 违反 GJB 7400 CDC
     //   修复: 2-FF 同步器 (均为单比特电平信号)
@@ -837,11 +899,40 @@ module mac_10g_top (
 
     logic [7:0] intr_sources;
 
+    //=====================================================================
+    // 15a. MI-065-CR: FIFO 状态进 intr_ctrl 前补 3-FF 同步 (xgmii_clk → s_axi_aclk)
+    //   原 tx_fifo_empty / rx_fifo_full 直接跨域接入中断矩阵, 违反 GJB 7400 CDC；
+    //   tx_fifo_empty 在空载时恒高, 作为中断源会造成中断风暴, 故改为
+    //   "TX FIFO 空 且 MAC 正在发送" (真实断流/underrun 风险) 才告警。
+    //=====================================================================
+    logic tx_fifo_empty_axi, rx_fifo_full_axi, tx_busy_axi;
+    logic tx_fifo_starve_axi;
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_txfifo_empty_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (tx_fifo_empty),
+        .signal_out (tx_fifo_empty_axi)
+    );
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_rxfifo_full_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (rx_fifo_full),
+        .signal_out (rx_fifo_full_axi)
+    );
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_txbusy_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (tx_busy),
+        .signal_out (tx_busy_axi)
+    );
+    assign tx_fifo_starve_axi = tx_fifo_empty_axi & tx_busy_axi;
+
     assign intr_sources = {
         1'b0,                     // [7] reserved
         failsafe_combined,        // [6] MI-060-B / CRT-202: 综合故障 (WDT/热关断/时钟丢失/安全故障)
-        rx_fifo_full,             // [5] RX FIFO full
-        tx_fifo_empty,            // [4] TX FIFO empty
+        rx_fifo_full_axi,         // [5] RX FIFO full (MI-065-CR: 3-FF 同步)
+        tx_fifo_starve_axi,       // [4] TX 断流 (FIFO 空 且 发送中; 原 tx_fifo_empty 空载恒高)
         pma_link_down_pulse_axi,  // [3] link down (MI-058-C5: CDC 同步)
         hi_ber_axi,               // [2] high BER (MI-058-C5: CDC 同步)
         rx_lol_axi,               // [1] RX loss-of-lock (MI-058-C5: CDC 同步)
@@ -865,7 +956,7 @@ module mac_10g_top (
     //=====================================================================
     // 16. Statistics Collector (MI-058-C5: 移至 pcs_clk 域 + CDC 桥)
     //    MI-058-C5 / P1-031: 原设计 stats_collector 在 xgmii_clk, 与 csr_reg_map
-    //      (s_axi_aclk) 读接口无 CDC; 且事件输入 (pcs_clk) 跨域至 xgmii_clk.
+    //      (s_axi_aclk) 读接口无 CDC; 且事件输入 (pcs_clk_int) 跨域至 xgmii_clk.
     //      修复: 移至 pcs_clk (事件源域, 无需事件 CDC), CSR 读接口经 stats_cdc_bridge.
     //=====================================================================
     logic        stats_capture;       // pcs_clk: 桥 → stats_collector 捕获脉冲
@@ -874,7 +965,7 @@ module mac_10g_top (
     logic        stats_rd_valid_pcs;  // pcs_clk: stats_collector → 桥 有效
 
     stats_collector u_stats_collector (
-        .clk               (pcs_clk),               // MI-058-C5: xgmii_clk → pcs_clk (事件源域)
+        .clk               (pcs_clk_int),               // MI-058-C5: xgmii_clk → pcs_clk (事件源域)
         .rst_n             (pcs_rst_n),
         .rx_block_valid    (pcs_rx_block_valid),    // pcs_clk 原生 (无 CDC)
         .rx_block_invalid  (pcs_rx_block_invalid),  // pcs_clk 原生 (无 CDC)
@@ -899,7 +990,7 @@ module mac_10g_top (
         .rd_addr_i          (csr_stats_addr),       // csr_reg_map stats 地址 (s_axi_aclk)
         .rd_data_o          (csr_stats_rd_data),    // 返回 csr_reg_map (s_axi_aclk)
         .rd_ack_o           (stats_rd_ack_axi),     // 读完成 (s_axi_aclk)
-        .pcs_clk            (pcs_clk),
+        .pcs_clk            (pcs_clk_int),
         .pcs_rst_n          (pcs_rst_n),
         .stats_capture_o    (stats_capture),
         .stats_addr_o       (stats_addr_pcs),
@@ -994,7 +1085,7 @@ module mac_10g_top (
     ) u_clk_monitor (
         .clk_i       (s_axi_aclk),
         .xgmii_clk_i (xgmii_clk),
-        .pcs_clk_i   (pcs_clk),
+        .pcs_clk_i   (pcs_clk_int),
         .rst_n       (s_axi_rst_n),
         .enable_i    (1'b1),
         .clk_lost_o  (clk_lost_status),  // MI-051-D: 3-bit [xgmii, pcs, axi]
@@ -1033,6 +1124,9 @@ module mac_10g_top (
     //=====================================================================
     assign link_up_o  = pma_link_up_axi;   // MI-058-C5 / P0-029: CDC 同步 (s_axi_aclk 域)
     assign pcs_ready_o = pcs_ready_axi;    // MI-058-C5: CDC 同步 (s_axi_aclk 域)
+    // MI-065-CR: GT 用户时钟观测输出 (BUFG_GT 输出, 时钟网络)
+    assign gty_txusrclk2_o = gty_txusrclk2;
+    assign gty_rxusrclk2_o = gty_rxusrclk2;
 
     //=====================================================================
     // MI-043/MI-048: Failsafe 综合故障指示
@@ -1110,7 +1204,7 @@ module mac_10g_top (
     // AS-07: PCS ready propagates to output
     //---------------------------------------------------------------------
     property p_pcs_ready;
-        @(posedge pcs_clk) disable iff(!pcs_rst_n)
+        @(posedge pcs_clk_int) disable iff(!pcs_rst_n)
         pcs_ready |-> pcs_ready_o;
     endproperty
     a_pcs_ready : assert property(p_pcs_ready);
@@ -1151,7 +1245,7 @@ module mac_10g_top (
     // COVER-05: PCS ready asserted
     //---------------------------------------------------------------------
     c_pcs_ready : cover property(
-        @(posedge pcs_clk)
+        @(posedge pcs_clk_int)
         $rose(pcs_ready_o)
     );
 

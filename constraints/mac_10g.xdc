@@ -19,6 +19,35 @@ create_clock -period 10.000 -name s_axi_aclk [get_ports s_axi_aclk]
 create_clock -period 6.400 -name gt_refclk [get_ports gt_refclk_p]
 
 #---------------------------------------------------------------------
+# 1a. MI-065-CR: PCS 域时钟由 GT 用户时钟派生 (TXOUTCLK/RXOUTCLK → BUFG_GT)
+#     - 综合/实现阶段 pcs 域真实时钟 = u_bufg_gt_txusrclk2/O (BUFG_GT DIV=1)
+#       = 10.3125 Gbps ÷ 32 (GTHE4 内部数据宽度) = 322.265625 MHz, 周期 3.103 ns
+#     - 上方 pcs_clk 端口时钟只服务 XSIM 分支 (仿真无 GT/BUFG_GT 原语)
+#     - 用 get_nets/get_pins -quiet + llength 保护: 综合早期网表可能尚未展开
+#---------------------------------------------------------------------
+set _gt_txoutclk [get_nets   -quiet gty_txoutclk]
+set _gt_rxoutclk [get_nets   -quiet gty_rxoutclk]
+set _txusrclk2   [get_pins   -quiet u_bufg_gt_txusrclk2/O]
+set _rxusrclk2   [get_pins   -quiet u_bufg_gt_rxusrclk2/O]
+
+if {[llength $_gt_txoutclk] && [llength $_txusrclk2]} {
+    create_clock -period 3.103 -name gt_txoutclk $_gt_txoutclk
+    create_generated_clock -name txusrclk2 -source $_gt_txoutclk -divide_by 1 $_txusrclk2
+}
+if {[llength $_gt_rxoutclk] && [llength $_rxusrclk2]} {
+    create_clock -period 3.103 -name gt_rxoutclk $_gt_rxoutclk
+    create_generated_clock -name rxusrclk2 -source $_gt_rxoutclk -divide_by 1 $_rxusrclk2
+}
+# TX/RX 用户时钟来自不同 GT 输出, 相互异步。
+#   注意: 不得对 pcs/xgmii/axi 全域加 clock_groups —— 会覆盖第 9 节 set_max_delay
+#   (MI-044 回归问题), 此处只声明 txusrclk2 ↔ rxusrclk2 这一对。
+if {[llength $_txusrclk2] && [llength $_rxusrclk2]} {
+    set_clock_groups -asynchronous \
+        -group [get_clocks txusrclk2] \
+        -group [get_clocks rxusrclk2]
+}
+
+#---------------------------------------------------------------------
 # 2. CDC Constraints — MI-044 修复: 移除 set_clock_groups 避免与 set_max_delay 冲突
 #    set_clock_groups 优先级高于 set_max_delay, 会覆盖更精确的 CDC 约束
 #    改为仅使用 set_max_delay -datapath_only (第9节)
