@@ -116,7 +116,19 @@ module stats_cdc_bridge (
         endcase
     end
 
-    assign rd_data_o = stats_data_hold;
+    // MI-065-DP: AXI 域数据锁存
+    //   原 rd_data_o 直接组合引用 pcs 域 stats_data_hold (多比特组合跨域, GJB 7400 违例),
+    //   且与 rd_ack_o 不在同拍稳定, STATS 回读易读到上一次值/恒 0。
+    //   现改为握手完成 (stats_valid_sync) 时在 s_axi_aclk 域采样, 与 ack 同拍稳定。
+    logic [31:0] rd_data_lat;
+    always_ff @(posedge s_axi_aclk or negedge s_axi_rst_n) begin
+        if (!s_axi_rst_n)
+            rd_data_lat <= 32'h0;
+        else if (axi_state == AXI_WAIT_VALID && stats_valid_sync)
+            rd_data_lat <= stats_data_hold;
+    end
+
+    assign rd_data_o = rd_data_lat;
 
     //=========================================================================
     // pcs_clk 域: 请求同步 → 产生 capture 脉冲
@@ -160,6 +172,11 @@ module stats_cdc_bridge (
     a_reset_ack: assert property (@(posedge s_axi_aclk)
         !s_axi_rst_n |-> rd_ack_o == 1'b0)
         else $error("[stats_cdc_bridge] 复位时 ack 非 0");
+
+    // MI-065-DP: ack 后读数据保持 (AXI 域锁存, 供 CSR 组合采样)
+    a_data_hold_after_ack: assert property (@(posedge s_axi_aclk) disable iff (!s_axi_rst_n)
+        rd_ack_o |=> $stable(rd_data_o))
+        else $error("[stats_cdc_bridge] ack 后读数据未保持");
 `endif
 
 endmodule

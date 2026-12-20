@@ -114,6 +114,8 @@ module mac_core_10g #(
     logic       tx_frame_done;        // TX frame complete pulse
     logic       tx_underrun;          // TX underrun flag
     logic [31:0] tx_eng_frame_cnt;   // TX engine internal frame counter
+    // MI-065-DP: 本帧发送字节数 (含 FCS), 与 tx_frame_done 同拍有效
+    logic [15:0] tx_eng_frame_len;
 
     assign tx_frame_valid = axis_tvalid_i && axis_tready_o;
 
@@ -148,6 +150,8 @@ module mac_core_10g #(
     logic [31:0] rx_eng_jabber_cnt;
     logic [31:0] rx_eng_fcs_err_cnt;
     logic [31:0] rx_eng_good_cnt;
+    // MI-065-DP: 本帧接收字节数 (含 FCS), 与 rx_frame_cnt 更新同拍有效
+    logic [15:0] rx_eng_frame_len;
 
     // CRC32 Chk outputs (monitors RX data stream)
     logic        crc_chk_pass;
@@ -202,7 +206,8 @@ module mac_core_10g #(
         .tx_busy_o         (tx_busy_o),
         .tx_frame_done_o   (tx_frame_done),
         .tx_underrun_o     (tx_underrun),
-        .tx_frame_cnt_o    (tx_eng_frame_cnt)
+        .tx_frame_cnt_o    (tx_eng_frame_cnt),
+        .tx_frame_len_o    (tx_eng_frame_len)
     );
 
     //=====================================================================
@@ -267,7 +272,8 @@ module mac_core_10g #(
         .rx_good_cnt_o     (rx_eng_good_cnt),
         // MI-061-B1 / CRT-201: PAUSE 帧检测输出
         .rx_pause_req_o    (rx_pause_req),
-        .rx_pause_quanta_o (rx_pause_quanta)
+        .rx_pause_quanta_o (rx_pause_quanta),
+        .rx_frame_len_o    (rx_eng_frame_len)
     );
 
     // MI-058-C3 / P1-024: addr_filter pass_o 门控 RX AXI-Stream tvalid
@@ -351,11 +357,13 @@ module mac_core_10g #(
         .clear_i            (stats_clear_i),
         // TX event inputs
         .tx_frame_event_i   (tx_frame_done),
-        .tx_byte_count_i    (16'd0),
+        // MI-065-DP: 接真实帧字节数 (原硬连 16'd0 致 tx_byte_cnt 恒 0)
+        .tx_byte_count_i    (tx_eng_frame_len),
         .tx_pause_event_i   (1'b0),
         // RX event inputs
         .rx_frame_event_i   (rx_frame_event),
-        .rx_byte_count_i    (16'd0),
+        // MI-065-DP: 接真实帧字节数 (原硬连 16'd0 致 rx_byte_cnt 恒 0)
+        .rx_byte_count_i    (rx_eng_frame_len),
         .rx_runt_event_i    (rx_frame_event && rx_frame_err_o),
         .rx_jabber_event_i  (rx_jabber_event),    // MI-058-C3 / P1-025: jabber 事件检测
         .rx_fcs_err_event_i (rx_frame_event && rx_fcs_err_o),

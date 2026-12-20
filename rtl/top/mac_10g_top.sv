@@ -102,6 +102,9 @@ module mac_10g_top (
     output logic        mac_irq_o,
     output logic        link_up_o,
     output logic        pcs_ready_o,
+    // MI-065-DP: PCS 弹性缓冲水位事件 (与 RX LOL 分离上报, s_axi_aclk 域)
+    output logic        pcs_eb_overflow_o,
+    output logic        pcs_eb_underflow_o,
 
     //=====================================================================
     // 安全输出 (MI-043: Failsafe 输出连接)
@@ -216,18 +219,21 @@ module mac_10g_top (
     logic [72:0] rx_fifo_wr_data, rx_fifo_rd_data;
     logic        rx_fifo_wr_en, rx_fifo_full;
     logic        rx_fifo_rd_en, rx_fifo_empty;
+    // MI-065-DP: RX 背压水位 (写侧 xgmii_clk 域, 与 mac_core 同域)
+    logic        rx_fifo_almost_full;
 
     cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(65536)) u_rx_cdc (
-        .wr_clk   (xgmii_clk),
-        .wr_rst_n (xgmii_rst_n),
-        .wr_en    (rx_fifo_wr_en),
-        .wr_data  (rx_fifo_wr_data),
-        .full     (rx_fifo_full),
-        .rd_clk   (s_axi_aclk),
-        .rd_rst_n (s_axi_rst_n),
-        .rd_en    (rx_fifo_rd_en),
-        .rd_data  (rx_fifo_rd_data),
-        .empty    (rx_fifo_empty)
+        .wr_clk      (xgmii_clk),
+        .wr_rst_n    (xgmii_rst_n),
+        .wr_en       (rx_fifo_wr_en),
+        .wr_data     (rx_fifo_wr_data),
+        .full        (rx_fifo_full),
+        .almost_full (rx_fifo_almost_full),
+        .rd_clk      (s_axi_aclk),
+        .rd_rst_n    (s_axi_rst_n),
+        .rd_en       (rx_fifo_rd_en),
+        .rd_data     (rx_fifo_rd_data),
+        .empty       (rx_fifo_empty)
     );
 
     axis_if_rx u_axis_if_rx (
@@ -262,16 +268,62 @@ module mac_10g_top (
     assign tx_fifo_rd_en      = mac_tx_axis_tready && !tx_fifo_empty;
 
     //=====================================================================
-    // 5. MAC Core RX AXI-Stream packing
+    // 5. MAC Core RX AXI-Stream packing + 背压/整帧丢弃保护 (MI-065-DP)
     // MI-055 (CRT-106 P0-024): 修正打包顺序, 携带 tlast
     //=====================================================================
     logic [63:0]  mac_rx_axis_tdata;
     logic [7:0]   mac_rx_axis_tkeep;
     logic         mac_rx_axis_tvalid, mac_rx_axis_tlast;
+    logic         mac_rx_axis_tready;   // MI-065-DP: MAC RX 背压
+
+    // 背压: u_rx_cdc.almost_full 在写侧 (xgmii_clk) 生成, 与 mac_core 同域,
+    //   直接回接 axis_tready_i (无需同步器)。MAC RX 在 FIFO 接近满时停止接收。
+    assign mac_rx_axis_tready = !rx_fifo_almost_full;
+
+    // rx_engine 当前无逐拍保持能力 (tready 仅被采样), almost_full 生效前仍可能
+    // 出现"满拍"。为保证不静默丢拍:
+    //   1) 丢拍后本级不再把该帧残余拍写入 FIFO (避免下游收到半帧);
+    //   2) 帧尾之后补一个空尾拍界标 (tlast=1, tkeep=0, tdata=0), 明确告知下游
+    //      本帧被整帧丢弃 (等价 tuser 错误位语义; 73-bit 条目无独立 tuser 位)。
+    logic rx_beat_drop;        // 本拍无法写入 FIFO (满/本帧已残/本拍是界标)
+    logic rx_frame_drop_r;     // 本帧已发生丢拍
+    logic rx_abort_pending_r;  // 待补"整帧丢弃"界标
+    logic rx_abort_beat_r;     // 本拍写入界标
+
+    assign rx_beat_drop = mac_rx_axis_tvalid &&
+                          (rx_fifo_full || rx_frame_drop_r || rx_abort_beat_r);
+
+    always_ff @(posedge xgmii_clk or negedge xgmii_rst_n) begin
+        if (!xgmii_rst_n) begin
+            rx_frame_drop_r    <= 1'b0;
+            rx_abort_pending_r <= 1'b0;
+            rx_abort_beat_r    <= 1'b0;
+        end else begin
+            rx_abort_beat_r <= 1'b0;
+
+            if (rx_beat_drop) begin
+                if (mac_rx_axis_tlast) begin
+                    // 帧尾也被丢: 本帧结束, 排队补界标
+                    rx_frame_drop_r    <= 1'b0;
+                    rx_abort_pending_r <= 1'b1;
+                end else begin
+                    rx_frame_drop_r <= 1'b1;
+                end
+            end
+
+            // 待 FIFO 有空位时写入界标 (背压期间不会无限增长)
+            if (rx_abort_pending_r && !rx_fifo_full) begin
+                rx_abort_pending_r <= 1'b0;
+                rx_abort_beat_r    <= 1'b1;
+            end
+        end
+    end
 
     // MI-055: {tlast, tkeep, tdata} → [72]=tlast, [71:64]=tkeep, [63:0]=tdata
-    assign rx_fifo_wr_data  = {mac_rx_axis_tlast, mac_rx_axis_tkeep, mac_rx_axis_tdata};
-    assign rx_fifo_wr_en    = mac_rx_axis_tvalid && !rx_fifo_full;
+    assign rx_fifo_wr_en   = rx_abort_beat_r | (mac_rx_axis_tvalid && !rx_beat_drop);
+    assign rx_fifo_wr_data = rx_abort_beat_r
+                             ? {1'b1, 8'h00, 64'h0}   // 整帧丢弃界标: tlast=1, tkeep=0
+                             : {mac_rx_axis_tlast, mac_rx_axis_tkeep, mac_rx_axis_tdata};
 
     //=====================================================================
     // 6. MAC Core
@@ -332,7 +384,7 @@ module mac_10g_top (
         .axis_tvalid_o     (mac_rx_axis_tvalid),
         .axis_tlast_o      (mac_rx_axis_tlast),
         .axis_tuser_o      (),
-        .axis_tready_i     (1'b1),
+        .axis_tready_i     (mac_rx_axis_tready),   // MI-065-DP: RX FIFO 背压 (原恒 1'b1)
         .xgmii_txd_o       (mac_xgmii_txd),
         .xgmii_txc_o       (mac_xgmii_txc),
         .xgmii_tx_valid_o  (mac_xgmii_tx_valid),
@@ -384,6 +436,8 @@ module mac_10g_top (
     logic pcs_ready;
     // MI-056 (CRT-107 P0-019): PCS RX block 统计信号 (供 stats_collector)
     logic pcs_rx_block_valid, pcs_rx_block_invalid;
+    // MI-065-DP: 弹性缓冲水位事件 (pcs_clk 域), 与 rx_lol 分开上报
+    logic pcs_eb_overflow, pcs_eb_underflow;
 
     // GTY / Reset intra-connect signals
     logic [31:0] gty_tx_data,  gty_rx_data;
@@ -426,6 +480,8 @@ module mac_10g_top (
         .block_lock_o      (block_lock),
         .hi_ber_o          (hi_ber),
         .rx_lol_o          (rx_lol),
+        .eb_overflow_o     (pcs_eb_overflow),       // MI-065-DP: 弹性缓冲事件单独上报
+        .eb_underflow_o    (pcs_eb_underflow),      // MI-065-DP
         .rx_block_valid_o  (pcs_rx_block_valid),    // MI-056 (P0-019)
         .rx_block_invalid_o(pcs_rx_block_invalid),  // MI-056 (P0-019)
         .pcs_ready_o       (pcs_ready),
@@ -543,6 +599,24 @@ module mac_10g_top (
         .signal_in  (pma_link_up),
         .signal_out (pma_link_up_axi)
     );
+
+    // MI-065-DP: 弹性缓冲 overflow/underflow (pcs_clk) → s_axi_aclk 状态输出
+    //   与 rx_lol 分离, 单独指示时钟补偿余量不足, 不再被当作 PCS 失锁
+    logic pcs_eb_overflow_axi, pcs_eb_underflow_axi;
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_eb_ovf_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (pcs_eb_overflow),
+        .signal_out (pcs_eb_overflow_axi)
+    );
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_eb_unf_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (pcs_eb_underflow),
+        .signal_out (pcs_eb_underflow_axi)
+    );
+    assign pcs_eb_overflow_o  = pcs_eb_overflow_axi;
+    assign pcs_eb_underflow_o = pcs_eb_underflow_axi;
 
     // MI-058-C5: pma_link_down_pulse (pcs_clk, 单周期) → s_axi_aclk CDC
     //   单周期脉冲跨域必须使用脉冲同步器 (toggle-based), 不能用 2-FF 直采
