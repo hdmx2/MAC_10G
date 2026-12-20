@@ -86,6 +86,8 @@ module tb_mac_10g;
     logic [15:0]   rx_fcs_err_cnt;
     logic [31:0]   rx_pause_cnt;
     logic [31:0]   rx_good_cnt;
+    // MI-067: 统计计数器溢出(饱和)标志
+    logic [10:0]   stats_ovf;
 
     // Status
     logic          pause_active;
@@ -170,6 +172,7 @@ module tb_mac_10g;
         .rx_fcs_err_cnt_o (rx_fcs_err_cnt),
         .rx_pause_cnt_o   (rx_pause_cnt),
         .rx_good_cnt_o    (rx_good_cnt),
+        .stats_ovf_o      (stats_ovf),
         // Flow control
         .pause_active_o   (pause_active),
         // Status
