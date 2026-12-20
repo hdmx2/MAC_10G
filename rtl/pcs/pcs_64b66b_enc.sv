@@ -140,7 +140,8 @@ module pcs_64b66b_enc (
             //   与 dec 的 0x33/0x66/0x55/0x2D 语义对齐: 数据仍自 payload 低位起
             8'h03: begin              // controls0-1, data lanes2-7
                 // 注: 802.3 表 49-1 无 "2C+6D (全 /I/)" 编码, 10GBASE-R 数据通路
-                //     不会产生该 txc; 此处仅为占位映射, 不保证与 dec 往返一致
+                //     不会产生该 txc; 此处仅为占位映射, 不保证与 dec 往返一致。
+                //     0015: 已加不可达断言 a_txc_03_unreachable, 行为保持不变。
                 enc_block0[9:2]   = 8'h33;  // 6C+2D
                 enc_block0[57:10] = txd_q[63:16];
             end
@@ -420,6 +421,16 @@ module pcs_64b66b_enc (
 `endif
 
 
+
+`ifdef XSIM
+    // 0015: txc=0x03 (2 控制 + 6 数据) 在 IEEE 802.3 表 49-1 无对应 BTF,
+    //   10GBASE-R 数据通路不会产生; 编码分支保留占位 (不删、不改行为),
+    //   以不可达断言防止后续误用。
+    a_txc_03_unreachable: assert property (
+        @(posedge clk) disable iff (!rst_n)
+        xgmii_valid_i |-> (xgmii_txc_i != 8'h03)
+    ) else $error("[pcs_64b66b_enc] txc=0x03 (2C+6D) is not a valid 10GBASE-R BTF");
+`endif
 
 endmodule
 
