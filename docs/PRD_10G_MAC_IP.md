@@ -768,6 +768,7 @@ MAC_10G 基于 MAC_1G（V7 基线，2026-08-05）的开发经验进行设计，�
 | FPGA 单芯片实测 | 1.393 W | MI-062-C power_impl.rpt (synth_verify_mi062c_0824, 2026-08-24) |
 | 散热方案 | 风冷（散热片+风扇） | 裕量 > 40%，满足 GJB 7400 热设计要求 |
 | 说明 | — | 系统级 30W 预算基于 HLD §9.2 资源预估的初步估算（含 4ch GTY 全负载）；FPGA 单芯片 1.5W 预算基于 Vivado 实测回灌 |
+| **时钟门控** | **预留、未实现** | **MI-067**：`clk_gate_ctrl` 未例化，顶层无 BUFGCE；**不得将任何时钟门控功耗收益计入本预算**，详见 HLD §9.4.6 |
 
 > **MI-061-C 数值回灌 (CRT-203/204 + P1-002/P1-004 闭环)**: 真实 GTHE4 primitive 实现后 Vivado report_power 实测数据（MI-060-J power_impl.rpt，2026-08-13 Run6）：
 > - Total On-Chip Power: **1.393 W** (MI-062-C synth_verify_mi062c_0824, 2026-08-24 回灌; 原 MI-060-J 1.399W, 含 Device Static 0.736W + Dynamic 0.664W)
