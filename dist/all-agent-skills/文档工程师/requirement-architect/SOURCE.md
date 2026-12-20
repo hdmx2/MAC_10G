@@ -1,0 +1,24 @@
+# 来源与打包说明
+
+- 技能名（原样，未修改）：`requirement-architect`
+- 来源仓库：https://github.com/Agile-V/agile_v_skills
+- 固定 commit：`833645ff96e2af4a87d49d560fd18a09984544fd`
+- 原始路径：`requirement-architect`
+- 许可证：CC-BY-SA-4.0（见同目录 LICENSE 原文）
+- 获取与打包日期：2026-12-19
+- 打包方式：仅打包，未修改 SKILL.md 的 `name` / `description`，未改动任何正文内容。
+
+## 安装
+
+将本 ZIP 解压到 Agent 的技能目录，使 `SKILL.md` 位于 `<skills_dir>/requirement-architect/SKILL.md`。
+
+
+## 内容与排除项
+
+- 已包含：`SKILL.md`、原技能目录内的全部资源文件、`LICENSE`、本说明。
+- 已排除：`.git`、缓存目录（`__pycache__` / `.pytest_cache` / `.mypy_cache`）、字节码文件。
+- 本包不包含上游仓库其余技能；如需完整技能集请回到源仓库对应 commit。
+
+## 声明
+
+本包为第三方开源技能的再分发副本，许可证与著作权归原作者。上游仓库后续提交可能已变化，复现请使用上述 commit。

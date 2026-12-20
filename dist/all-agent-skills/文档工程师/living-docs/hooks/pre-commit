@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+#
+# pre-commit — living-docs doc-gate. `living-docs manage install hooks`
+# materializes this file to <project>/.githooks/pre-commit and points
+# core.hooksPath at .githooks.
+#
+# Runs `living-docs check` over the docs bundle so a hand-written or drifted
+# record fails in the authoring session, not at CI. Fail-open when no binary
+# is resolvable (CI still gates); never bypass a real failure with --no-verify.
+#
+# LIVING_DOCS_BUNDLE=<dir> sets the docs bundle (default docs).
+# LIVING_DOCS_CHECK_CHANGED_ONLY=1 narrows the verdict to the staged records
+# plus the type index of a staged or deleted record, and the stamped views
+# whose input globs match any staged path, so a bundle carrying legacy debt
+# can arm this hook while it pays that debt down. A stale view is only
+# advised, never a reason to fail the commit, and a commit with no finding
+# prints nothing. CI still runs the full gate.
+# LIVING_DOCS_REQUIRE_OWNER=1 requires an owner on the records checked.
+#
+# When the check passes and the commit stages a path of the bundle, the hook
+# then runs `living-docs manage html --only-if-configured`: a bundle whose
+# living-docs.json configures `html` gets its reading site regenerated and
+# that one directory staged with the commit, and a bundle without `html` sees
+# no change. A failing render (an invalid living-docs.json, an unwritable
+# directory) fails the commit with the CLI's message and stages nothing. An
+# unstaged change to the bundle outside the site directory is noted on
+# standard error, since the site follows the working copy.
+
+set -u
+
+ROOT="$(git rev-parse --show-toplevel)"
+BUNDLE="${LIVING_DOCS_BUNDLE:-docs}"
+cd "$ROOT" || exit 1
+
+resolve_bin() {
+  if [ -x "$ROOT/target/release/living-docs" ]; then
+    printf '%s' "$ROOT/target/release/living-docs"
+  elif command -v living-docs >/dev/null 2>&1; then
+    command -v living-docs
+  fi
+}
+
+refresh_site() {
+  local out path
+  [ -n "$(git diff --cached --name-only -- "$BUNDLE" 2>/dev/null)" ] || return 0
+  out="$("$BIN" --docs-dir "$BUNDLE" manage html --only-if-configured --plain)" || return 1
+  [ -n "$out" ] || return 0
+  git add -A -- "$out" || return 1
+  while IFS= read -r path; do
+    case "$path" in
+      "$out"/*) ;;
+      *)
+        echo "living-docs pre-commit: the site follows the working copy, which has unstaged changes in $BUNDLE." >&2
+        break
+        ;;
+    esac
+  done < <(git diff --name-only -- "$BUNDLE")
+  return 0
+}
+
+BIN="$(resolve_bin)"
+if [ -z "$BIN" ]; then
+  echo "living-docs pre-commit: no binary found (target/release or PATH) — doc-gate skipped, CI will enforce it. Build with \`make build\`." >&2
+  exit 0
+fi
+
+ARGS=(check)
+if [ "${LIVING_DOCS_REQUIRE_OWNER:-0}" = "1" ]; then
+  ARGS+=(--require-owner)
+fi
+
+if [ "${LIVING_DOCS_CHECK_CHANGED_ONLY:-0}" = "1" ]; then
+  STAGED=()
+  while IFS= read -r -d "" path; do
+    STAGED+=("--changed-files=$path")
+  done < <(git diff --cached --name-only -z --diff-filter=ACMR -- "$BUNDLE")
+  while IFS= read -r -d "" path; do
+    STAGED+=("--changed-files=$(dirname -- "$path")/index.md")
+  done < <(git diff --cached --name-only -z --diff-filter=D -- "$BUNDLE")
+  # Every staged path goes to the CLI on standard input, which matches it
+  # against the input globs stamped in the views and nothing else, so a path
+  # outside the bundle never reaches a record and a large commit never grows
+  # the argument list.
+  LIST="$(mktemp)" || { echo "living-docs pre-commit: no temporary file — doc-gate skipped, CI will enforce it." >&2; exit 0; }
+  trap 'rm -f "$LIST"' EXIT
+  git diff --cached --name-only -z --no-renames > "$LIST"
+  if [ "${#STAGED[@]}" -eq 0 ] && [ ! -s "$LIST" ]; then
+    exit 0
+  fi
+  # A commit with no finding prints nothing: the report is shown only when
+  # check names a violation or an advisory, or exits non-zero.
+  REPORT="$("$BIN" "${ARGS[@]}" --json ${STAGED[@]+"${STAGED[@]}"} --changed-inputs-from - -- "$BUNDLE" < "$LIST" 2>/dev/null)"
+  STATUS=$?
+  if [ "$STATUS" -eq 0 ]; then
+    case "$REPORT" in
+      *'"violations":[],"advisories":[]'*)
+        refresh_site
+        exit $?
+        ;;
+    esac
+  fi
+  "$BIN" "${ARGS[@]}" --plain ${STAGED[@]+"${STAGED[@]}"} --changed-inputs-from - -- "$BUNDLE" < "$LIST" || exit $?
+  refresh_site
+  exit $?
+fi
+
+"$BIN" "${ARGS[@]}" --plain "$BUNDLE" || exit $?
+refresh_site
+exit $?
