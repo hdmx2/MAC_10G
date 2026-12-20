@@ -2335,6 +2335,45 @@ end
   单拍脉冲、`rx_vlan_tci_o` 为最近一次检测值。
 - **范围**：仅处理单层 0x8100 标签；0x88A8 外层 QinQ 不剥离（保持原样）。
 
+### 5.2.6 统计口径与计数器（0017）
+
+- **帧长修正**：`rx_engine_10g` 的 `rx_frame_len_o` 按 XGMII 上实际字节计数
+  （含 4B 标签、含 4B FCS）。剥离后 AXI-S 输出少 4 字节，故在 `mac_core_10g`
+  内用 `strip_evt` 生成本帧 `rx_vlan_stripped` 标志，帧尾（`rx_frame_event`，
+  即 stats 采样拍）将字节数减 4 后送入 `stats_block_10g`；未见剥离的帧原样计数。
+  FCS 校验（`crc32_chk_10g` / `rx_engine` ST_CHECK）仍在剥离之前，顺序不变。
+  计数口径仍含 4B FCS（IEEE 帧长定义），本批只扣除标签字节。
+- **CSR 计数器**（只读）：`VLAN_INS_CNT`(0x648)、`VLAN_STRIP_CNT`(0x64C)、
+  `VLAN_SHORT_CNT`(0x650)，32 位饱和。计数在 `xgmii_clk` 域由事件脉冲累加，
+  经 MAC 统计快照握手（512bit，原 416bit）搬到 `s_axi_aclk` 域回读；
+  清零与其它 MAC 统计一致：`STATS_CTRL`(0x660) bit1 `CLEAR_ALL`。
+- **快照语义**：与 0x440–0x470 的 MAC 统计相同 — 周期快照（约 419 µs）或
+  `STATS_CTRL` bit0 软件快照后更新；刚发生事件后需先触发一次快照再读。
+
+### 5.2.7 Q-in-Q (0x88A8) 支持状态与方案（0017 评估，未实现）
+
+- **需求**：PRD `F-009.5` 要求支持双 VLAN Tag（Q-in-Q，TPID=0x88A8）解析/插入；
+  HLD §vlan_processor 亦标注 Q-in-Q 为新增能力。
+- **当前状态**：**不支持**。0016/0017 只处理单层 0x8100：插入恒用 0x8100+TCI，
+  剥离仅识别 0x8100，0x88A8 外层标签原样透传。评审记录 QA-8023-03 已将其定为
+  Minor 并推迟到 Phase 4，本批不改数据通路。
+- **方案（待排期，避免半实现）**：
+  1. **结构**：现有 `vlan_tag_10g` 是"单层 4 字节"变换引擎，Q-in-Q 只需**再串一级**
+     同类实例 —— TX 先插 S-TAG(0x88A8+STCI) 再插 C-TAG(0x8100+TCI)（两级都在
+     字节 12 插入，结果即 S-TAG|C-TAG）；RX 先剥外层再剥内层，两级各用
+     `detected/tci` 输出区分层。
+  2. **CSR**：新增 `VLAN_STCI`(0x654，S-TAG PCP/DEI/VID) 与 `VLAN_CONTROL[3]`
+     `stag_en`；`VLAN_CONTROL[2]` 的 passthru 语义需按层扩展。
+  3. **统计**：`VLAN_INS_CNT/STRIP_CNT` 保持"每帧一次"；新增
+     `VLAN_STAG_CNT`/`VLAN_CTAG_CNT` 区分层计数；帧长修正量由 4 改为
+     "实际剥离层数 × 4"（`rx_vlan_stripped` 改 2 位计数）。
+  4. **验证**：双标签逐字节比对（60/64/65B 边界）、混合 (0x88A8+0x8100) 与单层
+     混跑、非 0x88A8/非 0x8100 不误剥、背压与 tlast；用现有 Python 语义模型
+     扩两帧组合做模糊回归。
+  5. **风险**：串两级各增 1 拍延迟与 4B 前转寄存器（面积约 ×2）；两级 passthru
+     判定与 `VLAN_STRI*` 计数语义需与 PRD 确认口径。
+- **结论**：本批只做**标注 + 方案**，不改数据通路，避免半接线。
+
 
 
 
@@ -2729,7 +2768,10 @@ end
 | **VLAN 控制（0x640–0x65F）— 10G 扩展区** ||||||
 | 0x640 | `VLAN_CONTROL` | 32 | R/W | 0x0000_0000 | VLAN 控制（bit0=tx_insert_en, bit1=rx_strip_en, bit2=passthru_en） |
 | 0x644 | `VLAN_TCI` | 32 | R/W | 0x0000_0000 | VLAN TCI [15:0]（PCP[2:0]+DEI+VID[11:0]） |
-| 0x648–0x65F | — | — | — | — | 保留 |
+| 0x648 | `VLAN_INS_CNT` | 32 | RO | 0x0000_0000 | TX 插入标签帧数（饱和计数，CLEAR_ALL 清零） |
+| 0x64C | `VLAN_STRIP_CNT` | 32 | RO | 0x0000_0000 | RX 剥离标签帧数（饱和计数，CLEAR_ALL 清零） |
+| 0x650 | `VLAN_SHORT_CNT` | 32 | RO | 0x0000_0000 | 请求插入但帧过短未插入的次数（饱和计数，CLEAR_ALL 清零） |
+| 0x654–0x65F | — | — | — | — | 保留 |
 | **流控控制（0x660–0x69F）** ||||||
 | 0x660 | `FLOW_CTRL` | 32 | R/W | 0x0000_0001 | 流控控制（bit0=fc_en, bit1=pfc_en, bit8: 自PAUSE使能） |
 | 0x664 | `PAUSE_QUANTA` | 32 | R/W | 0x0000_FFFF | PAUSE quanta 值 [15:0]（默认 65535 ≈ 215ms） |
@@ -3718,7 +3760,10 @@ mac_10g_pkg
 | 0x538–0x63F | — | — | — | — | 保留 |
 | 0x640 | `VLAN_CONTROL` | 32 | R/W | 0x0000_0000 | VLAN 控制：bit0=tx_insert, bit1=rx_strip, bit2=passthru |
 | 0x644 | `VLAN_TCI` | 32 | R/W | 0x0000_0000 | VLAN TCI：bit[2:0]=PCP, bit3=DEI, bit[15:4]=VID (无效位为 0) |
-| 0x648–0x65F | — | — | — | — | 保留 |
+| 0x648 | `VLAN_INS_CNT` | 32 | RO | 0x0000_0000 | TX 插入标签帧数（饱和，STATS_CTRL.CLEAR_ALL 清零） |
+| 0x64C | `VLAN_STRIP_CNT` | 32 | RO | 0x0000_0000 | RX 剥离标签帧数（饱和，CLEAR_ALL 清零） |
+| 0x650 | `VLAN_SHORT_CNT` | 32 | RO | 0x0000_0000 | 帧过短未插入次数（饱和，CLEAR_ALL 清零） |
+| 0x654–0x65F | — | — | — | — | 保留 |
 | 0x660 | `FLOW_CTRL` | 32 | R/W | 0x0000_0001 | 流控：bit0=fc_en, bit1=pfc_en, bit8=self_pause_en |
 | 0x664 | `PAUSE_QUANTA` | 32 | R/W | 0x0000_FFFF | PAUSE quanta [15:0]，默认 65535 |
 | 0x668 | `PFC_ENABLE_VEC` | 32 | R/W | 0x0000_0000 | PFC 类别使能向量 [7:0] |

@@ -98,6 +98,10 @@ module mac_core_10g #(
     output logic [15:0]              rx_fcs_err_cnt_o,
     output logic [31:0]              rx_pause_cnt_o,
     output logic [31:0]              rx_good_cnt_o,
+    // 0017: VLAN 事件脉冲 (xgmii 域单拍), 供顶层计数后映射为 CSR 只读寄存器
+    output logic                     vlan_ins_evt_o,
+    output logic                     vlan_strip_evt_o,
+    output logic                     vlan_short_evt_o,
     // MI-067: 统计计数器溢出(饱和)标志, 粘滞到 stats_clear_i
     //   0=tx_frame 1=tx_byte 2=tx_pause 3=rx_frame 4=rx_byte
     //   5=rx_runt 6=rx_jabber 7=rx_fcs_err 8=rx_pause 9=rx_good
@@ -138,6 +142,10 @@ module mac_core_10g #(
     logic [31:0] crc_gen_fcs;
     logic        crc_gen_fcs_valid;
 
+    // 0017: TX 侧 VLAN 事件 (插入/短帧未插入)
+    logic        tx_vlan_ins_evt;
+    logic        tx_vlan_short_evt;
+
     //=====================================================================
     // 0016: VLAN Tag 插入级 (TX)。insert_en=0 时纯透传, 只增加 1 拍延迟。
     //   计数器在本层不观测 (模块对外提供 ins_cnt_o/strip_cnt_o)。
@@ -161,9 +169,9 @@ module mac_core_10g #(
         .m_tready         (tx_eng_tready),
         .rx_vlan_detected_o (),
         .rx_vlan_tci_o      (),
-        .ins_evt_o          (),
+        .ins_evt_o          (tx_vlan_ins_evt),
         .strip_evt_o        (),
-        .short_evt_o        (),
+        .short_evt_o        (tx_vlan_short_evt),
         .ins_cnt_o          (),
         .strip_cnt_o        ()
     );
@@ -222,6 +230,9 @@ module mac_core_10g #(
     logic        rx_vlan_detected;
     logic [15:0] rx_vlan_tci;
     logic        rx_vlan_strip_evt;
+    // 0017: 本帧已剥离标签标志 + 修正后的帧长 (供 STATS 字节计数)
+    logic        rx_vlan_stripped;
+    logic [15:0] rx_frame_len_adj;
 
     //=====================================================================
     // Internal wires — Flow control
@@ -355,6 +366,31 @@ module mac_core_10g #(
     );
 
     //=====================================================================
+    // 0017: RX 帧长/字节统计口径修正
+    //   剥离前 rx_engine 已按 XGMII 上实际字节计数 (含 4B 标签), 与 AXI-S
+    //   输出长度相差 4 字节。仅在本帧确实发生过剥离 (strip_evt) 时扣 4:
+    //   - rx_vlan_stripped 在剥离拍置位, 帧尾 (rx_frame_event, stats 采样拍) 清零
+    //   - FCS 校验 (crc32_chk / rx_engine ST_CHECK) 仍在剥离之前, 顺序不变
+    //   注: 计数口径仍含 4B FCS (IEEE 帧长定义), 本批只扣除标签字节
+    //=====================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            rx_vlan_stripped <= 1'b0;
+        else if (rx_vlan_strip_evt)
+            rx_vlan_stripped <= 1'b1;
+        else if (rx_frame_event)
+            rx_vlan_stripped <= 1'b0;
+    end
+
+    // 剥离帧至少 16 字节 (DA+SA+TPID+TCI), 不存在下溢
+    assign rx_frame_len_adj = rx_vlan_stripped ? (rx_eng_frame_len - 16'd4)
+                                               : rx_eng_frame_len;
+
+    assign vlan_ins_evt_o   = tx_vlan_ins_evt;
+    assign vlan_strip_evt_o = rx_vlan_strip_evt;
+    assign vlan_short_evt_o = tx_vlan_short_evt;
+
+    //=====================================================================
     // 5. CRC32 Checker — verifies FCS on RX data stream (parallel)
     //=====================================================================
     crc32_chk_10g u_crc32_chk (
@@ -437,7 +473,8 @@ module mac_core_10g #(
         // RX event inputs
         .rx_frame_event_i   (rx_frame_event),
         // MI-065-DP: 接真实帧字节数 (原硬连 16'd0 致 rx_byte_cnt 恒 0)
-        .rx_byte_count_i    (rx_eng_frame_len),
+        // 0017: 剥离帧扣除 4B 标签, 与 AXI-S 输出长度一致
+        .rx_byte_count_i    (rx_frame_len_adj),
         .rx_runt_event_i    (rx_frame_event && rx_frame_err_o),
         .rx_jabber_event_i  (rx_jabber_event),    // MI-058-C3 / P1-025: jabber 事件检测
         .rx_fcs_err_event_i (rx_frame_event && rx_fcs_err_o),
