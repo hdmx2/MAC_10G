@@ -139,10 +139,11 @@ module mac_core_10g #(
     // MI-061-B1 / CRT-201: 数据拍判据与 rx_engine ST_DATA 对齐 (含 partial 尾拍与
     //   FCS 拍)。原判据 rxc==00 仅认满数据拍, 导致 addr_filter 在帧的 partial 尾拍
     //   即判"帧结束"清 pass_o, 经 tvalid 门控 (addr_pass) 吞掉尾拍字节。
-    //   排除: FF=idle, FE=error, 01=preamble start 拍
+    //   第九批: 0xFE 是 TERM_1B (1 数据字节 + /T/), 属合法尾拍, 不能排除;
+    //   XGMII 错误字符 /E/(0xFE) 是控制 lane 的 txd 值, 不体现在 txc 上。
+    //   仅排除: FF=idle, 01=preamble start 拍
     assign rx_data_valid = xgmii_rx_valid_i &&
                            (xgmii_rxc_i != 8'hFF) &&
-                           (xgmii_rxc_i != 8'hFE) &&
                            (xgmii_rxc_i != 8'h01);
 
     // RX engine counter outputs (used for event detection)
