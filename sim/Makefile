@@ -1,6 +1,7 @@
 # MAC_10G Phase 2 — Vivado 2020.2 XSim 原生 Makefile (xvlog/xelab/xsim)
 # Targets: test_tx, test_rx, test_crc32_gen, test_crc32_chk, test_addr_filter,
-#          test_flow_ctrl, test_stats_block, test_mac, clean
+#          test_flow_ctrl, test_stats_block, test_mac,
+#          test_cdc_handshake_sync, test_pma_qpll_wrapper, clean
 #
 # 工具链根路径可通过环境变量覆盖 (默认值即 Windows + Vivado 2020.2 环境):
 #   VIVADO_HOME  (默认 C:/Xilinx/Vivado/2020.2)
@@ -43,12 +44,17 @@ AF_SRCS  := $(RTL_SRCS) tb_addr_filter_10g.sv
 FC_SRCS  := $(RTL_SRCS) tb_flow_ctrl_10g.sv
 SB_SRCS  := $(RTL_SRCS) tb_stats_block_10g.sv
 
+# CDC / PMA 用例使用各自目录下的 DUT (不参与 RTL_SRCS 的 rtl/mac 通配)
+CDC_SRCS := $(RTL_PKG) ../rtl/cdc/cdc_sync_2ff.sv ../rtl/cdc/cdc_handshake_sync.sv \
+            tb_cdc_handshake_sync.sv
+PMA_SRCS := $(RTL_PKG) ../rtl/pma/pma_qpll_wrapper.sv tb_pma_qpll_wrapper.sv
+
 # ========== 编译选项 ==========
 XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM -d BEHAVIORAL
 XELAB_OPTS := -L $(WORK_LIB) --debug typical
 
 # ========== Targets ==========
-.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac clean
+.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac test_cdc_handshake_sync test_pma_qpll_wrapper clean
 
 test_tx:
 	@echo "=== XSim test_tx: xvlog ==="
@@ -152,6 +158,36 @@ test_stats_block:
 		echo "[test_stats_block] RESULT: PASS"; \
 	else \
 		echo "[test_stats_block] RESULT: FAIL"; rc=1; \
+	fi; \
+	exit $$rc
+
+test_cdc_handshake_sync:
+	@echo "=== XSim test_cdc_handshake_sync: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(CDC_SRCS)
+	@echo "=== XSim test_cdc_handshake_sync: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_cdc_handshake_sync $(WORK_LIB).tb_cdc_handshake_sync
+	@echo "=== XSim test_cdc_handshake_sync: xsim ==="
+	@xsim tb_cdc_handshake_sync --runall > xsim_cdc_hs.log 2>&1; \
+	rc=$$?; cat xsim_cdc_hs.log; \
+	if grep -q "RESULT: PASS" xsim_cdc_hs.log && ! grep -q "FAIL" xsim_cdc_hs.log; then \
+		echo "[test_cdc_handshake_sync] RESULT: PASS"; \
+	else \
+		echo "[test_cdc_handshake_sync] RESULT: FAIL"; rc=1; \
+	fi; \
+	exit $$rc
+
+test_pma_qpll_wrapper:
+	@echo "=== XSim test_pma_qpll_wrapper: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(PMA_SRCS)
+	@echo "=== XSim test_pma_qpll_wrapper: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_pma_qpll_wrapper $(WORK_LIB).tb_pma_qpll_wrapper
+	@echo "=== XSim test_pma_qpll_wrapper: xsim ==="
+	@xsim tb_pma_qpll_wrapper --runall > xsim_qpll.log 2>&1; \
+	rc=$$?; cat xsim_qpll.log; \
+	if grep -q "RESULT: PASS" xsim_qpll.log && ! grep -q "FAIL" xsim_qpll.log; then \
+		echo "[test_pma_qpll_wrapper] RESULT: PASS"; \
+	else \
+		echo "[test_pma_qpll_wrapper] RESULT: FAIL"; rc=1; \
 	fi; \
 	exit $$rc
 

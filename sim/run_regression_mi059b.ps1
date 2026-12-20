@@ -131,11 +131,14 @@ $results = @()
 $allTbs = @()
 $topTbs = Get-ChildItem -Path $simDir -Filter "tb_*.sv" -ErrorAction SilentlyContinue
 foreach ($tb in $topTbs) {
+    # 0013: tb_phy_adapt_10g 已从回归清单移除 (phy_adapt_10g 为死模块, 未被顶层例化)
+    if ($tb.BaseName -eq "tb_phy_adapt_10g") { continue }
     $allTbs += [PSCustomObject]@{Name=$tb.BaseName; Path=$tb.FullName}
 }
 # Subdirectory TBs
+# 0013: "phy_adapt_10g_tb" 已从回归清单移除 (同上, 死模块 phy_adapt_10g 的 TB)
 $subTbDirs = @(
-    "phy_adapt_10g_tb", "pcs_pma_wrapper_tb", "pcs_ber_monitor_tb",
+    "pcs_pma_wrapper_tb", "pcs_ber_monitor_tb",
     "pcs_gearbox_tb", "pcs_rx_elastic_buffer_tb", "tb_fullchain",
     "tb_mgmt", "tb_pma_gtys_wrapper", "tb_pma_link_monitor",
     "tb_pma_loopback_mux", "tb_pma_reset_controller"
@@ -241,9 +244,12 @@ foreach ($tb in $allTbs) {
         $_ -match "^Error:" -and -not ($_ -match "Warning|Note|Info")
     }
     # Check for pass markers
-    $hasPass = $simOut -match "PASS[=\s:/]|Test (Passed|passed)|All tests|Testcase|RESULT:|\[TC PASS\]"
+    # 0013: RESULT: PASS/FAIL 为强判定 — RESULT: FAIL 必判失败; 单独 "RESULT:" 不再算 PASS 证据
+    $explicitResultFail = $simOut -match "RESULT:\s*FAIL"
+    $explicitResultPass = $simOut -match "RESULT:\s*PASS"
+    $hasPass = $simOut -match "PASS[=\s:/]|Test (Passed|passed)|All tests|Testcase|RESULT:\s*PASS|\[TC PASS\]"
 
-    $hasActualFail = ($explicitFails.Count -gt 0) -or ($failCountLines.Count -gt 0) -or ($simErrors.Count -gt 0) -or $timedOut
+    $hasActualFail = ($explicitFails.Count -gt 0) -or ($failCountLines.Count -gt 0) -or ($simErrors.Count -gt 0) -or $timedOut -or $explicitResultFail
 
     $tbResult = ""
     if ($hasActualFail) {
@@ -254,12 +260,12 @@ foreach ($tb in $allTbs) {
         $simErrors | Select-Object -First 3 | ForEach-Object { Log-Msg "  $_" }
         $results += [PSCustomObject]@{TB=$tbName; Result="FAIL"}
         $failCount++
-    } elseif ($simExit -eq 0 -and $hasPass) {
+    } elseif ($simExit -eq 0 -and $hasPass -and -not $explicitResultFail) {
         $tbResult = "PASS"
         Log-Msg "TB $tbName : PASS"
         $results += [PSCustomObject]@{TB=$tbName; Result="PASS"}
         $passCount++
-    } elseif ($hasPass) {
+    } elseif ($hasPass -and -not $explicitResultFail) {
         $tbResult = "PASS"
         Log-Msg "TB $tbName : PASS (with notes)"
         $results += [PSCustomObject]@{TB=$tbName; Result="PASS (notes)"}

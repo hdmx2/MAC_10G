@@ -1,4 +1,5 @@
 `timescale 1ns / 1ps
+// OBSOLETE (0013): 未被顶层例化，仅自身 TB 使用；已从回归清单移除，勿新增引用。
 // phy_adapt_10g.sv — WBS-5-B.2 XGMII DDR↔SDR adapter
 // REFACTOR: SVA assertions + cover properties for data integrity, txc mapping,
 //           valid/ready handshake, and rx_ready timing
