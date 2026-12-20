@@ -70,7 +70,11 @@ module pcs_pma_wrapper_tb;
         .block_lock_o   (block_lock_o),
         .hi_ber_o       (hi_ber_o),
         .rx_lol_o       (rx_lol_o),
-        .loopback_i     (loopback_i)
+        .loopback_i     (loopback_i),
+        // 0011: 控制面默认全 0
+        .bypass_scrambler_i(1'b0), .bypass_descrambler_i(1'b0),
+        .force_hi_ber_i(1'b0), .pcs_soft_reset_i(1'b0), .pma_soft_reset_i(1'b0),
+        .tx_disable_i(1'b0), .rx_disable_i(1'b0)
     );
 
     // Clock generation

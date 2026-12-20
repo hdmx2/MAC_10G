@@ -192,6 +192,14 @@ module tb_mac_pcs_loopback;
         .rx_block_valid_o   (),
         .rx_block_invalid_o (),
         .loopback_i         (2'b01),        // PCS_NEAR: rx = gearbox tx
+        // 0011: 控制面默认全 0 (未启用 bypass/force/软复位/禁用)
+        .bypass_scrambler_i   (1'b0),
+        .bypass_descrambler_i (1'b0),
+        .force_hi_ber_i       (1'b0),
+        .pcs_soft_reset_i     (1'b0),
+        .pma_soft_reset_i     (1'b0),
+        .tx_disable_i         (1'b0),
+        .rx_disable_i         (1'b0),
         .gty_txp_o          (),
         .gty_txn_o          (),
         .gty_rxp_i          (1'b0),

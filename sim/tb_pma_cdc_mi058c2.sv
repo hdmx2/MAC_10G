@@ -70,6 +70,7 @@ module tb_pma_cdc_mi058c2;
         .tx_userrdy_done   (tx_userrdy_done_raw),
         .rx_userrdy_done   (rx_userrdy_done_raw),
         .block_lock        (block_lock_raw),
+        .restart_i         (1'b0),   // 0011: 软复位输入, TB 不触发
         .tx_reset          (tx_reset),
         .rx_reset          (rx_reset),
         .tx_userrdy        (tx_userrdy),

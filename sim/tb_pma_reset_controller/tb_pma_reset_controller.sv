@@ -56,6 +56,7 @@ module tb_pma_reset_controller;
         .tx_userrdy_done    (tx_userrdy_done),
         .rx_userrdy_done    (rx_userrdy_done),
         .block_lock         (block_lock),
+        .restart_i          (1'b0),   // 0011: 软复位输入, TB 不触发
         .tx_reset           (tx_reset),
         .rx_reset           (rx_reset),
         .tx_userrdy         (tx_userrdy),
