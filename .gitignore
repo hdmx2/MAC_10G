@@ -55,6 +55,9 @@ sim/logs/*
 # Cocotb DLLs
 sim/*.dll
 
+# MI-064: 全 case 回归产物 (run_all_cases.ps1 输出: CSV/Markdown/逐 case 日志)
+sim/fullcase_results/
+
 # Stub / temporary generated files
 sim/stub_*.sv
 

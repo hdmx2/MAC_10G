@@ -1,3 +1,5 @@
+// MI-064: 补齐时间精度声明 (与其他 TB 一致), 避免混合 timescale 报错
+`timescale 1ns / 1ps
 //===========================================================================
 // Testbench:  tb_csr_reg_map
 // Phase:      REFACTOR — SVA + cover properties, regression verify
