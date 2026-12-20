@@ -11,7 +11,7 @@
 //     stats_collector ×1, stats_cdc_bridge ×1, wdt_hb_monitor ×1,
 //     thermal_protect ×1, clock_monitor ×1, sec_boot_protect ×1,
 //     pma_link_monitor ×1, reset_sync ×3 (xgmii/pcs/s_axi),
-//     cdc_handshake_sync ×2 (复位 FSM / 统计 416bit)
+//     cdc_handshake_sync ×2 (复位 FSM / 统计 512bit)
 //   CDC/时钟原语:
 //     cdc_sync_2ff ×29, cdc_pulse_sync ×8, BUFG_GT ×2,
 //     BUFG_GT_SYNC ×2, IOBUF ×1
@@ -558,6 +558,34 @@ module mac_10g_top (
     end
 
     //=====================================================================
+    // 5c. 0017: VLAN 事件计数 (xgmii_clk, 32 位饱和)
+    //   计数源为 mac_core 的 VLAN 单拍事件脉冲; 清零与其它统计计数器一致
+    //   (STATS_CTRL.CLEAR_ALL → stats_clr_all_xgmii); 经 MAC 统计快照握手
+    //   搬到 s_axi 域后映射到 0x648/0x64C/0x650 (只读)
+    //=====================================================================
+    logic        vlan_ins_evt_xgmii, vlan_strip_evt_xgmii, vlan_short_evt_xgmii;
+    logic [31:0] vlan_ins_cnt, vlan_strip_cnt, vlan_short_cnt;
+
+    always_ff @(posedge xgmii_clk or negedge xgmii_rst_n) begin
+        if (!xgmii_rst_n) begin
+            vlan_ins_cnt   <= 32'h0;
+            vlan_strip_cnt <= 32'h0;
+            vlan_short_cnt <= 32'h0;
+        end else if (stats_clr_all_xgmii) begin
+            vlan_ins_cnt   <= 32'h0;
+            vlan_strip_cnt <= 32'h0;
+            vlan_short_cnt <= 32'h0;
+        end else begin
+            if (vlan_ins_evt_xgmii && (vlan_ins_cnt != 32'hFFFF_FFFF))
+                vlan_ins_cnt <= vlan_ins_cnt + 32'd1;
+            if (vlan_strip_evt_xgmii && (vlan_strip_cnt != 32'hFFFF_FFFF))
+                vlan_strip_cnt <= vlan_strip_cnt + 32'd1;
+            if (vlan_short_evt_xgmii && (vlan_short_cnt != 32'hFFFF_FFFF))
+                vlan_short_cnt <= vlan_short_cnt + 32'd1;
+        end
+    end
+
+    //=====================================================================
     // 6. MAC Core
     //=====================================================================
     // MI-056 (CRT-107 P0-020): 周期性统计快照脉冲 (原 stats_snapshot_i=1'b0 致统计恒 0)
@@ -599,6 +627,10 @@ module mac_10g_top (
     logic [2:0]  vlan_ctrl_axi, vlan_ctrl_xgmii;
     logic [15:0] vlan_tci_axi,  vlan_tci_xgmii;
     logic        stats_rd_ack_axi;  // stats_cdc_bridge 读应答
+    // 0017: MAC 统计快照库 (16×32bit) 前置声明 — CSR 读 MAC 区 0x648/0x64C/0x650 使用
+    logic [15:0][31:0] mac_stats_pack;      // xgmii_clk 域
+    logic [15:0][31:0] mac_stats_bank;      // s_axi_aclk 域 (握手后锁存)
+    logic [15:0][31:0] mac_stats_bank_raw;
 
     // 周期快照或软件快照 (STATS_CTRL[0] / 0x5FC) 均触发 MAC 域统计锁存
     assign mac_stats_snapshot = stats_snapshot_pulse | stats_snap_xgmii;
@@ -661,6 +693,10 @@ module mac_10g_top (
         .rx_pause_cnt_o    (mac_rx_pause_cnt),
         .rx_good_cnt_o     (mac_rx_good_cnt),
         .stats_ovf_o       (mac_stats_ovf),        // MI-067: 溢出(饱和)标志
+        // 0017: VLAN 事件脉冲 → 本地计数
+        .vlan_ins_evt_o    (vlan_ins_evt_xgmii),
+        .vlan_strip_evt_o  (vlan_strip_evt_xgmii),
+        .vlan_short_evt_o  (vlan_short_evt_xgmii),
         .pause_active_o    (pause_active),
         .tx_busy_o         (tx_busy),
         .rx_busy_o         (rx_busy),
@@ -1050,6 +1086,10 @@ module mac_10g_top (
         // 0016: VLAN 配置寄存器 (0x640/0x644)
         .vlan_ctrl_o        (vlan_ctrl_axi),
         .vlan_tci_o         (vlan_tci_axi),
+        // 0017: VLAN 事件计数 (只读 0x648/0x64C/0x650), 来自 MAC 统计快照库
+        .vlan_ins_cnt_i     (mac_stats_bank[13]),
+        .vlan_strip_cnt_i   (mac_stats_bank[14]),
+        .vlan_short_cnt_i   (mac_stats_bank[15]),
         // MI-064: 安全状态可观测寄存器 (只读 0x610/0x614)
         .sec_status_i       (sec_status),
         .sec_access_denied_i(sec_access_denied),
@@ -1282,9 +1322,10 @@ module mac_10g_top (
     //   0x450 rx_frame / 0x454 rx_byte_lo / 0x458 rx_byte_hi / 0x45C runt|jabber
     //   0x460 fcs_err / 0x464 rx_pause / 0x468 rx_good
     //   0x46C 溢出标志 {drop_ovf, stats_ovf[10:0]} / 0x470 rx_drop_cnt
-    logic [12:0][31:0] mac_stats_pack;   // xgmii_clk 域
-    logic [12:0][31:0] mac_stats_bank;   // s_axi_aclk 域 (握手后锁存)
-    logic [12:0][31:0] mac_stats_bank_raw;
+    //   0017: 打包 13→16 字 (416→512bit), 末尾 3 字为 VLAN 事件计数,
+    //         不在 STATS 区回读, 而是映射到 MAC 区 0x648/0x64C/0x650
+    // 注: mac_stats_pack / mac_stats_bank / mac_stats_bank_raw 已在 §6 前
+    //     前置声明 (CSR 例化需引用 bank), 此处不再重复声明
     logic              mac_stats_bank_valid;
     logic [31:0]       mac_stats_rd_word;   // 选中字 (s_axi_aclk 域)
 
@@ -1302,6 +1343,10 @@ module mac_10g_top (
         mac_stats_pack[10] = mac_rx_good_cnt;
         mac_stats_pack[11] = {20'h0, rx_drop_ovf, mac_stats_ovf};
         mac_stats_pack[12] = rx_drop_cnt;
+        // 0017: VLAN 事件计数 (0x648/0x64C/0x650, MAC 区只读)
+        mac_stats_pack[13] = vlan_ins_cnt;
+        mac_stats_pack[14] = vlan_strip_cnt;
+        mac_stats_pack[15] = vlan_short_cnt;
     end
 
     // 快照后一拍启动握手 (此时 stats_block 影子寄存器已锁存新值)
@@ -1313,7 +1358,7 @@ module mac_10g_top (
             mac_stats_snap_d1 <= mac_stats_snapshot;
     end
 
-    cdc_handshake_sync #(.N(416)) u_sync_mac_stats (
+    cdc_handshake_sync #(.N(512)) u_sync_mac_stats (
         .src_clk   (xgmii_clk),
         .src_rst_n (xgmii_rst_n),
         .src_data  (mac_stats_pack),
