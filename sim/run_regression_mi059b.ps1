@@ -150,13 +150,16 @@ foreach ($subDir in $subTbDirs) {
         foreach ($tb in $subTbFiles) {
             # Skip helper/min TBs
             if ($tb.BaseName -match "_min$") { continue }
+            # 0015: tb_pcs_csr_if 仅测死模块 pcs_csr_if (顶层未例化), 移出回归
+            if ($tb.BaseName -eq "tb_pcs_csr_if") { continue }
             $allTbs += [PSCustomObject]@{Name=$tb.BaseName; Path=$tb.FullName}
         }
     }
 }
 
 # Also add tb_mgmt TBs
-$mgmtTbs = @("tb_csr_reg_map", "tb_intr_ctrl", "tb_mdio_master_45", "tb_pcs_csr_if", "tb_stats_collector")
+# 0015: tb_pcs_csr_if 已移出 (pcs_csr_if 为死模块)
+$mgmtTbs = @("tb_csr_reg_map", "tb_intr_ctrl", "tb_mdio_master_45", "tb_stats_collector")
 foreach ($mgmtTb in $mgmtTbs) {
     $mgmtPath = Join-Path $simDir "tb_mgmt\$mgmtTb.sv"
     if (Test-Path $mgmtPath) {

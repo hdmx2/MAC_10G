@@ -1,5 +1,5 @@
 //==============================================================================
-// tb_pcs_csr_if — Testbench for pcs_csr_if (AXI4-Lite CSR Register Aggregation)
+// OBSOLETE (0015): 仅测死模块 pcs_csr_if（顶层未例化），已从回归清单移除。
 // WBS-4-C.1  |  Phase 4 Batch 3  |  RED — Expect all TC FAIL (stub outputs=0)
 //==============================================================================
 `timescale 1ns / 1ps

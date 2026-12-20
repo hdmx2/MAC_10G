@@ -42,7 +42,9 @@ PARAMS = [
         "unit": "条目",
         "sources": [
             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
-             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\(\d+\),\s*\.FIFO_DEPTH\((?P<value>\d+)\)\)\s*u_tx_cdc"},
+             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\(\d+\),\s*\.FIFO_DEPTH\((?P<value>TX_CDC_FIFO_DEPTH|\d+)\)\)\s*u_tx_cdc"},
+            {"kind": "rtl", "path": "rtl/mac/mac_10g_pkg.sv",
+             "regex": r"TX_CDC_FIFO_DEPTH\s*=\s*(?P<value>\d+)"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"FIFO 深度\**\s*\|[^|\n]*\|[^|\n]*TX:\s*(?P<value>\d+)"},
             {"kind": "doc", "path": "docs/REV-INDEX-10G-MAC.md",
@@ -58,7 +60,10 @@ PARAMS = [
         "sources": [
             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
              # MI-067: 允许实例参数跨行并带附加参数 (ALMOST_FULL_THRESH)
-             "regex": r"cdc_async_fifo\s*#\([^;]*?\.FIFO_DEPTH\((?P<value>\d+)\)[^;]*?u_rx_cdc"},
+             # 0015: 深度可由 pkg 常量名给出
+             "regex": r"cdc_async_fifo\s*#\([^;]*?\.FIFO_DEPTH\((?P<value>RX_CDC_FIFO_DEPTH|\d+)\)[^;]*?u_rx_cdc"},
+            {"kind": "rtl", "path": "rtl/mac/mac_10g_pkg.sv",
+             "regex": r"RX_CDC_FIFO_DEPTH\s*=\s*(?P<value>\d+)"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"FIFO 深度\**\s*\|[^|\n]*\|[^|\n]*TX:\s*\d+\s*/\s*RX:\s*(?P<value>\d+)"},
             {"kind": "doc", "path": "docs/REV-INDEX-10G-MAC.md",
@@ -73,7 +78,7 @@ PARAMS = [
         "unit": "bit",
         "sources": [
             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
-             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\(\d+\)\)\s*u_(?:tx|rx)_cdc"},
+             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\("},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"TX:\s*(?P<value>\d+)-bit\s*×\s*8192"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",

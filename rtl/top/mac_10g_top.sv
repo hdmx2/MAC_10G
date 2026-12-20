@@ -3,24 +3,20 @@
 // mac_10g_top.sv — MAC_10G Full Integration Top (Phase 5 Batch 4 REFACTOR)
 // WBS-5-D.1 | TDD REFACTOR: 7 SVA assertions + 5 cover properties, regression 4/4 PASS
 //
-// 实例化模块 (22 modules):
-//   1. reset_sync × 4                    (xgmii / pcs / s_axi / gt_ref)
-//   2. axis_if_tx / axis_if_rx
-//   3. cdc_async_fifo × 2               (TX / RX CDC)
-//   4. mac_core_10g                      (MAC Core)
-//   5. pcs_pma_wrapper                   (PCS + PMA chain)
-//   6. pma_link_monitor                  (link status)
-//   7. pma_reset_controller              (GTY reset FSM)
-//   8. axi_lite_if                       (AXI4-Lite slave)
-//   9. csr_reg_map                       (register map hub)
-//  10. mdio_master_45                    (Clause 45 MDIO)
-//  11. intr_ctrl                         (interrupt controller)
-//  12. stats_collector                   (statistics)
-//  13. wdt_hb_monitor                    (watchdog)
-//  14. thermal_protect                   (thermal)
-//  15. clock_monitor                     (clock monitor)
-//  16. sec_boot_protect                  (security boot protect, MI-048)
-//  17. clk_gate_ctrl                     (预留、未实现, MI-067 起不例化)
+// 实例化模块 (实际统计, 0015 核对):
+//   功能模块 18 类 / 22 个实例:
+//     mac_core_10g ×1, pcs_pma_wrapper ×1, axi_lite_if ×1,
+//     axis_if_tx ×1, axis_if_rx ×1, cdc_async_fifo ×2 (TX/RX),
+//     csr_reg_map ×1, mdio_master_45 ×1, intr_ctrl ×1,
+//     stats_collector ×1, stats_cdc_bridge ×1, wdt_hb_monitor ×1,
+//     thermal_protect ×1, clock_monitor ×1, sec_boot_protect ×1,
+//     pma_link_monitor ×1, reset_sync ×3 (xgmii/pcs/s_axi),
+//     cdc_handshake_sync ×2 (复位 FSM / 统计 416bit)
+//   CDC/时钟原语:
+//     cdc_sync_2ff ×29, cdc_pulse_sync ×8, BUFG_GT ×2,
+//     BUFG_GT_SYNC ×2, IOBUF ×1
+//   合计 23 类 / 64 个实例 (含原语)。
+//   注: pma_reset_controller 在 pcs_pma_wrapper 内例化, 不在本层。
 //
 // 时钟域 (5):
 //   xgmii_clk (156.25 MHz) — MAC Core / XGMII / adapter
@@ -154,13 +150,9 @@ module mac_10g_top (
     output logic        sec_fault_o         // 安全故障 (接入 Failsafe)
 );
 
-    import mac_10g_pkg::*;
-
     //=====================================================================
-    // 参数
+    // 参数 (XGMII_DATA_W / XGMII_CTRL_W 由 mac_10g_pkg 统一提供, 0015)
     //=====================================================================
-    localparam XGMII_DATA_W = 64;
-    localparam XGMII_CTRL_W = 8;
 
     //=====================================================================
     // 0. PCS 域用户时钟: GT TXOUTCLK/RXOUTCLK → BUFG_GT (MI-065-CR)
@@ -402,7 +394,7 @@ module mac_10g_top (
         .fifo_full      (tx_fifo_full)
     );
 
-    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(8192)) u_tx_cdc (
+    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(TX_CDC_FIFO_DEPTH)) u_tx_cdc (
         .wr_clk   (s_axi_aclk),
         .wr_rst_n (s_axi_rst_n),
         .wr_en    (tx_fifo_wr_en),
@@ -429,7 +421,7 @@ module mac_10g_top (
     //   容量核算 (HLD §5.4.2): 16384 × 8 B = 131072 B, 10 Gb/s 线速可缓冲 104.9 µs,
     //   满足"最大帧 + 100 µs 背压窗口"; 原 65536 为 4× 过度设计 (~131 个 RAMB36)。
     //   ALMOST_FULL_THRESH=64: 提前 64 条目 (512 B) 拉背压, 给 rx_engine 在途拍留余量。
-    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(16384),
+    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(RX_CDC_FIFO_DEPTH),
                      .ALMOST_FULL_THRESH(64)) u_rx_cdc (
         .wr_clk      (xgmii_clk),
         .wr_rst_n    (xgmii_rst_n),
@@ -1525,38 +1517,44 @@ module mac_10g_top (
     a_tx_fifo_no_ovf : assert property(p_cdc_no_overflow(1'b0, tx_fifo_full));
 
     //---------------------------------------------------------------------
-    // AS-04: AXI interface — write address handshake mutual exclusion
+    // AS-04: AXI AW — VALID 不得在握手前撤销 (0015 修正)
+    //   原断言要求握手后下一拍立即撤 awvalid, 会误报合法的背靠背写;
+    //   改为 AXI 协议本身要求: valid && !ready 时下一拍 valid 必须保持
     //---------------------------------------------------------------------
     property p_axi_aw_mutex;
-        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)  // MI-061-A / P0-003: axi_rst_n→s_axi_rst_n
-        s_axi_awvalid && s_axi_awready |-> s_axi_awvalid ##1 !s_axi_awvalid;
+        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)
+        s_axi_awvalid && !s_axi_awready |-> ##1 s_axi_awvalid;
     endproperty
     a_axi_aw_mutex : assert property(p_axi_aw_mutex);
 
     //---------------------------------------------------------------------
-    // AS-05: AXI interface — read address handshake mutual exclusion
+    // AS-05: AXI AR — VALID 不得在握手前撤销 (0015 修正, 同 AS-04)
     //---------------------------------------------------------------------
     property p_axi_ar_mutex;
-        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)  // MI-061-A / P0-003: axi_rst_n→s_axi_rst_n
-        s_axi_arvalid && s_axi_arready |-> s_axi_arvalid ##1 !s_axi_arvalid;
+        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)
+        s_axi_arvalid && !s_axi_arready |-> ##1 s_axi_arvalid;
     endproperty
     a_axi_ar_mutex : assert property(p_axi_ar_mutex);
 
     //---------------------------------------------------------------------
     // AS-06: Link up is eventually stable after reset
+    //   0015: link_up_o 为 s_axi_aclk 域信号 (pma_link_up_axi), 原在 xgmii
+    //   域采样属跨域断言; 改到其目标域 (s_axi_aclk/s_axi_rst_n)
     //---------------------------------------------------------------------
     property p_link_up_stable;
-        @(posedge xgmii_clk) disable iff(!xgmii_rst_n)
+        @(posedge s_axi_aclk) disable iff(!s_axi_rst_n)
         link_up_o |-> ##1 $stable(link_up_o);
     endproperty
     a_link_up_stable : assert property(p_link_up_stable);
 
     //---------------------------------------------------------------------
-    // AS-07: PCS ready propagates to output
+    // AS-07: PCS ready propagates to output (0015: 3-FF CDC 滞后)
+    //   pcs_ready_o = pcs_ready_axi, 经 3 级同步, 不能同拍检查;
+    //   改为 rose 后 3~6 个 pcs_clk 内到达输出
     //---------------------------------------------------------------------
     property p_pcs_ready;
         @(posedge pcs_clk_int) disable iff(!pcs_rst_n)
-        pcs_ready |-> pcs_ready_o;
+        $rose(pcs_ready) |-> ##[3:6] pcs_ready_o;
     endproperty
     a_pcs_ready : assert property(p_pcs_ready);
 
