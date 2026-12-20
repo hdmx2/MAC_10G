@@ -50,6 +50,15 @@ module addr_filter_10g (
 
     logic in_frame;
     logic first_beat;
+    // R3: data_valid_i 下降沿后再保持一拍 pass_o, 使帧尾空拍 (tlast=1,
+    //   tkeep=0, 在 rx_engine ST_CHECK 拍输出) 仍能看到本帧过滤结论,
+    //   避免 addr_pass 在帧边界提前清零导致 tlast 被门控吞掉。
+    logic data_valid_d;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) data_valid_d <= 1'b0;
+        else        data_valid_d <= data_valid_i;
+    end
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -150,8 +159,8 @@ module addr_filter_10g (
                 addr_hit_o  <= 1'b0;
                 addr_type_o <= 2'b00;
             end
-        end else if (!data_valid_i) begin
-            // End of frame: clear outputs
+        end else if (!data_valid_i && !data_valid_d) begin
+            // End of frame (已保持一拍): clear outputs
             pass_o      <= 1'b0;
             addr_hit_o  <= 1'b0;
             addr_type_o <= 2'b00;
