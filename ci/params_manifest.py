@@ -255,4 +255,18 @@ PARAMS = [
              "regex": r"P-003:[^\n]*?(?P<value>[\d.]+)ns\s*周期"},
         ],
     },
+    {
+        # 0016: 802.1Q VLAN TPID (DD §5.2.3 关键参数 VLAN_TPID)
+        "id": "VLAN_TPID",
+        "title": "802.1Q VLAN Tag Protocol ID",
+        "expected": 0x8100,
+        "kind": "hex",
+        "unit": "",
+        "sources": [
+            {"kind": "rtl", "path": "rtl/mac/vlan_tag_10g.sv",
+             "regex": r"localparam\s+logic\s+\[15:0\]\s+VLAN_TPID\s*=\s*16'h(?P<value>[0-9A-Fa-f]{4})"},
+            {"kind": "doc", "path": "docs/Detailed_Design.md",
+             "regex": r"\|\s*`VLAN_TPID`\s*\|\s*16'h(?P<value>[0-9A-Fa-f]{4})"},
+        ],
+    },
 ]
