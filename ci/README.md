@@ -178,5 +178,9 @@ TOE 声明无 RTL 实现），按本阶段要求**不做修复**。
 - 云端沙箱与 `static-checks` 均无 Vivado/XSim，静态检查不产生任何仿真或综合结论；
   真实回归只在自托管 runner 上执行。
 - `repo_hygiene` 只识别已知 Vivado/XSim 产物模式，未知工具链产物需补充规则。
+- `sim/run_xsim_tdd.py` 已标记 **DEPRECATED (0013)**：其 `TB_WRAPPERS` 引用的 10 个 `*_wrap.sv`
+  全部缺失、`mac_10g_top` 源文件清单缺 `rtl/mac|pcs|pma|mgmt`、包路径指向 `rtl/top/`（实际在
+  `rtl/mac/`），无法在当前仓库结构下最小修复。仿真回归入口统一为
+  `sim/run_regression_mi059b.ps1`（本 README 原先未引用该脚本，无需删除调用）。
 - 仓库脚本中的 `C:\work\MAC_10G` 仍是根因；workflow 的 junction 只是让现有脚本在
   自托管 runner 上可运行，路径参数化留待后续整改。
