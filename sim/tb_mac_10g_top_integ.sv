@@ -536,6 +536,67 @@ module tb_mac_10g_top_integ;
         end
 
         //=====================================================================
+        // SC-1b (0017): VLAN 插入闭环 + 计数器 CSR 回读
+        //=====================================================================
+        test_name = "SC-1b: VLAN insert + counters";
+        $display("\n=== %s ===", test_name);
+        begin : sc1b_vlan_insert
+            int frames_before;
+            int to;
+
+            // 配置 VLAN 插入: TCI=0x2037 (PCP=001, DEI=0, VID=0x037)
+            axi_lite_write(12'h640, 32'h0000_0001);
+            axi_lite_write(12'h644, 32'h0000_2037);
+            repeat(10) @(posedge s_axi_aclk);
+            axi_lite_read(12'h640, rd_data);
+            check(rd_data === 32'h0000_0001, "SC-1b: VLAN_CONTROL(0x640) 回读 tx_insert=1");
+            axi_lite_read(12'h644, rd_data);
+            check(rd_data === 32'h0000_2037, "SC-1b: VLAN_TCI(0x644) 回读 0x2037");
+
+            frames_before = xg_frames;
+            send_tx_frame();
+            to = 0;
+            while (to < 8000 && xg_frames == frames_before) begin
+                @(posedge s_axi_aclk);
+                to = to + 1;
+            end
+            check(xg_frames == frames_before + 1, "SC-1b: XGMII 上捕获到插入后的帧");
+            repeat(20) @(posedge s_axi_aclk);
+
+            check({xg_b[12], xg_b[13], xg_b[14], xg_b[15]} === 32'h8100_2037,
+                  "SC-1b: 字节 12..15 = 81 00 20 37 (TPID + TCI)");
+            mism = 0;
+            for (i = 0; i < TX_PAYLOAD_LEN; i++) begin
+                if (xg_b[(i < 12) ? i : (i + 4)] !== tx_exp_b[i])
+                    mism = mism + 1;
+            end
+            check(mism == 0, "SC-1b: 标签之后 payload 逐字节顺延一致");
+
+            // 计数器: 软件快照后回读 0x648/0x64C/0x650
+            axi_lite_write(12'h660, 32'h0000_0001);   // SNAPSHOT
+            repeat(100) @(posedge s_axi_aclk);
+            axi_lite_read(12'h648, rd_data);
+            check(rd_data === 32'd1,
+                  $sformatf("SC-1b: VLAN_INS_CNT(0x648)=%0d 期望 1", rd_data));
+            axi_lite_read(12'h64C, rd_data);
+            check(rd_data === 32'd0, "SC-1b: VLAN_STRIP_CNT(0x64C)=0 (仅插入)");
+            axi_lite_read(12'h650, rd_data);
+            check(rd_data === 32'd0, "SC-1b: VLAN_SHORT_CNT(0x650)=0 (64B 非短帧)");
+
+            // CLEAR_ALL 后归零 (清零策略与其它统计一致)
+            axi_lite_write(12'h660, 32'h0000_0002);   // CLEAR_ALL
+            repeat(100) @(posedge s_axi_aclk);
+            axi_lite_write(12'h660, 32'h0000_0001);   // SNAPSHOT
+            repeat(100) @(posedge s_axi_aclk);
+            axi_lite_read(12'h648, rd_data);
+            check(rd_data === 32'd0, "SC-1b: CLEAR_ALL 后 VLAN_INS_CNT 归零");
+
+            // 恢复透传, 不影响后续测试
+            axi_lite_write(12'h640, 32'h0000_0000);
+            repeat(10) @(posedge s_axi_aclk);
+        end
+
+        //=====================================================================
         // SC-2: mgmt 通路 (AXI-Lite CSR + STATS_CTRL 自清)
         //=====================================================================
         test_name = "SC-2: mgmt path (AXI-Lite CSR)";
