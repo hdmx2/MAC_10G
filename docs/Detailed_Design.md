@@ -2316,6 +2316,26 @@ end
 - 检测到 0x8100 后，剥离后续 4 字节 VLAN Tag，数据向前移位 4 字节
 - TCI 锁存到 `rx_vlan_tci_o` sideband，与帧尾同时输出
 
+### 5.2.5 实现说明（0016）
+
+- **RTL 模块**：`rtl/mac/vlan_tag_10g.sv`。DD 的 tx_/rx_ 双路径由同一个 AXI-Stream
+  变换引擎例化两次实现：TX 例化位于 `tx_engine_10g` 之前（插入，FCS 由 tx_engine
+  在插入后计算，自动覆盖标签），RX 例化位于 `rx_engine_10g` 之后（剥离，在 FCS
+  校验/剥离之后）。
+- **端口映射**：`tx_data_i/tx_byte_en_i/tx_eof_i` ↔ `s_tdata/s_tkeep/s_tlast`，
+  `tx_sof_i` 由帧内字节偏移 0 隐含；`tx_vlan_insert_en_i/tx_vlan_tci_i` ↔
+  `insert_en_i/tci_i`；`rx_vlan_strip_en_i` ↔ `strip_en_i`；
+  `rx_vlan_detected_o/rx_vlan_tci_o` 同名单端口。
+- **无气泡**：单级流水 + 4 字节前转寄存器 `r0_ff` + 帧尾 `tail` 拍，帧内输出
+  恒为满 8 字节拍（1 拍/周期），帧长严格 +4/-4，`tlast` 只在帧尾。
+- **CSR**：`VLAN_CONTROL`（0x640，bit0=tx_insert、bit1=rx_strip、bit2=passthru）
+  与 `VLAN_TCI`（0x644，[15:0]=PCP+DEI+VID）复位值 0，即默认关闭、行为不变。
+  `passthru=1` 时 TX 对已带 TPID 的帧不重复插入。
+- **统计/观测**：`ins_cnt_o/strip_cnt_o`（16 位饱和）、`rx_vlan_detected_o`
+  单拍脉冲、`rx_vlan_tci_o` 为最近一次检测值。
+- **范围**：仅处理单层 0x8100 标签；0x88A8 外层 QinQ 不剥离（保持原样）。
+
+
 
 
 ---
