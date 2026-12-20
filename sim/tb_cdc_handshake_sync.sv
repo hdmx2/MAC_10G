@@ -20,28 +20,24 @@
 //      dst_ready 是"下游就绪"观测信号, 不能真正反压 DUT; 用例 c 检查的是
 //      DUT 自身可保证的性质: 背压窗口内 src_ready 恒 0、握手不完成、
 //      无重复/超前投递, 以及背压解除后顺序与数值仍正确。
-//   2. src_clk = 10ns (100MHz), dst_clk = 9.5ns (~105MHz), 异步且非整数比。
-//      周期选择依据 (重要, 与 DUT 实现相关):
-//        DUT 的 ack 是 `ack_from_dst = (dst_state == DST_VALID)`, 即宽度仅为
-//        1 个 dst 周期的单拍脉冲, 由 src_clk 域的 u_ack_sync 采样。若 dst
-//        周期明显小于 src 周期 (例如 10ns/7ns), 该单拍 ack 可能整拍落在两个
-//        src 采样沿之间被漏采 → src FSM 永久停在 WAIT_ACK, 握手停滞
-//        (用周期级模型做过核对: 10ns/7ns 时第 2 笔即停滞)。
-//        这里取 10ns/9.5ns: req 脉冲宽 1 个 src 周期 (10ns) 恒大于 dst 周期,
-//        req 侧必定被采样; ack 窗口 9.5ns 对 10ns 采样网格仅剩 0.5ns 死区,
-//        本用例覆盖到的相位均避开该死区。
-//        根本修复应在 RTL: ack 应为电平信号并保持到 req 撤销 (或改用 req/ack
-//        翻转握手机制), 而不是 1 拍脉冲。
+//   2. 主用例时钟 src_clk = 9.5ns (~105MHz), dst_clk = 10ns (100MHz)。
+//      0014 起 DUT 改为 req/ack 翻转 (toggle) 握手, ack 以电平保持, 不再依赖
+//      脉冲宽度, 任意时钟比都不会漏采。本 TB 另加两组极端比 (src 10ns/dst 7ns、
+//      src 7ns/dst 10ns) 做背靠背事务, 覆盖原 1 拍 ack 会漏采的两个方向。
 //   3. 激励在"看到 dst_valid 之后"才更新下一笔 src_data: 此时 src 域 FSM
-//      仍在 WAIT_ACK (ack 需再过 3 级同步), 距离下一次 IDLE 采样沿 >= 3 拍,
-//      既不丢数据也不会重复发送上一笔。
+//      仍在 WAIT_ACK, 距离下一次 IDLE 采样沿 >= 1 拍, 不丢数据也不重复发送。
 //=============================================================================
 
 module tb_cdc_handshake_sync;
 
     localparam int  N        = 32;
-    localparam real SRC_HALF = 5.0;   // src_clk 半周期 → 10ns
-    localparam real DST_HALF = 4.75;  // dst_clk 半周期 → 9.5ns
+    localparam real SRC_HALF = 4.75;  // src_clk 半周期 → 9.5ns
+    localparam real DST_HALF = 5.0;   // dst_clk 半周期 → 10ns
+    // 0014 极端比: A = src 10ns / dst 7ns, B = src 7ns / dst 10ns
+    localparam real A_SRC_HALF = 5.0;
+    localparam real A_DST_HALF = 3.5;
+    localparam real B_SRC_HALF = 3.5;
+    localparam real B_DST_HALF = 5.0;
 
     //---------------------------------------------------------------
     // DUT 接口
@@ -111,7 +107,74 @@ module tb_cdc_handshake_sync;
     );
 
     //---------------------------------------------------------------
-    // 时钟
+    // 0014: 极端时钟比实例 A (src 10ns / dst 7ns) 与 B (src 7ns / dst 10ns)
+    //   只做背靠背事务 + ack 计数/重复写检查, 覆盖原 1 拍 ack 漏采的两个方向
+    //---------------------------------------------------------------
+    logic          a_src_clk, a_dst_clk, a_src_rst_n, a_dst_rst_n;
+    logic          a_src_valid;
+    logic [N-1:0]  a_src_data;
+    wire           a_src_ready;
+    wire  [N-1:0]  a_dst_data;
+    wire           a_dst_valid;
+
+    logic          b_src_clk, b_dst_clk, b_src_rst_n, b_dst_rst_n;
+    logic          b_src_valid;
+    logic [N-1:0]  b_src_data;
+    wire           b_src_ready;
+    wire  [N-1:0]  b_dst_data;
+    wire           b_dst_valid;
+
+    cdc_handshake_sync #(.N(N)) dut_ratio_a (
+        .src_clk(a_src_clk), .src_rst_n(a_src_rst_n), .src_data(a_src_data),
+        .src_valid(a_src_valid), .src_ready(a_src_ready),
+        .dst_clk(a_dst_clk), .dst_rst_n(a_dst_rst_n),
+        .dst_data(a_dst_data), .dst_valid(a_dst_valid)
+    );
+
+    cdc_handshake_sync #(.N(N)) dut_ratio_b (
+        .src_clk(b_src_clk), .src_rst_n(b_src_rst_n), .src_data(b_src_data),
+        .src_valid(b_src_valid), .src_ready(b_src_ready),
+        .dst_clk(b_dst_clk), .dst_rst_n(b_dst_rst_n),
+        .dst_data(b_dst_data), .dst_valid(b_dst_valid)
+    );
+
+    initial a_src_clk = 1'b0;
+    always #(A_SRC_HALF) a_src_clk = ~a_src_clk;
+    initial a_dst_clk = 1'b0;
+    always #(A_DST_HALF) a_dst_clk = ~a_dst_clk;
+
+    initial b_src_clk = 1'b0;
+    always #(B_SRC_HALF) b_src_clk = ~b_src_clk;
+    initial b_dst_clk = 1'b0;
+    always #(B_DST_HALF) b_dst_clk = ~b_dst_clk;
+
+    logic [N-1:0] a_exp [0:15];
+    logic [N-1:0] b_exp [0:15];
+    int           a_ack_cnt = 0, a_err = 0, a_dup = 0;
+    int           b_ack_cnt = 0, b_err = 0, b_dup = 0;
+    logic         a_prev_v = 1'b0, b_prev_v = 1'b0;
+
+    always @(posedge a_dst_clk) begin
+        if (a_dst_rst_n === 1'b1 && a_dst_valid === 1'b1) begin
+            if (a_ack_cnt < 16 && a_dst_data !== a_exp[a_ack_cnt]) a_err = a_err + 1;
+            if (a_prev_v === 1'b1) a_dup = a_dup + 1;
+            a_ack_cnt = a_ack_cnt + 1;
+        end
+        a_prev_v = a_dst_valid;
+    end
+
+    always @(posedge b_dst_clk) begin
+        if (b_dst_rst_n === 1'b1 && b_dst_valid === 1'b1) begin
+            if (b_ack_cnt < 16 && b_dst_data !== b_exp[b_ack_cnt]) b_err = b_err + 1;
+            if (b_prev_v === 1'b1) b_dup = b_dup + 1;
+            b_ack_cnt = b_ack_cnt + 1;
+        end
+        b_prev_v = b_dst_valid;
+    end
+
+
+    //---------------------------------------------------------------
+    // 时钟 (主用例: src 9.5ns / dst 10ns)
     //---------------------------------------------------------------
     initial src_clk = 1'b0;
     always #(SRC_HALF) src_clk = ~src_clk;
@@ -175,8 +238,7 @@ module tb_cdc_handshake_sync;
         if (dst_word_cnt < target) begin
             $display("[WAIT] timeout: expect word #%0d, received %0d (waited %0d dst cycles)",
                      target, dst_word_cnt, t);
-            $display("       提示: 此类超时通常是 dst 域 ack 单拍脉冲被 src 域漏采");
-            $display("       (DUT 无超时重试, 会永久停在 WAIT_ACK), 见文件头说明 2");
+            $display("       提示: 0014 起 ack 为翻转电平, 不应再漏采; 超时说明握手/复位协调有问题");
             tc_total = tc_total + 1;
             tc_fail  = tc_fail + 1;
         end
@@ -355,6 +417,58 @@ module tb_cdc_handshake_sync;
         wr_data[3] = 32'h8888_8888;
         send_phase(4);
         check_phase(6);
+
+        //=============================================================
+        // 0014: 极端时钟比背靠背事务
+        //   A: src 10ns / dst 7ns (dst 快) — 原 1 拍 ack 会漏采的方向
+        //   B: src 7ns / dst 10ns (src 快) — 反向
+        //=============================================================
+        begin : ratio_extremes
+            int i;
+            a_src_rst_n = 1'b0; a_dst_rst_n = 1'b0;
+            b_src_rst_n = 1'b0; b_dst_rst_n = 1'b0;
+            a_src_valid = 1'b0; a_src_data = '0;
+            b_src_valid = 1'b0; b_src_data = '0;
+            a_ack_cnt = 0; a_err = 0; a_dup = 0;
+            b_ack_cnt = 0; b_err = 0; b_dup = 0;
+            for (i = 0; i < 12; i = i + 1) begin
+                a_exp[i] = 32'hA500_0000 | i;
+                b_exp[i] = 32'h5A00_0000 | i;
+            end
+            repeat (10) @(posedge a_src_clk);
+            a_src_rst_n = 1'b1; a_dst_rst_n = 1'b1;
+            b_src_rst_n = 1'b1; b_dst_rst_n = 1'b1;
+            repeat (5) @(posedge a_src_clk);
+
+            // A: src 10ns / dst 7ns — 背靠背 12 笔
+            for (i = 0; i < 12; i = i + 1) begin
+                a_src_data = a_exp[i];
+                @(posedge a_src_clk);
+                a_src_valid = 1'b1;
+                @(posedge a_src_clk);
+                a_src_valid = 1'b0;
+                wait (a_ack_cnt == i + 1);
+            end
+            repeat (20) @(posedge a_dst_clk);
+            `TC_CHECK(a_ack_cnt == 12 && a_err == 0 && a_dup == 0,
+                      $sformatf("极端比 src10/dst7: 12 笔背靠背 ack=%0d err=%0d dup=%0d",
+                                a_ack_cnt, a_err, a_dup))
+
+            // B: src 7ns / dst 10ns — 背靠背 12 笔
+            repeat (5) @(posedge b_src_clk);
+            for (i = 0; i < 12; i = i + 1) begin
+                b_src_data = b_exp[i];
+                @(posedge b_src_clk);
+                b_src_valid = 1'b1;
+                @(posedge b_src_clk);
+                b_src_valid = 1'b0;
+                wait (b_ack_cnt == i + 1);
+            end
+            repeat (20) @(posedge b_dst_clk);
+            `TC_CHECK(b_ack_cnt == 12 && b_err == 0 && b_dup == 0,
+                      $sformatf("极端比 src7/dst10: 12 笔背靠背 ack=%0d err=%0d dup=%0d",
+                                b_ack_cnt, b_err, b_dup))
+        end
 
         //====================== 汇总 ================================
         $display("[INFO] x_err=%0d dup_err=%0d sr_ready_viol=%0d total_words=%0d",
