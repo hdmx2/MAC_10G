@@ -51,6 +51,9 @@ module pcs_pma_wrapper #(
     output wire block_lock_o,
     output wire hi_ber_o,
     output wire rx_lol_o,
+    // MI-065-DP: 弹性缓冲水位事件单独上报 (原实现 OR 进 rx_lol_o, 与 PCS 失锁混淆)
+    output wire eb_overflow_o,
+    output wire eb_underflow_o,
     // MI-056 (CRT-107 P0-019): RX block 统计输出 (供 stats_collector)
     output wire rx_block_valid_o,
     output wire rx_block_invalid_o,
@@ -413,7 +416,15 @@ module pcs_pma_wrapper #(
         .underflow_o (eb_underflow)
     );
 
-    assign rx_lol_o = eb_overflow || eb_underflow;
+    // MI-065-DP: RX LOL 只由 block_sync 失锁 / BER 窗口超限产生
+    //   原实现 rx_lol_o = eb_overflow || eb_underflow 属"伪装 LOL":
+    //   弹性缓冲水位事件表示时钟补偿余量不足, 与接收块同步失锁是两类故障,
+    //   混在一起会掩盖真实失锁 (也会在链路正常时误报 LOL)。
+    assign rx_lol_o = !bs_block_lock || hi_ber_o;
+
+    // 弹性缓冲事件独立上报 (pcs_clk 域, 供 stats/中断单独使用)
+    assign eb_overflow_o  = eb_overflow;
+    assign eb_underflow_o = eb_underflow;
 
     // ===================================================================
     // 13. RX CDC → xgmii_clk domain output
@@ -477,6 +488,13 @@ module pcs_pma_wrapper #(
         $fell(txreset_o) |-> ##[1:20] txuserrdy_o;
     endproperty
     assert property (p_tx_reset_to_userrdy) else $error("SVA-W7: txuserrdy not asserted after txreset deassert");
+
+    // SVA-W8 (MI-065-DP): rx_lol_o 只表示失锁/BER 超限, 不再由弹性缓冲水位产生
+    property p_lol_definition;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        rx_lol_o |-> (!bs_block_lock || hi_ber_o);
+    endproperty
+    assert property (p_lol_definition) else $error("SVA-W8: rx_lol_o 非 LOL 语义");
 
     // ===================================================================
     // COVER — Wrapper-level cover properties
