@@ -58,6 +58,8 @@ module csr_reg_map (
     //   由 MAC 区域寄存器 (0x600-0x60F) 聚合而成, 供顶层 CDC 同步至 xgmii_clk
     output logic [47:0]  mac_addr_o,        // {MAC_ADDR_HIGH[15:0], MAC_ADDR_LOW[31:0]}
     output logic [63:0]  hash_table_o,      // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
+    // MI-065-SEC: PCS_CTRL 导出给数据面使能 (bit0=tx_enable, bit1=rx_enable, 复位 0)
+    output logic [31:0]  pcs_ctrl_o,
     // MI-064: 安全状态可观测输入 (只读, 0x610-0x617)
     input  logic [31:0]  sec_status_i,
     input  logic         sec_access_denied_i,
@@ -225,6 +227,10 @@ module csr_reg_map (
     // MI-059-C3 / P2-017: 聚合输出 (组合逻辑, 直接由寄存器读出)
     assign mac_addr_o     = {mac_addr_high_reg[15:0], mac_addr_low_reg};
     assign hash_table_o   = {hash_table_high_reg,     hash_table_low_reg};
+
+    // MI-065-SEC: PCS_CTRL 复位值 0 → tx_enable=rx_enable=0 (PRD S-002.4 默认关闭)
+    //   注: 与原 pcs_regs[0] 复位值一致, 此处只做只读导出, 不改变写入路径
+    assign pcs_ctrl_o     = pcs_regs[0];
 
     //===================================================================
     // MDIO local register management (0x200-0x20F)
