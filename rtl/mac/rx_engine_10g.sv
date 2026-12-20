@@ -52,7 +52,9 @@ module rx_engine_10g #(
     output logic [31:0]              rx_good_cnt_o,
     // MI-061-B1 / CRT-201: IEEE 802.3x PAUSE 帧检测 (原 mac_core 恒接 0, 检测缺失)
     output logic                     rx_pause_req_o,     // 单拍脉冲
-    output logic [15:0]              rx_pause_quanta_o   // pause_time 字段
+    output logic [15:0]              rx_pause_quanta_o,  // pause_time 字段
+    // MI-065-DP: 本帧接收字节数 (含 FCS, 不含前导/SFD/IFG), 与帧计数更新同拍有效
+    output logic [15:0]              rx_frame_len_o
 );
 
     typedef enum logic [2:0] {
@@ -66,6 +68,13 @@ module rx_engine_10g #(
     state_t state, next_state;
     logic [15:0] byte_cnt;
     logic [31:0] crc_reg;
+    // MI-065-DP: 帧长按真实字节累计 (原每拍固定 +8)
+    //   byte_cnt 只累计数据字节 (FCS 拍单独 +4), 因此数据相上限 =
+    //   max_frame_len + 802.1Q tag(4) - FCS(4): 1518 字节标准帧与 1522 字节
+    //   VLAN 帧均合法, >1522 才判 jabber
+    localparam logic [15:0] VLAN_TAG_BYTES = 16'd4;
+    // 数据相帧长上限 (含 802.1Q tag, 不含 FCS): 1518-byte 标准帧与 1522-byte VLAN 帧合法
+    wire [15:0] data_max_w = max_frame_len_i + VLAN_TAG_BYTES - 16'd4;
     logic [63:0] pre_data;
     logic [7:0]  pre_keep;
     logic        pre_valid;
@@ -132,6 +141,7 @@ module rx_engine_10g #(
             pause_pending  <= 1'b0;
             rx_pause_req_o <= 1'b0;
             rx_pause_quanta_o <= 16'h0;
+            rx_frame_len_o <= 16'h0;
         end else begin
             state <= next_state;
 
@@ -160,7 +170,7 @@ module rx_engine_10g #(
                         axis_tvalid_o <= 1;
                         axis_tlast_o  <= 0;
                         axis_tuser_o  <= 0;
-                        byte_cnt      <= 8;
+                        byte_cnt      <= 16'($countones(pre_keep));
                         // MI-061-B3: keep 感知 CRC (pre_keep: 1=数据 lane)
                         crc_reg       <= crc64k(32'hFFFFFFFF, pre_data, pre_keep);
                     end else if (xgmii_rx_valid_i && xgmii_rxc_i != XGMII_TXC_IDLE &&
@@ -176,7 +186,7 @@ module rx_engine_10g #(
                         axis_tvalid_o <= 1;
                         axis_tlast_o  <= 0;
                         axis_tuser_o  <= 0;
-                        byte_cnt      <= 8;
+                        byte_cnt      <= 16'($countones(~xgmii_rxc_i));
                         crc_reg       <= crc64k(32'hFFFFFFFF, xgmii_rxd_i, ~xgmii_rxc_i);
                     end else begin
                             axis_tvalid_o <= 0;
@@ -197,11 +207,15 @@ module rx_engine_10g #(
                         axis_tkeep_o   <= '0;
                         rx_busy_o      <= 0;
                         rx_fcs_err_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC);
-                        rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
+                        rx_frame_err_o <= (byte_cnt < MIN_FRAME_LEN[15:0]);
+                        // MI-065-DP: 本帧接收字节数 (含 FCS), 供 MAC 统计累加
+                        rx_frame_len_o <= byte_cnt;
                         rx_frame_cnt_o <= rx_frame_cnt_o + 1;
                         crc_reg        <= 32'hFFFFFFFF;
                         // MI-047-D: Frame classification counters
-                        if ((byte_cnt - 4) < MIN_FRAME_LEN) begin
+                        // MI-065-DP: byte_cnt 已含 FCS, 直接与最小帧长 64 比较
+                        //   (原 (byte_cnt-4) 在精确计数下会把 64 字节合法帧误判 runt)
+                        if (byte_cnt < MIN_FRAME_LEN[15:0]) begin
                             rx_runt_cnt_o    <= rx_runt_cnt_o + 1;
                         end else if (crc32_reverse(crc_reg) != CRC_MAGIC) begin
                             rx_fcs_err_cnt_o <= rx_fcs_err_cnt_o + 1;
@@ -214,7 +228,7 @@ module rx_engine_10g #(
                         axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o <= 0; crc_reg <= 32'hFFFFFFFF;
                         // MI-047-D: Jabber counter (only if due to size overflow)
-                        if (byte_cnt > max_frame_len_i && !jumbo_enable_i) begin
+                        if (byte_cnt > data_max_w && !jumbo_enable_i) begin
                             rx_jabber_cnt_o <= rx_jabber_cnt_o + 1;
                         end
                     end
@@ -261,7 +275,8 @@ module rx_engine_10g #(
                             //   (tx_engine ST_FCS → txc=0xF0)
                             if (xgmii_rxc_i == XGMII_TXC_TERM_4B) begin
                                 crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
-                                byte_cnt      <= byte_cnt + 8;
+                                // FCS 拍只有 lane0-3 是数据, 计 4 字节 (原固定 +8 多算 4)
+                                byte_cnt      <= byte_cnt + 16'($countones(~xgmii_rxc_i));
                                 axis_tvalid_o <= 1'b0;
                             end else begin
                                 // MI-061-B3 / CRT-201: keep 感知 CRC — 仅数据 lane 参与
@@ -270,7 +285,8 @@ module rx_engine_10g #(
                                 axis_tvalid_o <= 1;
                                 axis_tlast_o  <= 0;
                                 axis_tuser_o  <= 0;
-                                byte_cnt      <= byte_cnt + 8;
+                                // 按有效 lane 数累计 (尾拍 keep 不足 8 时不再多算)
+                                byte_cnt      <= byte_cnt + 16'($countones(~xgmii_rxc_i));
                                 crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
                             end
                         end else begin
@@ -283,7 +299,7 @@ module rx_engine_10g #(
                         axis_tvalid_o  <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o      <= 0;
                         rx_fcs_err_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC);
-                        rx_frame_err_o <= ((byte_cnt - 4) < MIN_FRAME_LEN);
+                        rx_frame_err_o <= (byte_cnt < MIN_FRAME_LEN[15:0]);
                     end
 
                     ST_DROP: begin
@@ -327,7 +343,10 @@ module rx_engine_10g #(
             end
 
             ST_DATA: begin
-                if (byte_cnt > max_frame_len_i && !jumbo_enable_i)
+                // MI-065-DP: 超长帧判定按字节, 并预留 802.1Q 的 4 字节 tag
+                //   原阈值 max_frame_len 未计入 VLAN tag 且 byte_cnt 每拍 +8 虚增,
+                //   使 1513~1518 字节的合法帧被误判 jabber
+                if (byte_cnt > data_max_w && !jumbo_enable_i)
                     next_state = ST_DROP;
                 else if (xgmii_rx_valid_i && xgmii_rxc_i == XGMII_TXC_IDLE)
                     next_state = ST_CHECK;
