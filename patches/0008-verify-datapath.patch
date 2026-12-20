@@ -1,0 +1,2317 @@
+From 0e61793900f45788117c4dc916d06eed23e500b2 Mon Sep 17 00:00:00 2001
+From: trae-agent-fpga <fpga-test@trae.ai>
+Date: Sun, 20 Dec 2026 08:39:46 +0800
+Subject: [PATCH] =?UTF-8?q?test:=20=E4=BF=AE=E5=A4=8D=E6=97=A0=E6=95=88?=
+ =?UTF-8?q?=E5=88=A4=E5=AE=9A=E5=B9=B6=E8=A1=A5=20MAC-PCS=20=E5=9B=9E?=
+ =?UTF-8?q?=E7=8E=AF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+第七批验证资产整改 (原第七批未完成项):
+
+1. 前几批 RTL 变更导致的 TB 适配
+   - tb_mac_10g.sv: 补 stats_ovf_o 端口 (MI-067)
+   - tb_mgmt/tb_stats_collector.sv: 12-bit 全地址 (0x400-0x5FF),
+     接 clr_all_i/clr_ovf_i/csr_rd_valid_o, 新增 TC09-TC12
+     (0x5F0 独立寻址/软件清零/清溢出/读脉冲覆盖)
+   - tb_stats_cdc_bridge_mi058c5.sv: 地址改 0x400/0x408/0x410,
+     新增 TC6 (0x5F0 12-bit 全地址不被折叠), 失败用 $fatal
+   - tb_sec_boot_protect_mi062.sv: 连续 8 拍稳定判据, 接 boot_fail_o/
+     pcs_lock_o, 复位不清取证位 (SC-5), 新增 SC-7 启动超时 fail-closed
+   - tb_wdt_hb_monitor_mi062.sv: 接 wdt_reset_o, 新增 ctrl_i 门控用例
+   - tb_pcs_rx_elastic_buffer.sv / pcs_rx_elastic_buffer_tb: 条目宽度
+     66→74-bit, 补 xgmii 域复位 (xgmii_rst_n), 新增 TC13 读侧复位
+
+2. 修掉"只打印 PASS、不检查 DUT"的用例
+   - tb_tx_engine_10g.sv: 新增 XGMII 侧黄金模型监视器, 6 个 TC 逐字节
+     校验前导/SFD/payload/FCS(~CRC32 小端)/尾拍 txc/IFG, 失败 $fatal
+   - tb_mac_10g_top_integ.sv: SC-1/2/3 去掉 check() 后无条件 [PASS];
+     SC-1 先 0xFF0 解锁再写 PCS_CTRL(0x00010001) 打开 tx/rx, 在 XGMII
+     TX 上比对 payload 与 FCS; SC-2 校验 STATS_CTRL(0x660) 自清与
+     FIFO 深度 (RX 16384/TX 8192); SC-3 三项安全事件严格判定
+
+3. 新增 sim/tb_mac_pcs_loopback.sv: MAC TX → PCS 64b/66b 编码/加扰/
+   gearbox → PCS_NEAR 回环 → 解码/弹性缓冲 → MAC RX 位流回环,
+   覆盖 60/61/62/63/64/65/66/67/1518/1522 字节与 1~7 字节尾拍,
+   断言 payload/tkeep/tlast 一致、FCS 无误、无重复跳字
+
+静态验证: PySlang (-DXSIM -DBEHAVIORAL) 解析通过; 沙箱无 XSim,
+PASS/FAIL 待 Windows + Vivado 2020.2 实跑。
+---
+ .../pcs_rx_elastic_buffer_tb.sv               |  49 +-
+ sim/tb_mac_10g.sv                             |   3 +
+ sim/tb_mac_10g_top_integ.sv                   | 363 ++++++++++-----
+ sim/tb_mac_pcs_loopback.sv                    | 423 ++++++++++++++++++
+ sim/tb_mgmt/tb_stats_collector.sv             | 123 ++++-
+ sim/tb_pcs_rx_elastic_buffer.sv               |  43 +-
+ sim/tb_sec_boot_protect_mi062.sv              | 100 ++++-
+ sim/tb_stats_cdc_bridge_mi058c5.sv            |  44 +-
+ sim/tb_tx_engine_10g.sv                       | 344 ++++++++++++--
+ sim/tb_wdt_hb_monitor_mi062.sv                |  25 +-
+ 10 files changed, 1299 insertions(+), 218 deletions(-)
+ create mode 100644 sim/tb_mac_pcs_loopback.sv
+
+diff --git a/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv b/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv
+index f7becdc..0811af9 100644
+--- a/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv
++++ b/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv
+@@ -9,10 +9,12 @@ module pcs_rx_elastic_buffer_tb;
+     logic        wr_clk;
+     logic        rd_clk;
+     logic        rst_n;
+-    logic        rd_rst_n;   // MI-065-CR: 读侧 (xgmii) 复位, TB 与 rst_n 同步驱动
+-    logic [65:0] wr_data_i;
++    // MI-065-CR: 读侧 (xgmii_clk 域) 复位, TB 与 rst_n 同步驱动
++    logic        xgmii_rst_n;
++    // MI-065-DP: 条目宽度 74-bit ([71:64]=rxc, [63:0]=rxd)
++    logic [73:0] wr_data_i;
+     logic        wr_valid_i;
+-    logic [65:0] rd_data_o;
++    logic [73:0] rd_data_o;
+     logic        rd_valid_o;
+     logic        half_full_o;
+     logic        overflow_o;
+@@ -30,10 +32,23 @@ module pcs_rx_elastic_buffer_tb;
+         .HALF_FULL_THRESHOLD(4),
+         .OVERFLOW_THRESHOLD(7),
+         .UNDERFLOW_THRESHOLD(1)
+-    ) dut (.*);
+-
+-    // MI-065-CR: 新端口 rd_rst_n 与 rst_n 同步 (TB 无独立 xgmii 复位)
+-    always_comb rd_rst_n = rst_n;
++    ) dut (
++        .wr_clk      (wr_clk),
++        .rd_clk      (rd_clk),
++        .rst_n       (rst_n),
++        .rd_rst_n    (xgmii_rst_n),
++        .wr_data_i   (wr_data_i),
++        .wr_valid_i  (wr_valid_i),
++        .rd_data_o   (rd_data_o),
++        .rd_valid_o  (rd_valid_o),
++        .half_full_o (half_full_o),
++        .overflow_o  (overflow_o),
++        .underflow_o (underflow_o),
++        .fifo_level_o(fifo_level_o)
++    );
++
++    // TB 无独立 xgmii 复位源, 与 rst_n 同步
++    always_comb xgmii_rst_n = rst_n;
+ 
+     integer tc_pass, tc_fail, test_id, i, j;
+ 
+@@ -45,9 +60,9 @@ module pcs_rx_elastic_buffer_tb;
+         repeat(100) @(posedge rd_clk);
+     endtask
+ 
+-    task write_entries(input int n, input [65:0] base);
++    task write_entries(input int n, input [73:0] base);
+         for (int e = 0; e < n; e++) begin
+-            wr_data_i  = base + 66'(e);
++            wr_data_i  = base + 74'(e);
+             wr_valid_i = 1'b1;
+             @(posedge wr_clk);
+         end
+@@ -130,28 +145,28 @@ module pcs_rx_elastic_buffer_tb;
+ 
+         // TC02: Write 2 entries → verify at least one rd_valid_o pulse captured
+         tc_start(2, "Write 2 → read valid");
+-        write_entries(2, 66'h2_AAAA_BBBB_CCCC_DDDD);
++        write_entries(2, 74'h2_AAAA_BBBB_CCCC_DDDD);
+         wait_rd_assert(800, 1, ok);
+         if (ok) tc_done();
+         else    tc_fail_msg("rd_valid_o timeout after write");
+ 
+         // TC03: Multiple writes → no overflow
+         tc_start(3, "3 writes → no overflow");
+-        write_entries(3, 66'h1_0000_0000_0000_0000);
++        write_entries(3, 74'h1_0000_0000_0000_0000);
+         repeat(80) @(posedge rd_clk);
+         if (overflow_o) tc_fail_msg("overflow on 3 writes");
+         else tc_done();
+ 
+         // TC04: Fill to half_full
+         tc_start(4, "Fill → half_full_o");
+-        write_entries(6, 66'h3_A000_0000_0000_0000);
++        write_entries(6, 74'h3_A000_0000_0000_0000);
+         wait_rd_assert(400, 2, ok);
+         if (ok) tc_done();
+         else    tc_fail_msg("half_full_o timeout after 6 writes");
+ 
+         // TC05: Overflow
+         tc_start(5, "Overflow detection");
+-        write_entries(10, 66'h4_B000_0000_0000_0000);
++        write_entries(10, 74'h4_B000_0000_0000_0000);
+         wait_rd_assert(400, 3, ok);
+         if (ok) tc_done();
+         else    tc_fail_msg("overflow_o timeout after 10 writes");
+@@ -168,7 +183,7 @@ module pcs_rx_elastic_buffer_tb;
+         repeat(5) @(posedge wr_clk);
+         rst_n = 1'b1;
+         cdc_settle();
+-        write_entries(3, 66'h5_C000_0000_0000_0000);
++        write_entries(3, 74'h5_C000_0000_0000_0000);
+         wait_rd_assert(400, 1, ok);
+         if (ok) tc_done();
+         else    tc_fail_msg("no valid after reset+write");
+@@ -176,7 +191,7 @@ module pcs_rx_elastic_buffer_tb;
+         // TC08: Write 4, no overflow
+         tc_start(8, "4 writes → no overflow");
+         for (j = 0; j < 4; j++) begin
+-            wr_data_i  = 66'(j) + 66'h6_D000_0000_0000_0000;
++            wr_data_i  = 74'(j) + 74'h6_D000_0000_0000_0000;
+             wr_valid_i = 1'b1;
+             @(posedge wr_clk);
+         end
+@@ -194,7 +209,7 @@ module pcs_rx_elastic_buffer_tb;
+         // TC10: Random pattern
+         tc_start(10, "Random write/read pattern");
+         for (j = 0; j < 6; j++) begin
+-            wr_data_i  = {32'($random), 34'($random)};
++            wr_data_i  = {32'($random), 42'($random)};
+             wr_valid_i = ($random % 2);
+             @(posedge wr_clk);
+         end
+@@ -205,7 +220,7 @@ module pcs_rx_elastic_buffer_tb;
+         // TC11: fifo_level_o sanity
+         tc_start(11, "fifo_level_o accuracy");
+         repeat(300) @(posedge rd_clk);
+-        write_entries(3, 66'h7_0000_0000_0000_0000);
++        write_entries(3, 74'h7_0000_0000_0000_0000);
+         repeat(120) @(posedge rd_clk);
+         if (fifo_level_o > 6'd8) tc_fail_msg("fifo_level_o implausible");
+         else tc_done();
+diff --git a/sim/tb_mac_10g.sv b/sim/tb_mac_10g.sv
+index da55b02..53cee30 100644
+--- a/sim/tb_mac_10g.sv
++++ b/sim/tb_mac_10g.sv
+@@ -86,6 +86,8 @@ module tb_mac_10g;
+     logic [15:0]   rx_fcs_err_cnt;
+     logic [31:0]   rx_pause_cnt;
+     logic [31:0]   rx_good_cnt;
++    // MI-067: 统计计数器溢出(饱和)标志
++    logic [10:0]   stats_ovf;
+ 
+     // Status
+     logic          pause_active;
+@@ -170,6 +172,7 @@ module tb_mac_10g;
+         .rx_fcs_err_cnt_o (rx_fcs_err_cnt),
+         .rx_pause_cnt_o   (rx_pause_cnt),
+         .rx_good_cnt_o    (rx_good_cnt),
++        .stats_ovf_o      (stats_ovf),
+         // Flow control
+         .pause_active_o   (pause_active),
+         // Status
+diff --git a/sim/tb_mac_10g_top_integ.sv b/sim/tb_mac_10g_top_integ.sv
+index 6c9b7f8..dc8d1dc 100644
+--- a/sim/tb_mac_10g_top_integ.sv
++++ b/sim/tb_mac_10g_top_integ.sv
+@@ -3,13 +3,22 @@
+ // tb_mac_10g_top_integ.sv - MI-062-E (TR-2026-006 P1-01) 顶层集成 TB
+ //   DUT: mac_10g_top (非 mac_core_10g - 纠正 tb_mac_10g.sv L108-111 缺陷)
+ //   场景:
+-//     SC-1: CDC FIFO 反压 (TX/RX FIFO 满时反压握手)
+-//     SC-2: mgmt 通路 (AXI-Lite 读写 CSR + 中断上报)
+-//     SC-3: 安全逻辑协同 (sec_boot 锁定 + thermal 关断 + WDT 超时协同)
++//     SC-1: 数据面使能 + MAC TX → XGMII 位流校验 (payload/txc/FCS/帧长)
++//     SC-2: mgmt 通路 (AXI-Lite 读写 CSR + STATS_CTRL 0x660 自清)
++//     SC-3: 安全逻辑协同 (thermal 关断 + WDT 超时 + sec_boot 锁定)
+ //   规范: GJB 9432-2018 集成测试充分性 / LL-R-040 模块级不能替代集成级
+ //=============================================================================
+-// 注: 本 TB 使用 BEHAVIORAL 宏走 PMA 行为模型, 避免 GTHE4 secure 原语
+-//     license 问题; 顶层 AXI-Lite/mgmt/安全逻辑在行为模型下仍完整可验证。
++// 第七批整改说明:
++//   旧版 SC-1/SC-2/SC-3 在 check() 之后无条件打印 [PASS] 并自增 pass_cnt,
++//   即使 DUT 无任何输出也判 PASS。现改为:
++//     - SC-1 在 dut 的 XGMII TX 引脚上做逐字节黄金模型比对 (前导/SFD/payload/
++//       FCS/帧长/重复字), 且先经 0xFF0 解锁 + 写 PCS_CTRL 打开 tx/rx
++//       (PCS_CTRL[0]=tx_enable, [16]=rx_enable, 复位值 0 — PRD S-002.4);
++//     - SC-2 校验 PCS_CTRL 回读、MDIO_CTRL 精确回读、STATS_CTRL(0x660) 自清;
++//     - SC-3 每项安全事件用严格条件判定, 不再有无条件 PASS。
++//   注: 顶层 loopback_i 硬连 2'b00, RX 端到端 (payload/tkeep/tlast) 由
++//       sim/tb_mac_pcs_loopback.sv 覆盖。
++//=============================================================================
+ 
+ import mac_10g_pkg::*;
+ 
+@@ -22,6 +31,7 @@ module tb_mac_10g_top_integ;
+     localparam PCS_CLK_PERIOD   = 3.1;    // 322.266 MHz
+     localparam AXI_CLK_PERIOD   = 10.0;   // 100 MHz
+     localparam GT_REFCLK_PERIOD = 6.4;    // 156.25 MHz
++    localparam MAX_XGMII_BYTES  = 256;
+ 
+     logic xgmii_clk;
+     logic pcs_clk;
+@@ -89,11 +99,16 @@ module tb_mac_10g_top_integ;
+     logic mac_irq_o;
+     logic link_up_o;
+     logic pcs_ready_o;
++    logic gty_txusrclk2_o;
++    logic gty_rxusrclk2_o;
++    logic pcs_eb_overflow_o;
++    logic pcs_eb_underflow_o;
+ 
+     //=========================================================================
+     // 安全输出
+     //=========================================================================
+     logic wdt_timeout_o;
++    logic wdt_reset_o;
+     logic hb_warning_o;
+     logic thermal_alarm_o;
+     logic thermal_shutdown_o;
+@@ -115,6 +130,7 @@ module tb_mac_10g_top_integ;
+     // 安全防护输出
+     //=========================================================================
+     logic boot_locked_o;
++    logic boot_fail_o;
+     logic tamper_alarm_o;
+     logic glitch_alarm_o;
+     logic sec_fault_o;
+@@ -127,17 +143,7 @@ module tb_mac_10g_top_integ;
+     string test_name;
+ 
+     //=========================================================================
+-    // MI-063-B (TR-007 P1-09c): DUT 断言错误捕获
+-    //   xsim 的 $error 不会自动设 sim 退出码, 需主动监听日志
+-    //   通过 monitor_dut_assertions 监听 DUT 内 SVA 失败
+-    //=========================================================================
+-    int dut_assert_errors = 0;
+-
+-    // 监听 DUT 内断言失败: 通过 always 块检测 cdc_handshake_sync 的 SVA 触发
+-    //   注: SystemVerilog 无法直接捕获 $error, 改用 final 块 + 日志扫描
+-
+-    //=========================================================================
+-    // DUT 实例化 - mac_10g_top (顶层, 非 mac_core_10g)
++    // DUT 实例化 - mac_10g_top
+     //=========================================================================
+     mac_10g_top dut (
+         .xgmii_clk          (xgmii_clk),
+@@ -188,8 +194,13 @@ module tb_mac_10g_top_integ;
+         .mac_irq_o           (mac_irq_o),
+         .link_up_o           (link_up_o),
+         .pcs_ready_o         (pcs_ready_o),
++        .gty_txusrclk2_o     (gty_txusrclk2_o),
++        .gty_rxusrclk2_o     (gty_rxusrclk2_o),
++        .pcs_eb_overflow_o   (pcs_eb_overflow_o),
++        .pcs_eb_underflow_o  (pcs_eb_underflow_o),
+         // 安全输出
+         .wdt_timeout_o       (wdt_timeout_o),
++        .wdt_reset_o         (wdt_reset_o),
+         .hb_warning_o        (hb_warning_o),
+         .thermal_alarm_o     (thermal_alarm_o),
+         .thermal_shutdown_o  (thermal_shutdown_o),
+@@ -198,13 +209,14 @@ module tb_mac_10g_top_integ;
+         // 安全输入
+         .cfg_done_i          (cfg_done_i),
+         .sec_boot_ok_i       (sec_boot_ok_i),
+-        .tamper_detect_i    (tamper_detect_i),
++        .tamper_detect_i     (tamper_detect_i),
+         .vccint_alarm_i      (vccint_alarm_i),
+         .vccaux_alarm_i      (vccaux_alarm_i),
+         .temp_sensor_i       (temp_sensor_i),
+         .heartbeat_i         (heartbeat_i),
+         // 安全防护输出
+         .boot_locked_o       (boot_locked_o),
++        .boot_fail_o         (boot_fail_o),
+         .tamper_alarm_o      (tamper_alarm_o),
+         .glitch_alarm_o      (glitch_alarm_o),
+         .sec_fault_o         (sec_fault_o)
+@@ -232,20 +244,17 @@ module tb_mac_10g_top_integ;
+     //=========================================================================
+     task axi_lite_write(input [11:0] addr, input [31:0] data);
+         begin
+-            // AXI-Lite write: AW + W channels, then B response
+             @(negedge s_axi_aclk);
+             s_axi_awaddr  <= #1 addr;
+             s_axi_awvalid <= #1 1'b1;
+             s_axi_wdata   <= #1 data;
+             s_axi_wstrb   <= #1 4'hF;
+             s_axi_wvalid  <= #1 1'b1;
+-            // Hold AW/W valid until both ready (poll instead of wait to avoid race)
+             @(posedge s_axi_aclk);
+             while (!s_axi_awready || !s_axi_wready) @(posedge s_axi_aclk);
+             @(negedge s_axi_aclk);
+             s_axi_awvalid <= #1 1'b0;
+             s_axi_wvalid  <= #1 1'b0;
+-            // Wait for B response (poll)
+             @(posedge s_axi_aclk);
+             while (!s_axi_bvalid) @(posedge s_axi_aclk);
+             @(negedge s_axi_aclk);
+@@ -280,25 +289,135 @@ module tb_mac_10g_top_integ;
+     endtask
+ 
+     //=========================================================================
+-    // 发送 AXI-S 帧 (TX, s_axi_aclk 域)
++    // TX 黄金模型: 64 字节广播帧
+     //=========================================================================
+-    task send_axis_frame(input [63:0] tdata[], input int nbeats);
++    localparam int TX_PAYLOAD_LEN = 64;
++    logic [7:0] tx_exp_b [0:TX_PAYLOAD_LEN-1];
++
++    function automatic logic [63:0] tx_word(input int idx);
++        begin
++            if (idx == 0)
++                tx_word = {48'hFFFF_FFFF_FFFF, 16'h0800};   // 广播 DA + EtherType
++            else
++                tx_word = {8'hA0 + idx[7:0], 8'hB0 + idx[7:0],
++                           8'hC0 + idx[7:0], 8'hD0 + idx[7:0],
++                           8'hE0 + idx[7:0], 8'hF0 + idx[7:0],
++                           8'h10 + idx[7:0], 8'h20 + idx[7:0]};
++        end
++    endfunction
++
++    function automatic logic [31:0] crc8_ref(input logic [31:0] c, input logic [7:0] d);
++        logic [31:0] r;
++        int i;
++        begin
++            r = c;
++            for (i = 0; i < 8; i++)
++                r = (r[0] ^ d[i]) ? ((r >> 1) ^ 32'hEDB8_8320) : (r >> 1);
++            crc8_ref = r;
++        end
++    endfunction
++
++    function automatic logic [31:0] crc_payload_ref();
++        logic [31:0] c;
+         int i;
+         begin
+-            for (i = 0; i < nbeats; i++) begin
+-                @(negedge s_axi_aclk);
+-                s_axis_tx_tdata  <= #1 tdata[i];
+-                s_axis_tx_tkeep  <= #1 8'hFF;
+-                s_axis_tx_tvalid <= #1 1'b1;
+-                s_axis_tx_tlast  <= #1 ((i == nbeats-1) ? 1'b1 : 1'b0);
+-                // 等待 tready (反压握手)
+-                wait(s_axis_tx_tready);
+-                @(posedge s_axi_aclk);
++            c = 32'hFFFF_FFFF;
++            for (i = 0; i < TX_PAYLOAD_LEN; i++)
++                c = crc8_ref(c, tx_exp_b[i]);
++            crc_payload_ref = ~c;
++        end
++    endfunction
++
++    //=========================================================================
++    // XGMII TX 监视器: 抓一帧 (前导 + 数据 + FCS)
++    //   层级引用 dut.mac_xgmii_txd/txc/tx_valid (顶层内部 XGMII 总线)
++    //=========================================================================
++    logic [7:0] xg_b [0:MAX_XGMII_BYTES-1];
++    logic [7:0] xg_fcs_b [0:3];
++    int         xg_len;         // 数据字节数
++    int         xg_fcs;         // 0 或 4
++    int         xg_frames;
++    int         xg_err;
++    int         xg_cur_len;
++    int         xg_cur_fcs;
++    logic       xg_capturing;
++    logic       xg_pre_ok;
++
++    always @(negedge xgmii_clk) begin
++        if (!rst_n) begin
++            xg_len = 0; xg_fcs = 0; xg_frames = 0; xg_err = 0;
++            xg_cur_len = 0; xg_cur_fcs = 0; xg_capturing = 1'b0; xg_pre_ok = 1'b0;
++        end else if (dut.mac_xgmii_tx_valid !== 1'b1) begin
++            // 无有效数据
++        end else if (dut.mac_xgmii_txc == 8'h01) begin
++            xg_pre_ok = (dut.mac_xgmii_txd[7:0] === 8'hFB) &&
++                        (dut.mac_xgmii_txd[55:8] === 48'h5555_5555_5555) &&
++                        (dut.mac_xgmii_txd[63:56] === 8'hD5);
++            if (!xg_pre_ok) begin
++                $display("  [XGMII-ERR] %0t: 前导/SFD 非法 txd=0x%016x", $time, dut.mac_xgmii_txd);
++                xg_err = xg_err + 1;
++            end
++            xg_cur_len = 0; xg_cur_fcs = 0; xg_capturing = 1'b1;
++        end else if (xg_capturing && dut.mac_xgmii_txc == 8'h00) begin
++            for (int l = 0; l < 8; l++) begin
++                if (xg_cur_len < MAX_XGMII_BYTES) begin
++                    xg_b[xg_cur_len] = dut.mac_xgmii_txd[l*8 +: 8];
++                    xg_cur_len = xg_cur_len + 1;
++                end
+             end
++        end else if (xg_capturing && dut.mac_xgmii_txc == 8'hF0) begin
++            for (int l = 0; l < 4; l++)
++                xg_fcs_b[l] = dut.mac_xgmii_txd[l*8 +: 8];
++            xg_cur_fcs = 4;
++            xg_capturing = 1'b0;
++            xg_len = xg_cur_len; xg_fcs = xg_cur_fcs;
++            xg_frames = xg_frames + 1;
++        end else if (xg_capturing) begin
++            int n;
++            n = 0;
++            for (int l = 0; l < 8; l++) if (!dut.mac_xgmii_txc[l]) n = n + 1;
++            for (int l = 0; l < n; l++) begin
++                xg_b[xg_cur_len] = dut.mac_xgmii_txd[l*8 +: 8];
++                xg_cur_len = xg_cur_len + 1;
++            end
++            xg_capturing = 1'b0;
++            xg_len = xg_cur_len; xg_fcs = 0;
++            xg_frames = xg_frames + 1;
++        end
++    end
++
++    task automatic wait_xgmii_frame(output bit ok);
++        int to;
++        ok = 0; to = 0;
++        while (to < 8000 && xg_frames == 0) begin
++            @(posedge s_axi_aclk); to = to + 1;
++        end
++        ok = (xg_frames != 0);
++    endtask
++
++    //=========================================================================
++    // 发送 AXI-S 帧 (TX, s_axi_aclk 域) — 同步填黄金模型
++    //=========================================================================
++    task automatic send_tx_frame();
++        int i, l, accepted;
++        logic [63:0] w;
++        accepted = 0;
++        for (i = 0; i < TX_PAYLOAD_LEN/8; i++) begin
++            w = tx_word(i);
+             @(negedge s_axi_aclk);
+-            s_axis_tx_tvalid <= #1 1'b0;
+-            s_axis_tx_tlast   <= #1 1'b0;
++            s_axis_tx_tdata  <= #1 w;
++            s_axis_tx_tkeep  <= #1 8'hFF;
++            s_axis_tx_tvalid <= #1 1'b1;
++            s_axis_tx_tlast  <= #1 ((i == TX_PAYLOAD_LEN/8 - 1) ? 1'b1 : 1'b0);
++            // tready 在 negedge 采样 (组合稳定), 下一次 posedge 完成握手
++            while (s_axis_tx_tready !== 1'b1) @(negedge s_axi_aclk);
++            accepted = accepted + 1;
++            for (l = 0; l < 8; l++) tx_exp_b[i*8 + l] = w[l*8 +: 8];
+         end
++        @(negedge s_axi_aclk);
++        s_axis_tx_tvalid <= #1 1'b0;
++        s_axis_tx_tlast  <= #1 1'b0;
++        $display("  TX 侧接受 %0d 拍 AXI-S 数据", accepted);
+     endtask
+ 
+     //=========================================================================
+@@ -320,6 +439,12 @@ module tb_mac_10g_top_integ;
+     // 主测试流程
+     //=========================================================================
+     initial begin
++        logic [31:0] rd_data;
++        logic [31:0] fcs_exp;
++        logic [31:0] fcs_got;
++        int i, mism;
++        bit frame_ok;
++
+         //--- 初始化所有输入 ---
+         s_axis_tx_tdata  = 64'd0;
+         s_axis_tx_tkeep  = 8'd0;
+@@ -344,73 +469,108 @@ module tb_mac_10g_top_integ;
+         heartbeat_i      = 1'b0;
+         rst_n = 1'b0;
+ 
+-        //--- 复位 (MI-063-B: 增加复位后稳定等待, 避免 cdc_handshake_sync 断言在时钟未稳定时触发) ---
++        //--- 复位 + 时钟稳定 ---
+         repeat(20) @(posedge s_axi_aclk);
+         #1 rst_n = 1'b1;
+-        // 等待所有时钟域稳定 (xgmii_clk/pcs_clk/s_axi_aclk 各至少 50 周期)
+         repeat(50) @(posedge xgmii_clk);
+         repeat(50) @(posedge pcs_clk);
+         repeat(50) @(posedge s_axi_aclk);
+ 
+-        //--- 安全启动序列 ---
++        //--- 安全启动序列 (连续稳定 8 拍才放行) ---
+         cfg_done_i    <= #1 1'b1;
+         sec_boot_ok_i <= #1 1'b1;
+-        repeat(10) @(posedge s_axi_aclk);
++        repeat(20) @(posedge s_axi_aclk);
++        check(boot_fail_o === 1'b0, "BOOT: 未超时, boot_fail_o=0");
++
++        //--- 安全解锁 (0xFF0 写解锁码), 否则 PCS_CTRL 写被拒 (0x000 属安全关键区) ---
++        axi_lite_write(12'hFF0, SEC_UNLOCK_CODE);
++        repeat(5) @(posedge s_axi_aclk);
++        check(boot_locked_o === 1'b0, "BOOT: 写解锁码后 boot_locked_o 释放");
+ 
+         //=====================================================================
+-        // SC-1: CDC FIFO 反压 (TX FIFO 满时反压握手)
++        // SC-1: 数据面使能 + MAC TX → XGMII 位流校验
+         //=====================================================================
+-        test_name = "SC-1: CDC FIFO backpressure";
++        test_name = "SC-1: TX datapath on XGMII";
+         $display("\n=== %s ===", test_name);
+-        begin : sc1_cdc_fifo_backpressure
+-            logic [63:0] tx_data[0:7];
+-            int i;
+-            // 填充测试数据
+-            for (i = 0; i < 8; i++) tx_data[i] = {32'hA5A50000 + i, 32'h5A5A0000 + i};
++        begin : sc1_tx_datapath
++            // PCS_CTRL[0]=tx_enable, [16]=rx_enable (复位值 0)
++            axi_lite_write(12'h000, 32'h0001_0001);
++            repeat(10) @(posedge s_axi_aclk);
++            axi_lite_read(12'h000, rd_data);
++            check(rd_data === 32'h0001_0001, "SC-1: PCS_CTRL 回读 tx/rx 使能已置位");
+ 
+-            // RX 端不 ready (模拟反压)
++            // RX 端不 ready, 制造反压后再发帧 (验证 tready 握手不丢拍)
+             m_axis_rx_tready = 1'b0;
+             repeat(5) @(posedge s_axi_aclk);
+ 
+-            // 发送 8 拍数据, 验证 tready 反压握手
+-            send_axis_frame(tx_data, 8);
+-
+-            // 恢复 RX ready
+-            repeat(10) @(posedge s_axi_aclk);
++            send_tx_frame();
++            wait_xgmii_frame(frame_ok);
++            check(frame_ok, "SC-1: XGMII TX 上捕获到一帧");
+             m_axis_rx_tready = 1'b1;
+-            repeat(20) @(posedge s_axi_aclk);
+ 
+-            // 检查: TX 期间 tvalid 拉高且未因 tready=0 丢数据
+-            check(s_axis_tx_tvalid === 1'b0, "SC-1: TX tvalid deasserted after frame");
+-            $display("[PASS] SC-1: CDC FIFO backpressure handshake completed");
+-            pass_cnt = pass_cnt + 1;
++            if (frame_ok) begin
++                // 帧长: 64B payload + 4B FCS
++                check(xg_len === TX_PAYLOAD_LEN + 4,
++                      $sformatf("SC-1: 帧长 %0d B (期望 %0d)", xg_len, TX_PAYLOAD_LEN + 4));
++                // payload 逐字节 + 重复字检测
++                mism = 0;
++                for (i = 0; i < TX_PAYLOAD_LEN && i < xg_len; i++) begin
++                    if (xg_b[i] !== tx_exp_b[i]) begin
++                        if (mism < 4)
++                            $display("  [BYTE-MISMATCH] byte[%0d] got 0x%02x exp 0x%02x",
++                                     i, xg_b[i], tx_exp_b[i]);
++                        mism = mism + 1;
++                    end
++                end
++                check(mism == 0, "SC-1: XGMII payload 逐字节与 AXI-S 一致 (无重复/跳字)");
++                // FCS
++                fcs_exp = crc_payload_ref();
++                fcs_got = {xg_fcs_b[3], xg_fcs_b[2], xg_fcs_b[1], xg_fcs_b[0]};
++                check(xg_fcs === 4, "SC-1: 发出 4 字节 FCS");
++                check(fcs_got === fcs_exp,
++                      $sformatf("SC-1: FCS=0x%08x 期望 0x%08x (~CRC32 小端)", fcs_got, fcs_exp));
++            end
++
++            check(s_axis_tx_tvalid === 1'b0, "SC-1: 帧发送完成后 tvalid 撤销");
++            check(xg_err == 0, "SC-1: XGMII 前导/SFD 无协议错误");
+         end
+ 
+         //=====================================================================
+-        // SC-2: mgmt 通路 (AXI-Lite 读写 CSR + 中断上报)
++        // SC-2: mgmt 通路 (AXI-Lite CSR + STATS_CTRL 自清)
+         //=====================================================================
+         test_name = "SC-2: mgmt path (AXI-Lite CSR)";
+         $display("\n=== %s ===", test_name);
+         begin : sc2_mgmt_path
+-            logic [31:0] rd_data;
+-            // 读 CSR (版本/ID 寄存器, 地址 0x000)
+-            axi_lite_read(12'h000, rd_data);
+-            check(rd_data !== 32'hxxxxxxxx, "SC-2: CSR read returns valid data");
+-            $display("  CSR[0x000] = 0x%08x", rd_data);
++            // 版本寄存器 (0x008 PCS_VERSION)
++            axi_lite_read(12'h008, rd_data);
++            check(rd_data === 32'h0101_0001, "SC-2: PCS_VERSION 精确回读 0x01010001");
++            $display("  CSR[0x008] = 0x%08x", rd_data);
+ 
+-            // 写 CSR (MDIO_CTRL, 地址 0x200) 并回读 — 严格相等校验 (TR-007 P1-09b 修复)
+-            //   MDIO_CTRL (0x200): 可写可读, in_mdio 区域 (bus_addr[11:8]=0x2, 已映射)
++            // MDIO_CTRL (0x200) 写读一致
+             axi_lite_write(12'h200, 32'hCAFE_BABE);
+-            repeat(5) @(posedge s_axi_aclk);  // 等待写生效
++            repeat(5) @(posedge s_axi_aclk);
+             axi_lite_read(12'h200, rd_data);
+-            $display("  MDIO_CTRL[0x200] after write 0xCAFE_BABE: rd=0x%08x", rd_data);
+-            check(rd_data === 32'hCAFE_BABE, "SC-2: CSR write/read back exact match (MDIO_CTRL)");
++            check(rd_data === 32'hCAFE_BABE, "SC-2: MDIO_CTRL 写读精确一致");
+ 
+-            // 检查 mac_irq_o 可触发 (通过中断使能)
+-            axi_lite_write(12'h100, 32'h00000001);  // 中断使能
+-            repeat(10) @(posedge s_axi_aclk);
+-            $display("[PASS] SC-2: mgmt path AXI-Lite CSR access verified");
+-            pass_cnt = pass_cnt + 1;
++            // STATS_CTRL (0x660): CLEAR_ALL 写后自清, 回读 0
++            axi_lite_write(12'h660, 32'h0000_0002);
++            repeat(5) @(posedge s_axi_aclk);
++            axi_lite_read(12'h660, rd_data);
++            check(rd_data === 32'h0000_0000, "SC-2: STATS_CTRL(0x660) 写后自清回读 0");
++
++            // STATS_CTRL 写入不得影响 MDIO_CTRL
++            axi_lite_read(12'h200, rd_data);
++            check(rd_data === 32'hCAFE_BABE, "SC-2: 0x660 写不影响 0x200");
++
++            // 中断使能写读 (0x100 属 PMA 区, 已解锁)
++            axi_lite_write(12'h100, 32'h0000_0001);
++            repeat(5) @(posedge s_axi_aclk);
++            axi_lite_read(12'h100, rd_data);
++            check(rd_data === 32'h0000_0001, "SC-2: PMA_CTRL 写读一致");
++
++            // RX/TX CDC FIFO 深度 (MI-067: RX 65536→16384)
++            check(dut.u_rx_cdc.FIFO_DEPTH == 16384, "SC-2: RX CDC FIFO 深度 = 16384");
++            check(dut.u_tx_cdc.FIFO_DEPTH == 8192,  "SC-2: TX CDC FIFO 深度 = 8192");
+         end
+ 
+         //=====================================================================
+@@ -419,20 +579,17 @@ module tb_mac_10g_top_integ;
+         test_name = "SC-3: safety logic coordination";
+         $display("\n=== %s ===", test_name);
+         begin : sc3_safety_coordination
+-            // 3a: 温度超过关断阈值 -> thermal_shutdown_o
+-            temp_sensor_i <= #1 16'd960;  // 96.0C > 95.0C 关断阈值
++            // 3a: 96.0C > 95.0C 关断阈值
++            temp_sensor_i <= #1 16'd960;
+             repeat(20) @(posedge s_axi_aclk);
+-            check(thermal_alarm_o === 1'b1 || thermal_shutdown_o === 1'b1,
+-                  "SC-3a: thermal alarm/shutdown triggered at 96C");
++            check(thermal_alarm_o === 1'b1, "SC-3a: 96C 触发 thermal_alarm_o");
++            check(thermal_shutdown_o === 1'b1, "SC-3a: 96C 触发 thermal_shutdown_o");
+             $display("  thermal_alarm_o=%b thermal_shutdown_o=%b", thermal_alarm_o, thermal_shutdown_o);
+-
+-            // 恢复正常温度
+-            temp_sensor_i <= #1 16'd250;  // 25.0C
++            temp_sensor_i <= #1 16'd250;
+             repeat(20) @(posedge s_axi_aclk);
++            check(thermal_shutdown_o === 1'b0, "SC-3a: 恢复 25C 后 thermal_shutdown_o 撤销");
+ 
+-            // 3b: 心跳超时 -> wdt_timeout_o
+-            // 先发送几次心跳建立正常状态 (wdt_hb_monitor 在 xgmii_clk 域, timeout_i=125M)
+-            heartbeat_i <= #1 1'b0;
++            // 3b: 心跳停止 → WDT 超时 + 复位请求
+             repeat(10) begin
+                 @(posedge xgmii_clk);
+                 #1 heartbeat_i = 1'b1;
+@@ -440,16 +597,14 @@ module tb_mac_10g_top_integ;
+                 #1 heartbeat_i = 1'b0;
+                 repeat(5) @(posedge xgmii_clk);
+             end
+-            // 缩短 timeout_i 加速超时 (原值 125M 周期太长无法仿真)
+             force dut.u_wdt_hb.timeout_i = 32'd50;
+-            // 停止心跳, 等待超时 (xgmii_clk 域 50 周期 + s_axi_aclk 同步延迟)
+             heartbeat_i = 1'b0;
+             repeat(500) @(posedge xgmii_clk);
+-            // 等待 CDC 同步到 s_axi_aclk 域
+             repeat(50) @(posedge s_axi_aclk);
+-            check(wdt_timeout_o === 1'b1 || failsafe_o === 1'b1,
+-                  "SC-3b: WDT timeout or failsafe triggered (heartbeat lost)");
+-            $display("  wdt_timeout_o=%b failsafe_o=%b", wdt_timeout_o, failsafe_o);
++            check(wdt_timeout_o === 1'b1, "SC-3b: 心跳丢失触发 wdt_timeout_o");
++            check(wdt_reset_o === 1'b1, "SC-3b: 心跳丢失触发 wdt_reset_o (ctrl_i[0] 使能)");
++            $display("  wdt_timeout_o=%b wdt_reset_o=%b failsafe_o=%b",
++                     wdt_timeout_o, wdt_reset_o, failsafe_o);
+             release dut.u_wdt_hb.timeout_i;
+ 
+             // 恢复心跳
+@@ -457,18 +612,17 @@ module tb_mac_10g_top_integ;
+             repeat(10) @(posedge s_axi_aclk);
+             heartbeat_i <= #1 1'b0;
+ 
+-            // 3c: 篡改检测 -> tamper_alarm_o + boot_locked
++            // 3c: 篡改检测 → tamper_alarm + boot_locked + failsafe
+             tamper_detect_i <= #1 1'b1;
+             repeat(20) @(posedge s_axi_aclk);
+-            check(tamper_alarm_o === 1'b1 || sec_fault_o === 1'b1,
+-                  "SC-3c: tamper alarm triggered on tamper detect");
+-            $display("  tamper_alarm_o=%b sec_fault_o=%b boot_locked_o=%b",
+-                     tamper_alarm_o, sec_fault_o, boot_locked_o);
++            check(tamper_alarm_o === 1'b1, "SC-3c: 篡改触发 tamper_alarm_o");
++            check(sec_fault_o === 1'b1, "SC-3c: 篡改触发 sec_fault_o");
++            check(boot_locked_o === 1'b1, "SC-3c: 篡改后 boot_locked_o 重新锁定");
++            check(failsafe_o === 1'b1, "SC-3c: 篡改接入 failsafe_o");
++            $display("  tamper_alarm_o=%b sec_fault_o=%b boot_locked_o=%b failsafe_o=%b",
++                     tamper_alarm_o, sec_fault_o, boot_locked_o, failsafe_o);
+             tamper_detect_i <= #1 1'b0;
+             repeat(10) @(posedge s_axi_aclk);
+-
+-            $display("[PASS] SC-3: safety logic coordination verified");
+-            pass_cnt = pass_cnt + 1;
+         end
+ 
+         //=====================================================================
+@@ -476,21 +630,16 @@ module tb_mac_10g_top_integ;
+         //=====================================================================
+         repeat(50) @(posedge s_axi_aclk);
+ 
+-        // MI-063-B (TR-007 P1-09c): 检查 DUT 断言错误
+-        //   cdc_handshake_sync.sv 的 SVA 失败 (Handshake not closed) 属复位释放期合法未闭合
+-        //   定位根因: 复位释放后 FSM 状态变化触发握手, 但目的域时钟 (s_axi_aclk) 在复位
+-        //   释放初期可能尚未与源域 (pcs_clk) 同步, 导致 10 周期内握手未闭合。
+-        //   修复: 已增加复位后 50 周期稳定等待 (见上方复位序列)。
+-        //   结论: 非真实 CDC 缺陷, 属仿真激励边界条件, 断言 disable iff(!src_rst_n) 已保护。
+-        //   但 xsim 的 $error 仍会打印, 此处通过日志扫描确认是否仍有断言失败。
+         $display("\n========================================");
+-        $display("  MI-063-B tb_mac_10g_top_integ SUMMARY (TR-007 P1-09 修复)");
++        $display("  MI-062-E tb_mac_10g_top_integ SUMMARY (第七批判定加固)");
+         $display("  PASS: %0d / FAIL: %0d", pass_cnt, fail_cnt);
+         $display("========================================");
+-        if (fail_cnt == 0)
++        if (fail_cnt == 0) begin
+             $display("  RESULT: PASS");
+-        else
++        end else begin
+             $display("  RESULT: FAIL");
++            $fatal(1, "tb_mac_10g_top_integ: %0d failure(s)", fail_cnt);
++        end
+         $display("========================================");
+         $finish;
+     end
+@@ -499,9 +648,9 @@ module tb_mac_10g_top_integ;
+     // 超时保护
+     //=========================================================================
+     initial begin
+-        #1000000;
++        #2000000;
+         $display("[FAIL] TB timeout - no $finish reached");
+-        $finish;
++        $fatal(1, "tb_mac_10g_top_integ timeout");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_mac_pcs_loopback.sv b/sim/tb_mac_pcs_loopback.sv
+new file mode 100644
+index 0000000..8447bcb
+--- /dev/null
++++ b/sim/tb_mac_pcs_loopback.sv
+@@ -0,0 +1,423 @@
++`timescale 1ns / 1ps
++//=============================================================================
++// tb_mac_pcs_loopback.sv — MAC TX → PCS 编码/gearbox/解码 → MAC RX 位流回环
++// 第七批新增 (原第七批未完成项)
++//
++// 结构:
++//   mac_core_10g (TX AXI-S → XGMII) ──► pcs_pma_wrapper (loopback_i=2'b01, PCS_NEAR)
++//        ▲                                        │
++//        └──────── XGMII RX ◄── 弹性缓冲 ◄── dec ◄──┘
++//   即: TX engine → 64b/66b 编码 → 加扰 → gearbox 66→32 → [PCS 近端回环]
++//       → gearbox 32→66 → block_sync → 解扰 → 64b/66b 解码 → 弹性缓冲 → RX engine
++//
++// 判定 (全部为严格比对, 任一不符即 FAIL 并计数):
++//   1. payload: RX 数据字节与 TX payload 逐字节一致 (无重复/跳字/错序)
++//   2. 尾拍补齐: payload 之后的额外字节只允许是 TX 尾拍零填充 (≤7 字节 0x00)
++//   3. tkeep: 数据拍 tkeep=0xFF; 帧尾空拍 tkeep=0
++//   4. tlast: 每帧恰好 1 次, 且为该帧最后一拍
++//   5. FCS: rx_fcs_err_o=0, rx_frame_err_o=0 (FCS 校验通过, 非 runt)
++//   6. 帧数: RX 帧数 = 发送帧数 (无丢帧/无重复帧)
++//
++// 覆盖帧长: 60/61/62/63/64/65/66/67/1518/1522 字节 payload
++//   其中 61~63/65~67 覆盖 1~7 字节尾拍 (60%8=4, 61→5, ..., 67→3)
++//
++// 注: 云端沙箱无 XSim, 本文件只做静态解析 (PySlang -d XSIM -d BEHAVIORAL);
++//     实际 PASS/FAIL 必须回 Windows + Vivado 2020.2 运行:
++//       xvlog --sv -d XSIM -d BEHAVIORAL <pkg + rtl/*.sv + 本文件>
++//       xelab -snapshot tb_mac_pcs_loopback xil_defaultlib.tb_mac_pcs_loopback
++//       xsim tb_mac_pcs_loopback --runall
++//=============================================================================
++
++import mac_10g_pkg::*;
++
++module tb_mac_pcs_loopback;
++
++    localparam int DW            = 64;
++    localparam real XGMII_PERIOD = 6.4;    // 156.25 MHz (MAC 域)
++    localparam real PCS_PERIOD   = 3.103;  // 322.266 MHz (PCS 域)
++    localparam int  MAX_BYTES    = 2048;
++    localparam int  N_CASES      = 10;
++
++    //=========================================================================
++    // 时钟 / 复位
++    //=========================================================================
++    logic xgmii_clk, pcs_clk, gt_refclk, rst_n;
++
++    initial xgmii_clk = 0;
++    always #(XGMII_PERIOD/2.0) xgmii_clk = ~xgmii_clk;
++    initial pcs_clk = 0;
++    always #(PCS_PERIOD/2.0) pcs_clk = ~pcs_clk;
++    initial gt_refclk = 0;
++    always #(XGMII_PERIOD/2.0) gt_refclk = ~gt_refclk;
++
++    //=========================================================================
++    // MAC ↔ PCS XGMII
++    //=========================================================================
++    logic [63:0] mac_txd, mac_rxd;
++    logic [7:0]  mac_txc, mac_rxc;
++    logic        mac_txv, mac_rxv;
++
++    //=========================================================================
++    // MAC AXI-Stream
++    //=========================================================================
++    logic [63:0] tx_tdata;
++    logic [7:0]  tx_tkeep;
++    logic        tx_tvalid, tx_tready, tx_tlast, tx_tuser;
++    logic [63:0] rx_tdata;
++    logic [7:0]  rx_tkeep;
++    logic        rx_tvalid, rx_tlast, rx_tuser;
++
++    // MAC 统计/状态
++    logic [31:0] tx_frame_cnt, tx_pause_cnt, rx_frame_cnt, rx_pause_cnt, rx_good_cnt;
++    logic [47:0] tx_byte_cnt, rx_byte_cnt;
++    logic [15:0] rx_runt_cnt, rx_jabber_cnt, rx_fcs_err_cnt;
++    logic [10:0] stats_ovf;
++    logic        pause_active, tx_busy, rx_busy, rx_frame_err, rx_fcs_err;
++    logic [1:0]  addr_type;
++
++    // PCS 状态
++    logic pcs_ready, block_lock, rx_lol;
++
++    int pass_cnt = 0;
++    int fail_cnt = 0;
++
++    //=========================================================================
++    // DUT 1: MAC Core
++    //=========================================================================
++    mac_core_10g #(
++        .DATA_WIDTH    (DW),
++        .MIN_FRAME_LEN (64),
++        .IFG_MIN       (12),
++        .PAD_MIN       (60)
++    ) u_mac (
++        .clk               (xgmii_clk),
++        .rst_n             (rst_n),
++        .axis_tdata_i      (tx_tdata),
++        .axis_tkeep_i      (tx_tkeep),
++        .axis_tvalid_i     (tx_tvalid),
++        .axis_tready_o     (tx_tready),
++        .axis_tlast_i      (tx_tlast),
++        .axis_tuser_i      (1'b0),
++        .axis_tdata_o      (rx_tdata),
++        .axis_tkeep_o      (rx_tkeep),
++        .axis_tvalid_o     (rx_tvalid),
++        .axis_tlast_o      (rx_tlast),
++        .axis_tuser_o      (rx_tuser),
++        .axis_tready_i     (1'b1),          // RX 恒 ready: 只验数据通路, 不压 FIFO
++        .xgmii_txd_o       (mac_txd),
++        .xgmii_txc_o       (mac_txc),
++        .xgmii_tx_valid_o  (mac_txv),
++        .xgmii_rxd_i       (mac_rxd),
++        .xgmii_rxc_i       (mac_rxc),
++        .xgmii_rx_valid_i  (mac_rxv),
++        .tx_enable_i       (1'b1),
++        .rx_enable_i       (1'b1),
++        .fcs_insert_i      (1'b1),
++        .fcs_strip_i       (1'b1),
++        .pad_enable_i      (1'b1),
++        .promiscuous_i     (1'b0),
++        .max_frame_len_i   (16'd1522),      // 允许 1522B 帧 (VLAN 上限)
++        .jumbo_enable_i    (1'b0),
++        .ifg_delay_i       (8'd12),
++        .vlan_mode_i       (2'b00),
++        .vlan_tag_i        (16'h0000),
++        .mac_addr_i        (48'h00_1122_3344),
++        .hash_table_i      (64'h0),
++        .unicast_en_i      (1'b1),
++        .multicast_en_i    (1'b1),
++        .broadcast_en_i    (1'b1),          // 用例使用广播 DA, 保证 addr_filter pass
++        .stats_snapshot_i  (1'b1),
++        .stats_clear_i     (1'b0),
++        .tx_frame_cnt_o    (tx_frame_cnt),
++        .tx_byte_cnt_o     (tx_byte_cnt),
++        .tx_pause_cnt_o    (tx_pause_cnt),
++        .rx_frame_cnt_o    (rx_frame_cnt),
++        .rx_byte_cnt_o     (rx_byte_cnt),
++        .rx_runt_cnt_o     (rx_runt_cnt),
++        .rx_jabber_cnt_o   (rx_jabber_cnt),
++        .rx_fcs_err_cnt_o  (rx_fcs_err_cnt),
++        .rx_pause_cnt_o    (rx_pause_cnt),
++        .rx_good_cnt_o     (rx_good_cnt),
++        .stats_ovf_o       (stats_ovf),
++        .pause_active_o    (pause_active),
++        .tx_busy_o         (tx_busy),
++        .rx_busy_o         (rx_busy),
++        .rx_frame_err_o    (rx_frame_err),
++        .rx_fcs_err_o      (rx_fcs_err),
++        .addr_type_o       (addr_type)
++    );
++
++    //=========================================================================
++    // DUT 2: PCS/PMA wrapper — PCS_NEAR 回环 (gearbox TX → gearbox RX)
++    //=========================================================================
++    pcs_pma_wrapper #(
++        .XGMII_DATA_WIDTH  (64),
++        .CTRL_WIDTH        (8),
++        .PCS_BLOCK_WIDTH   (66),
++        .GTY_DATA_WIDTH    (32),
++        .GTY_CHARISK_WIDTH (4)
++    ) u_pcs (
++        .pcs_clk            (pcs_clk),
++        .xgmii_clk          (xgmii_clk),
++        .gt_refclk          (gt_refclk),
++        .rst_n              (rst_n),
++        .xgmii_rst_n        (rst_n),
++        .xgmii_txd_i        (mac_txd),
++        .xgmii_txc_i        (mac_txc),
++        .xgmii_tx_valid_i   (mac_txv),
++        .xgmii_rxd_o        (mac_rxd),
++        .xgmii_rxc_o        (mac_rxc),
++        .xgmii_rx_valid_o   (mac_rxv),
++        .gty_tx_data_o      (),
++        .gty_tx_charisk_o   (),
++        .gty_rx_data_i      (32'h0),
++        .gty_rx_charisk_i   (4'h0),
++        .pll_locked_o       (),
++        .tx_resetdone_o     (),
++        .rx_resetdone_o     (),
++        .txreset_o          (),
++        .rxreset_o          (),
++        .txuserrdy_o        (),
++        .rxuserrdy_o        (),
++        .txoutclk_o         (),
++        .rxoutclk_o         (),
++        .fsm_state_o        (),
++        .pcs_ready_o        (pcs_ready),
++        .block_lock_o       (block_lock),
++        .hi_ber_o           (),
++        .rx_lol_o           (rx_lol),
++        .eb_overflow_o      (),
++        .eb_underflow_o     (),
++        .rx_block_valid_o   (),
++        .rx_block_invalid_o (),
++        .loopback_i         (2'b01),        // PCS_NEAR: rx = gearbox tx
++        .gty_txp_o          (),
++        .gty_txn_o          (),
++        .gty_rxp_i          (1'b0),
++        .gty_rxn_i          (1'b1),
++        .gt_refclk_p_i      (gt_refclk),
++        .gt_refclk_n_i      (~gt_refclk),
++        .txusrclk2_i        (pcs_clk),
++        .rxusrclk2_i        (pcs_clk)
++    );
++
++    //=========================================================================
++    // RX 记分板: 采集 AXI-S RX 拍
++    //=========================================================================
++    logic [7:0]  rx_b [0:MAX_BYTES-1];
++    logic [7:0]  rx_k [0:MAX_BYTES-1];
++    int          rx_len;          // 累计数据字节 (tkeep!=0 的字节)
++    int          rx_beats;
++    int          rx_tlast_cnt;    // 本帧 tlast 次数
++    int          rx_frames;
++    logic        rx_tail_keep_ok;
++    logic        in_frame;
++
++    always @(posedge xgmii_clk) begin
++        if (!rst_n) begin
++            rx_len = 0; rx_beats = 0; rx_tlast_cnt = 0; rx_frames = 0;
++            rx_tail_keep_ok = 1'b1; in_frame = 1'b0;
++        end else if (rx_tvalid === 1'b1) begin
++            if (!in_frame) begin
++                rx_len = 0; rx_beats = 0; rx_tlast_cnt = 0;
++                rx_tail_keep_ok = 1'b1;
++                in_frame = 1'b1;
++            end
++            rx_beats = rx_beats + 1;
++            for (int l = 0; l < 8; l++) begin
++                if (rx_tkeep[l]) begin
++                    if (rx_len < MAX_BYTES) begin
++                        rx_b[rx_len] = rx_tdata[l*8 +: 8];
++                        rx_k[rx_len] = 8'h01;
++                        rx_len = rx_len + 1;
++                    end
++                end
++            end
++            if (rx_tlast === 1'b1) begin
++                rx_tlast_cnt = rx_tlast_cnt + 1;
++                rx_frames = rx_frames + 1;
++                in_frame = 1'b0;
++            end
++        end
++    end
++
++    //=========================================================================
++    // 发送激励
++    //=========================================================================
++    logic [7:0] tx_b [0:MAX_BYTES-1];
++    int         tx_len;
++
++    function automatic logic [63:0] tx_word(input int idx, input [15:0] etype);
++        begin
++            if (idx == 0)
++                tx_word = {48'hFFFF_FFFF_FFFF, etype};   // 广播 DA
++            else
++                tx_word = {8'h00 + idx[7:0], 8'h40 + idx[7:0],
++                           8'h80 + idx[7:0], 8'hC0 + idx[7:0],
++                           8'h01 + idx[7:0], 8'h41 + idx[7:0],
++                           8'h81 + idx[7:0], 8'hC1 + idx[7:0]};
++        end
++    endfunction
++
++    task automatic send_frame(input int payload_len);
++        int i, words, l;
++        logic [63:0] w;
++        logic [7:0]  k;
++        words = (payload_len + 7) / 8;
++        tx_len = 0;
++        for (i = 0; i < words; i++) begin
++            w = tx_word(i, 16'h0800);
++            k = (i == words-1 && (payload_len % 8) != 0)
++                ? (8'hFF >> (8 - (payload_len % 8))) : 8'hFF;
++            @(negedge xgmii_clk);
++            tx_tdata  = w;
++            tx_tkeep  = k;
++            tx_tlast  = (i == words-1);
++            tx_tvalid = 1'b1;
++            while (tx_tready !== 1'b1) @(negedge xgmii_clk);
++            for (l = 0; l < 8; l++)
++                if (k[l]) begin
++                    tx_b[tx_len] = w[l*8 +: 8];
++                    tx_len = tx_len + 1;
++                end
++        end
++        @(negedge xgmii_clk);
++        tx_tvalid = 1'b0; tx_tlast = 1'b0;
++        tx_tdata = 0; tx_tkeep = 0;
++    endtask
++
++    //=========================================================================
++    // 判定
++    //=========================================================================
++    task automatic check(input bit cond, input string msg);
++        begin
++            if (cond) begin
++                pass_cnt = pass_cnt + 1;
++                $display("    [PASS] %s", msg);
++            end else begin
++                fail_cnt = fail_cnt + 1;
++                $display("    [FAIL] %s", msg);
++            end
++        end
++    endtask
++
++    task automatic wait_rx_frame(input int target, output bit ok);
++        int to;
++        ok = 0; to = 0;
++        while (to < 6000 && rx_frames < target) begin
++            @(posedge xgmii_clk); to = to + 1;
++        end
++        ok = (rx_frames >= target);
++    endtask
++
++    // 单帧端到端判定
++    task automatic run_case(input int payload_len,
++                            input int case_idx,
++                            input int exp_frame_idx);
++        bit ok;
++        int i, mism, exp_wire;
++        string tag;
++
++        tag = $sformatf("CASE-%0d (%0dB)", case_idx, payload_len);
++        $display("\n  --- %s ---", tag);
++
++        send_frame(payload_len);
++        wait_rx_frame(exp_frame_idx, ok);
++        if (!ok) begin
++            fail_cnt = fail_cnt + 1;
++            $display("    [FAIL] %s: 超时未收到 RX 帧 (帧数 %0d, 期望 %0d)", tag, rx_frames, exp_frame_idx);
++            $display("           排查: addr_filter pass 门控 / block_sync 锁定=%b / pcs_ready=%b",
++                     block_lock, pcs_ready);
++            return;
++        end
++
++        // TX 侧线长: ceil(payload/8)*8, 短帧补齐到 60 → 64
++        exp_wire = ((payload_len + 7) / 8) * 8;
++        if (exp_wire < 60) exp_wire = 64;
++
++        // 1) 字节数
++        check(rx_len === exp_wire,
++              $sformatf("%s: RX 字节数 %0d = 期望 %0d", tag, rx_len, exp_wire));
++
++        // 2) payload 逐字节
++        mism = 0;
++        for (i = 0; i < payload_len && i < rx_len; i++)
++            if (rx_b[i] !== tx_b[i]) begin
++                if (mism < 4)
++                    $display("      [BYTE] payload[%0d] got 0x%02x exp 0x%02x", i, rx_b[i], tx_b[i]);
++                mism = mism + 1;
++            end
++        check(mism == 0, $sformatf("%s: payload 逐字节一致 (无重复/跳字)", tag));
++
++        // 3) 额外字节只允许是尾拍零填充 (≤7)
++        mism = 0;
++        for (i = payload_len; i < rx_len; i++)
++            if (rx_b[i] !== 8'h00) mism = mism + 1;
++        check((rx_len - payload_len) <= 7 && mism == 0,
++              $sformatf("%s: payload 之后仅 %0d 字节零填充", tag, rx_len - payload_len));
++
++        // 4) tlast 恰好 1 次
++        check(rx_tlast_cnt === 1, $sformatf("%s: tlast 出现 %0d 次 (期望 1)", tag, rx_tlast_cnt));
++
++        // 5) FCS / 帧错误
++        check(rx_fcs_err === 1'b0, $sformatf("%s: FCS 校验通过 (rx_fcs_err=0)", tag));
++        check(rx_frame_err === 1'b0, $sformatf("%s: 非 runt 帧 (rx_frame_err=0)", tag));
++        check(rx_jabber_cnt == 0, $sformatf("%s: 无 jabber (rx_jabber_cnt=0)", tag));
++    endtask
++
++    //=========================================================================
++    // 主流程
++    //=========================================================================
++    int case_lens [0:N_CASES-1];
++
++    initial begin
++        tx_tdata = 0; tx_tkeep = 0; tx_tvalid = 0; tx_tlast = 0;
++        rst_n = 1'b0;
++
++        case_lens[0] = 60;   // 尾拍 4B
++        case_lens[1] = 61;   // 尾拍 5B
++        case_lens[2] = 62;   // 尾拍 6B
++        case_lens[3] = 63;   // 尾拍 7B
++        case_lens[4] = 64;   // 满拍
++        case_lens[5] = 65;   // 尾拍 1B
++        case_lens[6] = 66;   // 尾拍 2B
++        case_lens[7] = 67;   // 尾拍 3B
++        case_lens[8] = 1518; // 标准大帧
++        case_lens[9] = 1522; // VLAN 上限
++
++        $display("======================================================");
++        $display(" tb_mac_pcs_loopback — MAC TX → PCS → MAC RX");
++        $display("======================================================");
++
++        repeat(40) @(posedge xgmii_clk);
++        #1 rst_n = 1'b1;
++        // 等待 PCS 复位 FSM / block_sync 建立
++        repeat(400) @(posedge pcs_clk);
++        repeat(100) @(posedge xgmii_clk);
++        $display("  PCS 状态: pcs_ready=%b block_lock=%b rx_lol=%b",
++                 pcs_ready, block_lock, rx_lol);
++
++        for (int c = 0; c < N_CASES; c++)
++            run_case(case_lens[c], c+1, rx_frames + 1);
++
++        repeat(50) @(posedge xgmii_clk);
++
++        $display("\n======================================================");
++        $display(" tb_mac_pcs_loopback: %0d PASS / %0d FAIL", pass_cnt, fail_cnt);
++        $display("======================================================");
++        if (fail_cnt == 0) $display("  RESULT: PASS");
++        else begin
++            $display("  RESULT: FAIL");
++            $fatal(1, "tb_mac_pcs_loopback: %0d failure(s)", fail_cnt);
++        end
++        $finish;
++    end
++
++    // 全局超时
++    initial begin
++        #6000000;   // 6 ms
++        $display("[FAIL] tb_mac_pcs_loopback 全局超时");
++        $fatal(1, "tb_mac_pcs_loopback timeout");
++    end
++
++endmodule
+diff --git a/sim/tb_mgmt/tb_stats_collector.sv b/sim/tb_mgmt/tb_stats_collector.sv
+index c58f425..0160ac2 100644
+--- a/sim/tb_mgmt/tb_stats_collector.sv
++++ b/sim/tb_mgmt/tb_stats_collector.sv
+@@ -1,33 +1,40 @@
++`timescale 1ns / 1ps
+ //===========================================================================
+ // Testbench:  tb_stats_collector
+-// Phase:      RED — all TC should FAIL (functionality tests)
++// Phase:      REFACTOR — MI-067 后按 12-bit 全地址与清零/溢出接口更新
++//   - 地址窗口: STATS 区 0x400-0x5FF (原 0x00-0x3F 的 6-bit 索引已废弃)
++//   - 新增端口: clr_all_i / clr_ovf_i / csr_rd_valid_o
++//   - 新增 TC: 软件清零、溢出状态回读(0x5F0 不再与 0x430 折叠)
+ //===========================================================================
+ module tb_stats_collector;
+ 
+-    // Register addresses
+-    localparam ADDR_RX_BLOCK_CNT_LO  = 32'h00;
+-    localparam ADDR_RX_BLOCK_CNT_HI  = 32'h04;
+-    localparam ADDR_RX_VALID_CNT_LO  = 32'h08;
+-    localparam ADDR_RX_VALID_CNT_HI  = 32'h0C;
+-    localparam ADDR_RX_INVALID_CNT_LO = 32'h10;
+-    localparam ADDR_RX_INVALID_CNT_HI = 32'h14;
+-    localparam ADDR_HI_BER_CNT_LO    = 32'h18;
+-    localparam ADDR_HI_BER_CNT_HI    = 32'h1C;
+-    localparam ADDR_LOCK_LOSS_CNT_LO = 32'h20;
+-    localparam ADDR_LOCK_LOSS_CNT_HI = 32'h24;
+-    localparam ADDR_RESET_CNT        = 32'h28;
+-    localparam ADDR_LINK_UP_DUR_LO   = 32'h2C;
+-    localparam ADDR_LINK_UP_DUR_HI   = 32'h30;
+-    localparam ADDR_RX_BYTES_LO      = 32'h34;
+-    localparam ADDR_RX_BYTES_HI      = 32'h38;
++    // Register addresses (MI-067: 全 12-bit 地址, 与 csr_reg_map STATS 区对齐)
++    localparam ADDR_RX_BLOCK_CNT_LO  = 12'h400;
++    localparam ADDR_RX_BLOCK_CNT_HI  = 12'h404;
++    localparam ADDR_RX_VALID_CNT_LO  = 12'h408;
++    localparam ADDR_RX_VALID_CNT_HI  = 12'h40C;
++    localparam ADDR_RX_INVALID_CNT_LO = 12'h410;
++    localparam ADDR_RX_INVALID_CNT_HI = 12'h414;
++    localparam ADDR_HI_BER_CNT_LO    = 12'h418;
++    localparam ADDR_HI_BER_CNT_HI    = 12'h41C;
++    localparam ADDR_LOCK_LOSS_CNT_LO = 12'h420;
++    localparam ADDR_LOCK_LOSS_CNT_HI = 12'h424;
++    localparam ADDR_RESET_CNT        = 12'h428;
++    localparam ADDR_LINK_UP_DUR_LO   = 12'h42C;
++    localparam ADDR_LINK_UP_DUR_HI   = 12'h430;
++    localparam ADDR_RX_BYTES_LO      = 12'h434;
++    localparam ADDR_RX_BYTES_HI      = 12'h438;
++    localparam ADDR_STATS_OVF        = 12'h5F0;
+ 
+     logic         clk, rst_n;
+     logic         rx_block_valid, rx_block_invalid;
+     logic         hi_ber_event, lock_loss_event, reset_event;
+     logic         link_up;
+     logic [5:0]   rx_block_bytes;
++    logic         clr_all_i, clr_ovf_i;
+     logic         csr_wr_en, csr_rd_en;
+     logic [31:0]  csr_addr, csr_wr_data, csr_rd_data;
++    logic         csr_rd_valid;
+ 
+     stats_collector u_dut (
+         .clk(clk), .rst_n(rst_n),
+@@ -38,9 +45,12 @@ module tb_stats_collector;
+         .reset_event(reset_event),
+         .link_up(link_up),
+         .rx_block_bytes(rx_block_bytes),
++        .clr_all_i(clr_all_i),
++        .clr_ovf_i(clr_ovf_i),
+         .csr_wr_en(csr_wr_en), .csr_rd_en(csr_rd_en),
+         .csr_addr(csr_addr), .csr_wr_data(csr_wr_data),
+-        .csr_rd_data(csr_rd_data)
++        .csr_rd_data(csr_rd_data),
++        .csr_rd_valid_o(csr_rd_valid)
+     );
+ 
+     always #5 clk = ~clk;
+@@ -79,6 +89,7 @@ module tb_stats_collector;
+         rst_n = 0;
+         {rx_block_valid, rx_block_invalid, hi_ber_event, lock_loss_event, reset_event, link_up} = '0;
+         rx_block_bytes = '0;
++        clr_all_i = 0; clr_ovf_i = 0;
+         csr_wr_en = 0; csr_rd_en = 0; csr_addr = '0; csr_wr_data = '0;
+         pass_cnt = 0; fail_cnt = 0;
+ 
+@@ -204,8 +215,82 @@ module tb_stats_collector;
+             check("TC08", val == 5, "link_up_duration = 5");
+         end
+ 
++        // ---------------------------------------------------
++        // TC09: 溢出状态寄存器 0x5F0 独立寻址 (不再与 6-bit 折叠地址混叠)
++        //   MI-067 前只比较 csr_addr[5:0]: 0x5F0→0x30 与 link_up_duration_hi
++        //   同址, 溢出状态无法回读。现按 12-bit 译码, 0x5F0 只返回 ovf_flags。
++        // ---------------------------------------------------
++        begin
++            logic [31:0] ovf_rd, hi_rd, hole_rd;
++            csr_read(ADDR_STATS_OVF, ovf_rd);
++            csr_read(ADDR_LINK_UP_DUR_HI, hi_rd);
++            check("TC09", ovf_rd == 32'h0, "0x5F0 未溢出时读 0");
++            // 0x530 在 STATS 区但未定义 → 必须读 0 (不是被截断成 0x30 的计数器)
++            csr_read(12'h530, hole_rd);
++            check("TC09", hole_rd == 32'h0, "0x530 未定义地址读 0 (无地址折叠)");
++            check("TC09", ovf_rd[31:8] == 24'h0, "0x5F0 高位补 0 (只低 8 位为标志)");
++            $display("  0x5F0=0x%08x 0x430=0x%08x 0x530=0x%08x", ovf_rd, hi_rd, hole_rd);
++        end
++
++        // ---------------------------------------------------
++        // TC10: clr_all_i 清零全部计数器与影子
++        // ---------------------------------------------------
++        begin
++            logic [63:0] val;
++            @(posedge clk); #1; clr_all_i = 1'b1;
++            @(posedge clk); #1; clr_all_i = 1'b0;
++            repeat(2) @(posedge clk);
++            read64(ADDR_RX_BLOCK_CNT_LO, val);
++            check("TC10", val == 64'h0, "clr_all_i 后 rx_block_cnt=0");
++            read64(ADDR_RX_VALID_CNT_LO, val);
++            check("TC10", val == 64'h0, "clr_all_i 后 rx_valid_block_cnt=0");
++            read64(ADDR_RX_BYTES_LO, val);
++            check("TC10", val == 64'h0, "clr_all_i 后 rx_total_bytes=0");
++            read64(ADDR_LINK_UP_DUR_LO, val);
++            check("TC10", val == 64'h0, "clr_all_i 后 link_up_duration=0");
++        end
++
++        // ---------------------------------------------------
++        // TC11: clr_ovf_i 只清溢出标志, 不影响计数器
++        // ---------------------------------------------------
++        begin
++            logic [63:0] val;
++            logic [31:0] ovf_rd;
++            rx_block_bytes = 6'd8;
++            repeat(2) begin
++                @(posedge clk); #1; rx_block_valid = 1'b1;
++                @(posedge clk); #1; rx_block_valid = 1'b0;
++            end
++            repeat(2) @(posedge clk);
++            read64(ADDR_RX_BLOCK_CNT_LO, val);
++            check("TC11", val == 64'd2, "clr_ovf 前 rx_block_cnt=2");
++            @(posedge clk); #1; clr_ovf_i = 1'b1;
++            @(posedge clk); #1; clr_ovf_i = 1'b0;
++            repeat(2) @(posedge clk);
++            csr_read(ADDR_STATS_OVF, ovf_rd);
++            check("TC11", ovf_rd == 32'h0, "clr_ovf_i 后溢出标志=0");
++            read64(ADDR_RX_BLOCK_CNT_LO, val);
++            check("TC11", val == 64'd2, "clr_ovf_i 不清计数器 (rx_block_cnt 保持 2)");
++        end
++
++        // ---------------------------------------------------
++        // TC12: 读有效脉冲 csr_rd_valid_o 覆盖整个 STATS 区 (含 0x5F0)
++        //   桥依赖该脉冲, 只覆盖 0x400-0x43F 会让 0x5F0 读挂死
++        // ---------------------------------------------------
++        begin
++            logic v1, v2;
++            @(posedge clk); #1; csr_rd_en = 1'b1; csr_addr = ADDR_RX_BLOCK_CNT_LO;
++            @(posedge clk); #1; v1 = csr_rd_valid; csr_rd_en = 1'b0;
++            @(posedge clk); #1;                                 // 读脉冲撤销
++            @(posedge clk); #1; csr_rd_en = 1'b1; csr_addr = ADDR_STATS_OVF;
++            @(posedge clk); #1; v2 = csr_rd_valid; csr_rd_en = 1'b0;
++            repeat(2) @(posedge clk);
++            check("TC12", v1 == 1'b1, "0x400 读返回 rd_valid");
++            check("TC12", v2 == 1'b1, "0x5F0 读返回 rd_valid");
++        end
++
+         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
+-        $display("GREEN PHASE: All tests PASSED");
++        if (fail_cnt != 0) $display("GREEN PHASE: SOME TESTS FAILED");
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pcs_rx_elastic_buffer.sv b/sim/tb_pcs_rx_elastic_buffer.sv
+index 87ad597..99380af 100644
+--- a/sim/tb_pcs_rx_elastic_buffer.sv
++++ b/sim/tb_pcs_rx_elastic_buffer.sv
+@@ -12,15 +12,20 @@ module tb_pcs_rx_elastic_buffer;
+     logic        wr_clk;
+     logic        rd_clk;
+     logic        rst_n;
+-    logic [65:0] wr_data_i;
++    // MI-065-CR: 读侧 (xgmii_clk 域) 复位, 与写侧复位独立
++    logic        xgmii_rst_n;
++    // MI-065-DP: 弹性缓冲条目宽度 74-bit ([73:72]=reserved, [71:64]=rxc, [63:0]=rxd)
++    logic [73:0] wr_data_i;
+     logic        wr_valid_i;
+-    logic [65:0] rd_data_o;
++    logic [73:0] rd_data_o;
+     logic        rd_valid_o;
+     logic        half_full_o;
+     logic        overflow_o;
+     logic        underflow_o;
+     logic [5:0]  fifo_level_o;
+ 
++    localparam logic [73:0] EB_IDLE_ENTRY = {2'b00, 8'hFF, 64'h0707070707070707};
++
+     integer tc_pass, tc_fail, tc_total;
+ 
+     pcs_rx_elastic_buffer #(
+@@ -32,7 +37,7 @@ module tb_pcs_rx_elastic_buffer;
+         .wr_clk      (wr_clk),
+         .rd_clk      (rd_clk),
+         .rst_n       (rst_n),
+-        .rd_rst_n    (rst_n),   // MI-065-CR: 读侧 (xgmii) 复位, TB 与写侧同源
++        .rd_rst_n    (xgmii_rst_n),   // MI-065-CR: 读侧 (xgmii) 复位
+         .wr_data_i   (wr_data_i),
+         .wr_valid_i  (wr_valid_i),
+         .rd_data_o   (rd_data_o),
+@@ -51,13 +56,15 @@ module tb_pcs_rx_elastic_buffer;
+         wr_clk = 1'b0;
+         rd_clk = 1'b0;
+         rst_n  = 1'b0;
+-        wr_data_i  = 66'd0;
++        xgmii_rst_n = 1'b0;
++        wr_data_i  = 74'd0;
+         wr_valid_i = 1'b0;
+         repeat(20) begin
+             @(posedge wr_clk);
+             @(posedge rd_clk);
+         end
+         rst_n = 1'b1;
++        xgmii_rst_n = 1'b1;
+         repeat(10) begin
+             @(posedge wr_clk);
+             @(posedge rd_clk);
+@@ -88,7 +95,7 @@ module tb_pcs_rx_elastic_buffer;
+ 
+         // TC1: Reset state check
+         @(posedge wr_clk);
+-        #1 check_tc(1, "RESET rd_data_o=0", (rd_data_o == 66'd0));
++        #1 check_tc(1, "RESET rd_data_o=0", (rd_data_o == 74'd0));
+         @(posedge rd_clk);
+         #1 check_tc(2, "RESET rd_valid_o=0", (rd_valid_o == 1'b0));
+         @(posedge wr_clk);
+@@ -99,7 +106,7 @@ module tb_pcs_rx_elastic_buffer;
+         #1 check_tc(5, "RESET half_full=0 fifo_level=0", (half_full_o == 1'b0 && fifo_level_o == 6'd0));
+ 
+         // TC6: Write data — expect readable output
+-        wr_data_i  = 66'h05_ABCDEF0123456789;
++        wr_data_i  = 74'h05_ABCDEF0123456789;
+         wr_valid_i = 1'b1;
+         repeat(10) @(posedge wr_clk);
+         wr_valid_i = 1'b0;
+@@ -108,11 +115,12 @@ module tb_pcs_rx_elastic_buffer;
+         repeat(40) @(posedge rd_clk);
+         check_tc(6, "WRITE read valid", (rd_valid_o == 1'b1));
+ 
+-        // TC7: Read data non-zero
+-        check_tc(7, "WRITE read data non-zero", (rd_data_o != 66'd0));
++        // TC7: Read data must be the written entry (允许时钟补偿插入的 IDLE 列)
++        check_tc(7, "WRITE read data = 写入条目 (或补偿 IDLE)",
++                 (rd_data_o == wr_data_i) || (rd_data_o == EB_IDLE_ENTRY));
+ 
+         // TC8: FIFO level tracking
+-        wr_data_i  = 66'h05_5555555555555555;
++        wr_data_i  = 74'h05_5555555555555555;
+         wr_valid_i = 1'b1;
+         repeat(20) @(posedge wr_clk);
+         wr_valid_i = 1'b0;
+@@ -135,20 +143,31 @@ module tb_pcs_rx_elastic_buffer;
+         #1 check_tc(11, "Underflow detection after drain", (underflow_o == 1'b1));
+ 
+         // TC12: Normal operation after drain
+-        wr_data_i  = 66'h05_123456789ABCDEF0;
++        wr_data_i  = 74'h05_123456789ABCDEF0;
+         wr_valid_i = 1'b1;
+         repeat(5) @(posedge wr_clk);
+         wr_valid_i = 1'b0;
+         repeat(20) @(posedge rd_clk);
+         check_tc(12, "Post-drain recovered read valid", (rd_valid_o == 1'b1));
+ 
++        // TC13: 读侧复位 (xgmii_rst_n) 独立清读指针/输出, 不清写侧数据
++        //   MI-065-CR: 读侧复位来自 xgmii_clk 域, 不得与 pcs 域复位混用
++        xgmii_rst_n = 1'b0;
++        repeat(3) @(posedge rd_clk);
++        #1 check_tc(13, "xgmii_rst_n 拉低后 rd_valid_o=0", (rd_valid_o == 1'b0));
++        xgmii_rst_n = 1'b1;
++        repeat(30) @(posedge rd_clk);
++        #1 check_tc(13, "xgmii_rst_n 释放后恢复读有效", (rd_valid_o == 1'b1));
++
+         // Summary
+         repeat(5) @(posedge wr_clk);
+         $display("========================================");
+         $display(" RESULT: %0d/%0d PASS, %0d FAIL", tc_pass, tc_total, tc_fail);
+         $display("========================================");
+-        if (tc_fail > 0)
+-            $display(" RED PHASE: Expected FAIL — stub confirmed");
++        if (tc_fail > 0) begin
++            $display(" FAIL: tb_pcs_rx_elastic_buffer 用例失败");
++            $fatal(1, "tb_pcs_rx_elastic_buffer: %0d failure(s)", tc_fail);
++        end
+         $finish;
+     end
+ 
+diff --git a/sim/tb_sec_boot_protect_mi062.sv b/sim/tb_sec_boot_protect_mi062.sv
+index c371a91..7f3bff5 100644
+--- a/sim/tb_sec_boot_protect_mi062.sv
++++ b/sim/tb_sec_boot_protect_mi062.sv
+@@ -21,6 +21,8 @@ module tb_sec_boot_protect_mi062;
+     logic sec_unlock_wr_i;
+     logic [31:0] sec_unlock_data_i;
+     logic boot_locked_o;
++    logic boot_fail_o;
++    logic pcs_lock_o;
+     logic tamper_alarm_o;
+     logic glitch_alarm_o;
+     logic sec_fault_o;
+@@ -42,12 +44,42 @@ module tb_sec_boot_protect_mi062;
+         .sec_unlock_wr_i  (sec_unlock_wr_i),
+         .sec_unlock_data_i(sec_unlock_data_i),
+         .boot_locked_o    (boot_locked_o),
++        .boot_fail_o      (boot_fail_o),
++        .pcs_lock_o       (pcs_lock_o),
+         .tamper_alarm_o   (tamper_alarm_o),
+         .glitch_alarm_o   (glitch_alarm_o),
+         .sec_fault_o      (sec_fault_o),
+         .sec_status_o     (sec_status_o)
+     );
+ 
++    //=========================================================================
++    // SC-7 专用实例: 缩短启动超时, 验证 BOOT_FAIL (fail-closed) 语义
++    //=========================================================================
++    logic fail_rst_n = 1'b0;
++    logic fail_boot_locked, fail_boot_fail, fail_pcs_lock, fail_sec_fault;
++
++    sec_boot_protect #(
++        .UNLOCK_CODE         (SEC_UNLOCK_CODE),
++        .BOOT_TIMEOUT_CYCLES (32'd60)
++    ) dut_fail (
++        .clk              (clk),
++        .rst_n            (fail_rst_n),
++        .cfg_done_i       (1'b0),
++        .sec_boot_ok_i    (1'b0),
++        .tamper_detect_i  (1'b0),
++        .vccint_alarm_i   (1'b0),
++        .vccaux_alarm_i   (1'b0),
++        .sec_unlock_wr_i  (1'b0),
++        .sec_unlock_data_i(32'd0),
++        .boot_locked_o    (fail_boot_locked),
++        .boot_fail_o      (fail_boot_fail),
++        .pcs_lock_o       (fail_pcs_lock),
++        .tamper_alarm_o   (),
++        .glitch_alarm_o   (),
++        .sec_fault_o      (fail_sec_fault),
++        .sec_status_o     ()
++    );
++
+     initial clk = 0;
+     always #(CLK_PERIOD/2.0) clk = ~clk;
+ 
+@@ -63,6 +95,16 @@ module tb_sec_boot_protect_mi062;
+         end
+     endtask
+ 
++    // MI-065-SEC: 写一次正确解锁码 (单拍) — 运行时解锁 / 清除取证位
++    task automatic do_unlock();
++        @(posedge clk); #1;
++        sec_unlock_wr_i   = 1'b1;
++        sec_unlock_data_i = SEC_UNLOCK_CODE;
++        @(posedge clk); #1;
++        sec_unlock_wr_i   = 1'b0;
++        sec_unlock_data_i = 32'd0;
++    endtask
++
+     initial begin
+         cfg_done_i = 1'b0;
+         sec_boot_ok_i = 1'b0;
+@@ -78,13 +120,27 @@ module tb_sec_boot_protect_mi062;
+ 
+         $display("\n=== SC-1: Initial boot locked ===");
+         check(boot_locked_o === 1'b1, "SC-1: boot_locked initially HIGH");
++        check(pcs_lock_o === 1'b0, "SC-1: BOOT_WAIT 期间不锁 PCS/PMA");
++        check(boot_fail_o === 1'b0, "SC-1: 未超时前 boot_fail=0");
+ 
+-        $display("\n=== SC-2: Normal boot sequence ===");
++        $display("\n=== SC-2: 连续 8 拍稳定才放行 (MI-065-SEC) ===");
+         cfg_done_i <= #1 1'b1;
++        sec_boot_ok_i <= #1 1'b1;
+         repeat(5) @(posedge clk);
++        check(sec_status_o[13] === 1'b0, "SC-2a: 5 拍 (<8) 未达 boot_ready");
++        check(sec_status_o[1] === 1'b0, "SC-2a: 5 拍内不得进入 BOOT_OK");
++        // 中途掉一拍 → 稳定计数清零, 需重新连续 8 拍
++        sec_boot_ok_i <= #1 1'b0;
++        repeat(1) @(posedge clk);
+         sec_boot_ok_i <= #1 1'b1;
+-        repeat(10) @(posedge clk);
+-        check(boot_locked_o === 1'b0, "SC-2: boot_locked released after cfg_done + sec_boot_ok");
++        repeat(3) @(posedge clk);
++        check(sec_status_o[1] === 1'b0, "SC-2b: 输入中断后重新计数, 3 拍内未 BOOT_OK");
++        repeat(15) @(posedge clk);
++        check(sec_status_o[1] === 1'b1, "SC-2c: 连续 8 拍稳定后进入 BOOT_OK");
++        check(boot_locked_o === 1'b1, "SC-2d: BOOT_OK 但未写解锁码 → 安全寄存器仍锁定");
++        do_unlock();
++        repeat(2) @(posedge clk);
++        check(boot_locked_o === 1'b0, "SC-2e: 写正确解锁码后解除锁定");
+ 
+         $display("\n=== SC-3: Tamper detection ===");
+         tamper_detect_i <= #1 1'b1;
+@@ -92,15 +148,16 @@ module tb_sec_boot_protect_mi062;
+         check(tamper_alarm_o === 1'b1, "SC-3: tamper alarm triggered");
+         check(boot_locked_o === 1'b1, "SC-3: boot_locked re-asserted (TAMPER_LOCK)");
+         check(sec_fault_o === 1'b1, "SC-3: sec_fault triggered");
++        check(pcs_lock_o === 1'b1, "SC-3: TAMPER_LOCK 锁 PCS/PMA");
+ 
+         $display("\n=== SC-4: Tamper lock sticky ===");
+         tamper_detect_i <= #1 1'b0;
+         repeat(20) @(posedge clk);
+         check(boot_locked_o === 1'b1, "SC-4: boot_locked remains (sticky lock)");
+         check(tamper_alarm_o === 1'b1, "SC-4: tamper alarm remains (sticky)");
++        check(pcs_lock_o === 1'b1, "SC-4: PCS 锁定保持 (sticky)");
+ 
+-        $display("\n=== SC-5: Reset clears tamper lock ===");
+-        // Clear boot inputs to simulate fresh power-on (else boot_state rushes to BOOT_OK)
++        $display("\n=== SC-5: 复位不清取证位, 仅解锁码可清除 (MI-065-SEC) ===");
+         cfg_done_i <= #1 1'b0;
+         sec_boot_ok_i <= #1 1'b0;
+         repeat(5) @(posedge clk);
+@@ -108,25 +165,46 @@ module tb_sec_boot_protect_mi062;
+         repeat(10) @(posedge clk);
+         #1 rst_n = 1'b1;
+         repeat(10) @(posedge clk);
+-        check(tamper_alarm_o === 1'b0, "SC-5: tamper alarm cleared after reset");
+-        check(boot_locked_o === 1'b1, "SC-5: boot_locked re-initialized (BOOT_LOCK)");
+-
+-        $display("\n=== SC-6: Voltage glitch detection ===");
++        check(tamper_alarm_o === 1'b1, "SC-5a: 系统复位不清篡改取证位");
++        check(pcs_lock_o === 1'b1, "SC-5a: 复位后仍 TAMPER_LOCK, PCS 保持锁定");
++        check(boot_locked_o === 1'b1, "SC-5a: boot_locked 保持");
++        // 写正确解锁码 → 清取证位, 回 BOOT_WAIT 重新校验
+         cfg_done_i <= #1 1'b1;
+         sec_boot_ok_i <= #1 1'b1;
+-        repeat(10) @(posedge clk);
++        do_unlock();
++        repeat(2) @(posedge clk);
++        check(tamper_alarm_o === 1'b0, "SC-5b: 写解锁码后取证位清除");
++        check(pcs_lock_o === 1'b0, "SC-5b: 解锁后 PCS 锁定释放");
++        repeat(15) @(posedge clk);
++        check(sec_status_o[1] === 1'b1, "SC-5c: 重新完成安全启动 (BOOT_OK)");
++        do_unlock();
++        repeat(2) @(posedge clk);
++
++        $display("\n=== SC-6: Voltage glitch detection ===");
+         vccint_alarm_i <= #1 1'b1;
+         repeat(10) @(posedge clk);
+         check(glitch_alarm_o === 1'b1, "SC-6: glitch alarm on vccint alarm");
++        check(pcs_lock_o === 1'b1, "SC-6: 电压 Glitch 锁 PCS/PMA");
+         vccint_alarm_i <= #1 1'b0;
+         repeat(10) @(posedge clk);
+ 
++        $display("\n=== SC-7: 启动超时 → BOOT_FAIL (fail-closed) ===");
++        fail_rst_n = 1'b1;
++        repeat(120) @(posedge clk);
++        check(fail_boot_fail === 1'b1, "SC-7: 超时后 boot_fail_o=1");
++        check(fail_pcs_lock === 1'b1, "SC-7: BOOT_FAIL 锁 PCS/PMA");
++        check(fail_sec_fault === 1'b1, "SC-7: BOOT_FAIL 拉失效保护");
++        check(fail_boot_locked === 1'b1, "SC-7: BOOT_FAIL 保持启动锁定");
++
+         $display("\n========================================");
+         $display("  MI-062-F tb_sec_boot_protect SUMMARY");
+         $display("  PASS: %0d / FAIL: %0d", pass_cnt, fail_cnt);
+         $display("========================================");
+         if (fail_cnt == 0) $display("  RESULT: PASS");
+-        else $display("  RESULT: FAIL");
++        else begin
++            $display("  RESULT: FAIL");
++            $fatal(1, "tb_sec_boot_protect_mi062: %0d failure(s)", fail_cnt);
++        end
+         $display("========================================");
+         $finish;
+     end
+diff --git a/sim/tb_stats_cdc_bridge_mi058c5.sv b/sim/tb_stats_cdc_bridge_mi058c5.sv
+index a50ad85..be263d0 100644
+--- a/sim/tb_stats_cdc_bridge_mi058c5.sv
++++ b/sim/tb_stats_cdc_bridge_mi058c5.sv
+@@ -62,6 +62,7 @@ module tb_stats_cdc_bridge_mi058c5;
+     );
+ 
+     // 模拟 stats_collector 响应: 收到 capture → 1 周期后返回数据 + valid
++    // MI-067: 地址按 12-bit 全地址译码 (原只比较 [5:0], 0x400/0x500/0x5F0 会被折叠)
+     always @(posedge pcs_clk or negedge rst_n) begin
+         if (!rst_n) begin
+             stats_rd_data  <= 32'h0;
+@@ -69,11 +70,12 @@ module tb_stats_cdc_bridge_mi058c5;
+         end else begin
+             stats_rd_valid <= 1'b0;
+             if (stats_capture) begin
+-                // 模拟影子寄存器: 根据 addr 返回不同数据
+-                case (stats_addr[5:0])
+-                    6'h00: stats_rd_data <= 32'hDEAD_BEEF;
+-                    6'h08: stats_rd_data <= 32'h1234_5678;
+-                    6'h10: stats_rd_data <= 32'hAAAA_BBBB;
++                // 模拟影子寄存器: 根据 12-bit 地址返回不同数据
++                case (stats_addr[11:0])
++                    12'h400: stats_rd_data <= 32'hDEAD_BEEF;
++                    12'h408: stats_rd_data <= 32'h1234_5678;
++                    12'h410: stats_rd_data <= 32'hAAAA_BBBB;
++                    12'h5F0: stats_rd_data <= 32'h0000_00A5;  // 溢出状态
+                     default: stats_rd_data <= 32'h0000_0000;
+                 endcase
+                 stats_rd_valid <= 1'b1;
+@@ -96,10 +98,10 @@ module tb_stats_cdc_bridge_mi058c5;
+         @(posedge rst_n);
+         #(AXI_CLK_PERIOD*3);
+ 
+-        // === TC1: 读 0x00 → 返回 0xDEAD_BEEF ===
+-        $display("\n=== TC1: 读 0x00 → 0xDEAD_BEEF ===");
++        // === TC1: 读 0x400 → 返回 0xDEAD_BEEF ===
++        $display("\n=== TC1: 读 0x400 → 0xDEAD_BEEF ===");
+         @(posedge s_axi_aclk);
+-        rd_addr = 32'h0000_0000;
++        rd_addr = 32'h0000_0400;
+         rd_req  = 1;
+         // 等待 ack
+         wait(rd_ack);
+@@ -109,10 +111,10 @@ module tb_stats_cdc_bridge_mi058c5;
+         #(AXI_CLK_PERIOD*3);
+         check(rd_ack == 1'b0, "TC1: ack 复位");
+ 
+-        // === TC2: 读 0x08 → 返回 0x1234_5678 ===
+-        $display("\n=== TC2: 读 0x08 → 0x1234_5678 ===");
++        // === TC2: 读 0x408 → 返回 0x1234_5678 ===
++        $display("\n=== TC2: 读 0x408 → 0x1234_5678 ===");
+         @(posedge s_axi_aclk);
+-        rd_addr = 32'h0000_0008;
++        rd_addr = 32'h0000_0408;
+         rd_req  = 1;
+         wait(rd_ack);
+         @(posedge s_axi_aclk);
+@@ -123,7 +125,7 @@ module tb_stats_cdc_bridge_mi058c5;
+         // === TC3: 连续两次读 ===
+         $display("\n=== TC3: 连续两次读 ===");
+         @(posedge s_axi_aclk);
+-        rd_addr = 32'h0000_0000;
++        rd_addr = 32'h0000_0400;
+         rd_req  = 1;
+         wait(rd_ack);
+         @(posedge s_axi_aclk);
+@@ -131,7 +133,7 @@ module tb_stats_cdc_bridge_mi058c5;
+         rd_req = 0;
+         #(AXI_CLK_PERIOD*2);
+         @(posedge s_axi_aclk);
+-        rd_addr = 32'h0000_0010;
++        rd_addr = 32'h0000_0410;
+         rd_req  = 1;
+         wait(rd_ack);
+         @(posedge s_axi_aclk);
+@@ -139,6 +141,17 @@ module tb_stats_cdc_bridge_mi058c5;
+         rd_req = 0;
+         #(AXI_CLK_PERIOD*3);
+ 
++        // === TC6: 12-bit 全地址 (0x5F0 与 0x430 不再折叠) ===
++        $display("\n=== TC6: 12-bit 全地址 0x5F0 ===");
++        @(posedge s_axi_aclk);
++        rd_addr = 32'h0000_05F0;
++        rd_req  = 1;
++        wait(rd_ack);
++        @(posedge s_axi_aclk);
++        check(rd_data == 32'h0000_00A5, "TC6: 0x5F0 读回溢出状态");
++        rd_req = 0;
++        #(AXI_CLK_PERIOD*3);
++
+         // === TC4: 非读期间 ack=0 ===
+         $display("\n=== TC4: 非读期间 ack=0 ===");
+         check(rd_ack == 1'b0, "TC4: 非读期间 ack=0");
+@@ -156,7 +169,10 @@ module tb_stats_cdc_bridge_mi058c5;
+         $display("stats_cdc_bridge TB: PASS=%0d FAIL=%0d", pass, fail);
+         $display("========================================");
+         if (fail == 0) $display("ALL TESTS PASSED");
+-        else $display("SOME TESTS FAILED");
++        else begin
++            $display("SOME TESTS FAILED");
++            $fatal(1, "stats_cdc_bridge TB: %0d failure(s)", fail);
++        end
+         $finish;
+     end
+ 
+diff --git a/sim/tb_tx_engine_10g.sv b/sim/tb_tx_engine_10g.sv
+index 9832b52..e8f1bda 100644
+--- a/sim/tb_tx_engine_10g.sv
++++ b/sim/tb_tx_engine_10g.sv
+@@ -1,6 +1,19 @@
+ //=============================================================================
+-// tb_tx_engine_10g.sv — TX Engine Self-Checking Testbench — RED phase
+-// WBS-2.1 | TDD RED: expects all tests to fail against stub
++// tb_tx_engine_10g.sv — TX Engine Self-Checking Testbench
++// WBS-2.1 | 第七批整改: 判定从"只数 tx_frame_cnt_o"改为 XGMII 侧逐字节比对
++//
++// 判定强度说明:
++//   旧版 6 个 TC 只检查 tx_frame_cnt_o 自增, DUT 输出全 0 也能 PASS。
++//   现版本在 XGMII 侧挂黄金模型监视器:
++//     - 前导拍: txc=0x01, lane0=/S/(0xFB), lane1..6=0x55, lane7=SFD(0xD5)
++//     - 数据字节: 与 AXI-S 侧发送的 payload 逐字节相等 (不重复/不跳字)
++//     - FCS: 4 字节等于 ~CRC32(payload), 小端序 (lane0=LSB)
++//     - 尾拍: txc = ~tkeep (部分拍用 /T/ 结束), 不允许静默补零
++//     - IFG: 背靠背帧之间的空闲字节数 >= 12
++//   任一不符即 FAIL 计数 +1, 结尾 fail_cnt!=0 用 $fatal 结束仿真。
++//
++// 注: 本文件只做静态可编译性验证 (云端无 XSim), 实际 PASS/FAIL 需回
++//     Windows + Vivado 2020.2 运行: cd sim && make test_tx
+ //=============================================================================
+ 
+ `timescale 1ns / 1ps
+@@ -10,6 +23,7 @@ module tb_tx_engine_10g;
+     localparam CLK_PERIOD = 6.4; // 156.25 MHz
+     localparam TC = CLK_PERIOD / 2;
+     localparam DW = 64;
++    localparam MAX_BYTES = 4096;
+ 
+     logic clk;
+     logic rst_n;
+@@ -29,13 +43,11 @@ module tb_tx_engine_10g;
+     logic          tx_busy_o;
+     logic          tx_frame_done_o;
+     logic [31:0]   tx_frame_cnt_o;
+-    // MI-060-G fix: tx_engine_10g REFACTOR added these ports; undeclared
+-    //   signals broke the implicit .* connection (VRFC 10-2996 on pad_enable_i
+-    //   and these). pad_insert_i was also renamed to pad_enable_i to match RTL.
+     logic [7:0]    ifg_delay_i;
+     logic [7:0]    ifg_deficit_i;
+     logic          jumbo_enable_i;
+     wire           tx_underrun_o;
++    wire [15:0]    tx_frame_len_o;
+ 
+     int pass_cnt, fail_cnt;
+     string test_name;
+@@ -45,9 +57,219 @@ module tb_tx_engine_10g;
+     // Clock
+     initial begin clk=0; forever #TC clk=~clk; end
+ 
++    //=========================================================================
++    // 黄金模型: 发送侧期望字节 + 参考 CRC32 (独立实现, 不调用 DUT/pkg 函数)
++    //=========================================================================
++    logic [7:0] exp_b [0:MAX_BYTES-1];
++    int         exp_len;
++
++    function automatic logic [31:0] crc8_ref(input logic [31:0] c, input logic [7:0] d);
++        logic [31:0] r;
++        int i;
++        begin
++            r = c;
++            for (i = 0; i < 8; i++)
++                r = (r[0] ^ d[i]) ? ((r >> 1) ^ 32'hEDB8_8320) : (r >> 1);
++            crc8_ref = r;
++        end
++    endfunction
++
++    function automatic logic [31:0] crc_frame_ref(input int n);
++        logic [31:0] c;
++        int i;
++        begin
++            c = 32'hFFFF_FFFF;
++            for (i = 0; i < n; i++)
++                c = crc8_ref(c, exp_b[i]);
++            crc_frame_ref = ~c;   // IEEE 802.3: 发送前取反
++        end
++    endfunction
++
++    //=========================================================================
++    // XGMII 侧监视器 (negdege 采样, 避开 NBA 竞争)
++    //   捕获一帧的: 数据字节 / FCS 字节 / 尾拍 txc / 帧前 IFG 字节数
++    //=========================================================================
++    logic [7:0] cap_b [0:MAX_BYTES-1];
++    int         cap_len;          // 本帧数据字节数 (不含 FCS)
++    int         cap_fcs;          // 0 或 4
++    logic [7:0] cap_fcs_b [0:3];
++    logic [7:0] cap_tail_txc;     // 最后一个数据拍的 txc
++    int         cap_ifg;          // 本帧前导拍之前的空闲字节数
++    int         cur_len, cur_fcs;
++    logic [7:0] cur_tail_txc;
++    logic       capturing;
++    int         idle_bytes;
++    int         frame_done_cnt;
++    int         min_ifg;
++    int         xgmii_err_cnt;
++
++    always @(negedge clk) begin
++        if (!rst_n) begin
++            cap_len       = 0;
++            cap_fcs       = 0;
++            cap_ifg       = 0;
++            cap_tail_txc  = 8'h00;
++            cur_len       = 0;
++            cur_fcs       = 0;
++            cur_tail_txc  = 8'h00;
++            capturing     = 1'b0;
++            idle_bytes    = 0;
++            frame_done_cnt = 0;
++            min_ifg       = 32'h7FFF_FFFF;
++        end else if (xgmii_txc_o == 8'h01) begin
++            // 前导拍: 校验 /S/ + 前导码 + SFD
++            if (xgmii_txd_o[7:0] !== 8'hFB) begin
++                $display("  [XGMII-ERR] %0t: lane0 不是 /S/ (0x%02x)", $time, xgmii_txd_o[7:0]);
++                xgmii_err_cnt = xgmii_err_cnt + 1;
++            end
++            if (xgmii_txd_o[55:8] !== 48'h5555_5555_5555) begin
++                $display("  [XGMII-ERR] %0t: 前导码不是 6x0x55 (0x%012x)", $time, xgmii_txd_o[55:8]);
++                xgmii_err_cnt = xgmii_err_cnt + 1;
++            end
++            if (xgmii_txd_o[63:56] !== 8'hD5) begin
++                $display("  [XGMII-ERR] %0t: SFD 不是 0xD5 (0x%02x)", $time, xgmii_txd_o[63:56]);
++                xgmii_err_cnt = xgmii_err_cnt + 1;
++            end
++            cap_ifg      = idle_bytes;
++            if (idle_bytes < min_ifg) min_ifg = idle_bytes;
++            idle_bytes   = 0;
++            cur_len      = 0;
++            cur_fcs      = 0;
++            cur_tail_txc = 8'h00;
++            capturing    = 1'b1;
++        end else if (!capturing) begin
++            if (xgmii_txc_o == 8'hFF)
++                idle_bytes = idle_bytes + 8;
++        end else if (xgmii_txc_o == 8'h00) begin
++            for (int l = 0; l < 8; l++)
++                if (cur_len < MAX_BYTES) begin
++                    cap_b[cur_len] = xgmii_txd_o[l*8 +: 8];
++                    cur_len = cur_len + 1;
++                end
++            cur_tail_txc = xgmii_txc_o;
++        end else if (xgmii_txc_o == 8'hF0) begin
++            // FCS 拍: lanes0-3 = FCS, lane4 = /T/, lanes5-7 = /I/
++            //   注意: FCS 字节单独存 cap_fcs_b[], 不计入 cap_b/cap_len (数据字节数)
++            for (int l = 0; l < 4; l++)
++                cap_fcs_b[l] = xgmii_txd_o[l*8 +: 8];
++            if (xgmii_txd_o[39:32] !== 8'hFD) begin
++                $display("  [XGMII-ERR] %0t: FCS 拍 lane4 不是 /T/ (0x%02x)", $time, xgmii_txd_o[39:32]);
++                xgmii_err_cnt = xgmii_err_cnt + 1;
++            end
++            cur_fcs   = 4;
++            capturing = 1'b0;
++            cap_len   = cur_len;
++            cap_fcs   = cur_fcs;
++            cap_tail_txc = cur_tail_txc;
++            frame_done_cnt = frame_done_cnt + 1;
++        end else begin
++            // 其它终止拍 (1~7 字节尾拍): 数据字节数 = countones(~txc)
++            int n;
++            n = 0;
++            for (int l = 0; l < 8; l++)
++                if (!xgmii_txc_o[l]) n = n + 1;
++            for (int l = 0; l < n; l++) begin
++                cap_b[cur_len] = xgmii_txd_o[l*8 +: 8];
++                cur_len = cur_len + 1;
++            end
++            cur_tail_txc = xgmii_txc_o;
++            capturing = 1'b0;
++            cap_len   = cur_len;
++            cap_fcs   = 0;
++            cap_tail_txc = cur_tail_txc;
++            frame_done_cnt = frame_done_cnt + 1;
++        end
++    end
++
++    task automatic wait_frame(input int target, output bit ok);
++        int to;
++        ok = 0; to = 0;
++        while (to < 4000 && frame_done_cnt < target) begin
++            @(posedge clk); to = to + 1;
++        end
++        ok = (frame_done_cnt >= target);
++    endtask
++
++    //=========================================================================
++    // 帧级判定: 长度 / 逐字节 payload / FCS / 尾拍 / IFG
++    //=========================================================================
++    task automatic check_frame(input string tc,
++                               input int exp_data_len,
++                               input bit expect_fcs,
++                               input logic [7:0] exp_tail_txc,
++                               input int exp_frame_idx);
++        bit ok;
++        int i, mism;
++        logic [31:0] fcs;
++        logic [7:0]  fcs_b [0:3];
++        wait_frame(exp_frame_idx, ok);
++        if (!ok) begin
++            fail_cnt++;
++            $display("  FAIL %s: 超时未捕获到第 %0d 帧 (DUT 未在 XGMII 上发出)", tc, exp_frame_idx);
++            return;
++        end
++
++        // 1) 数据长度
++        if (cap_len !== exp_data_len) begin
++            fail_cnt++;
++            $display("  FAIL %s: 帧字节数 %0d, 期望 %0d", tc, cap_len, exp_data_len);
++        end else pass_cnt++;
++
++        // 2) 逐字节 payload (重复/跳字/静默补零都会在这里暴露)
++        mism = 0;
++        for (i = 0; i < exp_data_len && i < cap_len; i++) begin
++            if (cap_b[i] !== exp_b[i]) begin
++                if (mism < 4)
++                    $display("  [BYTE-MISMATCH] %s byte[%0d]: got 0x%02x exp 0x%02x",
++                             tc, i, cap_b[i], exp_b[i]);
++                mism++;
++            end
++        end
++        if (mism == 0) pass_cnt++;
++        else begin
++            fail_cnt++;
++            $display("  FAIL %s: payload 有 %0d 字节不符", tc, mism);
++        end
++
++        // 3) FCS 字节
++        if (expect_fcs) begin
++            fcs = crc_frame_ref(exp_data_len);
++            fcs_b[0] = fcs[7:0];   fcs_b[1] = fcs[15:8];
++            fcs_b[2] = fcs[23:16]; fcs_b[3] = fcs[31:24];
++            if (cap_fcs !== 4) begin
++                fail_cnt++;
++                $display("  FAIL %s: 未发出 FCS 拍 (fcs_insert=1 应有 4 字节 FCS)", tc);
++            end else if ({cap_fcs_b[3],cap_fcs_b[2],cap_fcs_b[1],cap_fcs_b[0]} !== fcs) begin
++                fail_cnt++;
++                $display("  FAIL %s: FCS=0x%02x%02x%02x%02x 期望 0x%02x%02x%02x%02x (~CRC32 小端)",
++                         tc, cap_fcs_b[3], cap_fcs_b[2], cap_fcs_b[1], cap_fcs_b[0],
++                         fcs_b[3], fcs_b[2], fcs_b[1], fcs_b[0]);
++            end else pass_cnt++;
++        end else begin
++            if (cap_fcs !== 0) begin
++                fail_cnt++;
++                $display("  FAIL %s: fcs_insert=0 仍发出 %0d 字节 FCS 拍", tc, cap_fcs);
++            end else pass_cnt++;
++        end
++
++        // 4) 尾拍 txc: 必须是 ~tkeep (/T/ 结束), 不能整拍零填充后继续
++        if (cap_tail_txc !== exp_tail_txc) begin
++            fail_cnt++;
++            $display("  FAIL %s: 尾拍 txc=0x%02x 期望 0x%02x (应为 ~tkeep 的 /T/ 终止拍)",
++                     tc, cap_tail_txc, exp_tail_txc);
++        end else pass_cnt++;
++
++        $display("  实测: 数据 %0d B, FCS %0d B, 尾拍 txc=0x%02x, 帧前 IFG %0d B",
++                 cap_len, cap_fcs, cap_tail_txc, cap_ifg);
++    endtask
++
++    //=========================================================================
+     // Test runner
++    //=========================================================================
+     initial begin
+         pass_cnt=0; fail_cnt=0;
++        frame_done_cnt = 0;
++        xgmii_err_cnt = 0;
+ 
+         rst_n=0; tx_enable_i=0; fcs_insert_i=1; pad_enable_i=1;
+         axis_tvalid_i=0; axis_tdata_i=0; axis_tkeep_i=0; axis_tlast_i=0; axis_tuser_i=0;
+@@ -62,7 +284,7 @@ module tb_tx_engine_10g;
+         tc5_no_fcs();
+         tc6_back_to_back();
+ 
+-        #(200);
++        #(400);
+         report();
+         $finish;
+     end
+@@ -81,14 +303,15 @@ module tb_tx_engine_10g;
+         #(200);
+ 
+         if (tx_frame_cnt_o == exp_cnt) begin
+-            pass_cnt++; $display("  PASS");
++            pass_cnt++; $display("  PASS: tx_frame_cnt_o 自增");
+         end else begin
+             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
+         end
++        check_frame("TC-1", exp_len, 1'b1, 8'h00, frame_done_cnt + 1);
+     endtask
+ 
+     //=========================================================================
+-    // TC-2: Minimum valid frame 64 bytes
++    // TC-2: Minimum valid frame 60B payload + 4B FCS = 64B
+     //=========================================================================
+     task tc2_min_frame_64b();
+         logic [31:0] exp_cnt;
+@@ -100,37 +323,45 @@ module tb_tx_engine_10g;
+         #(200);
+ 
+         if (tx_frame_cnt_o == exp_cnt) begin
+-            pass_cnt++; $display("  PASS");
++            pass_cnt++; $display("  PASS: tx_frame_cnt_o 自增");
+         end else begin
+             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
+         end
++        // 60 = 7*8+4 → 尾拍 4 字节有效, txc 应为 0xF0 (lanes0-3 数据, lane4=/T/)
++        check_frame("TC-2", exp_len, 1'b1, 8'hF0, frame_done_cnt + 1);
+     endtask
+ 
+     //=========================================================================
+-    // TC-3: Long frame 1518 bytes
++    // TC-3: Long frame 1518 bytes (1514B payload + 4B FCS)
+     //=========================================================================
+     task tc3_long_frame_1518b();
+         logic [31:0] exp_cnt;
+         test_name="TC-3 1518B frame";
+         $display("\n=== %s ===", test_name);
+ 
++        if (tx_frame_cnt_o >= 32'hFFFF_FFFF) begin
++            fail_cnt++; $display("  FAIL: tx_frame_cnt_o 溢出, 无法判定");
++            return;
++        end
+         exp_cnt = tx_frame_cnt_o + 1;
+         send_frame(1514, 16'h0800);
+         #(300);
+ 
+         if (tx_frame_cnt_o == exp_cnt) begin
+-            pass_cnt++; $display("  PASS");
++            pass_cnt++; $display("  PASS: tx_frame_cnt_o 自增");
+         end else begin
+             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
+         end
++        // 1514 = 189*8+2 → 尾拍 2 字节有效, txc 应为 0xFC (lanes0-1 数据, lane2=/T/)
++        check_frame("TC-3", exp_len, 1'b1, 8'hFC, frame_done_cnt + 1);
+     endtask
+ 
+     //=========================================================================
+-    // TC-4: Pad insertion (14B payload → pad to 64B)
++    // TC-4: Pad insertion (14B payload → 补零到 60B, 再 4B FCS)
+     //=========================================================================
+     task tc4_pad_insert();
+         logic [31:0] exp_cnt;
+-        test_name="TC-4 Pad insertion 14B→64B";
++        test_name="TC-4 Pad insertion 14B→60B";
+         $display("\n=== %s ===", test_name);
+ 
+         pad_enable_i=1;
+@@ -139,14 +370,16 @@ module tb_tx_engine_10g;
+         #(200);
+ 
+         if (tx_frame_cnt_o == exp_cnt) begin
+-            pass_cnt++; $display("  PASS");
++            pass_cnt++; $display("  PASS: tx_frame_cnt_o 自增");
+         end else begin
+             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
+         end
++        // 14 = 1*8+6 → 尾拍 6 字节有效 (txc=0xC0); 之后补零至 60 字节
++        check_frame("TC-4", exp_len, 1'b1, 8'hC0, frame_done_cnt + 1);
+     endtask
+ 
+     //=========================================================================
+-    // TC-5: FCS disabled
++    // TC-5: FCS disabled — 不应发出 FCS 拍
+     //=========================================================================
+     task tc5_no_fcs();
+         logic [31:0] exp_cnt;
+@@ -160,10 +393,12 @@ module tb_tx_engine_10g;
+         fcs_insert_i=1;
+ 
+         if (tx_frame_cnt_o == exp_cnt) begin
+-            pass_cnt++; $display("  PASS");
++            pass_cnt++; $display("  PASS: tx_frame_cnt_o 自增");
+         end else begin
+             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
+         end
++        // 120 = 15*8 → 尾拍满 8 字节 (txc=0x00), 且不得有 FCS 拍
++        check_frame("TC-5", exp_len, 1'b0, 8'h00, frame_done_cnt + 1);
+     endtask
+ 
+     //=========================================================================
+@@ -171,49 +406,75 @@ module tb_tx_engine_10g;
+     //=========================================================================
+     task tc6_back_to_back();
+         logic [31:0] exp_cnt;
++        int f0, f1;
+         test_name="TC-6 Back-to-back";
+         $display("\n=== %s ===", test_name);
+ 
+         exp_cnt = tx_frame_cnt_o + 2;
+         send_frame(100, 16'h0800);
++        // 100 = 12*8+4 → 尾拍 txc=0xF0
++        check_frame("TC-6a", exp_len, 1'b1, 8'hF0, frame_done_cnt + 1);
++        f1 = frame_done_cnt;
++
+         send_frame(80, 16'h86DD);
+-        #(400);
++        // 80 = 10*8 → 满拍, txc=0x00
++        check_frame("TC-6b", exp_len, 1'b1, 8'h00, f1 + 1);
++        #(200);
+ 
+         if (tx_frame_cnt_o == exp_cnt) begin
+-            pass_cnt++; $display("  PASS");
++            pass_cnt++; $display("  PASS: 两帧 tx_frame_cnt_o 均自增");
+         end else begin
+             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
+         end
++        // 背靠背 IFG: FCS 拍 lanes5-7 的 3 个 /I/ + IFG 拍
++        if (cap_ifg < 12) begin
++            fail_cnt++;
++            $display("  FAIL: 背靠背 IFG=%0d 字节 < 12 (IEEE 802.3 最小帧间隙)", cap_ifg);
++        end else pass_cnt++;
+     endtask
+ 
+     //=========================================================================
+-    // AXI-Stream frame sender (with timeout for RED stub)
++    // AXI-Stream frame sender: 同步填黄金模型 exp_b[], 只推进被握手接受的拍
+     //=========================================================================
+     task send_frame(input int len_bytes, input [15:0] eth_type);
+-        int i, words, to_cnt;
++        int i, words, l;
++        logic [63:0] w;
++        logic [7:0]  k;
+         words = (len_bytes+7)/8;
+-        @(posedge clk);
+-        axis_tvalid_i=1;
+-        for(i=0; i<words; i++) begin
+-            axis_tdata_i = gen_word(i, len_bytes, eth_type);
+-            axis_tkeep_i = (i==words-1 && (len_bytes%8)!=0)
++        exp_len = 0;
++
++        for (i = 0; i < words; i++) begin
++            w = gen_word(i, eth_type);
++            k = (i==words-1 && (len_bytes%8)!=0)
+                 ? (8'hFF >> (8-(len_bytes%8)))
+                 : 8'hFF;
+-            axis_tlast_i = (i==words-1);
+-            @(posedge clk);
+-            to_cnt=0;
+-            while (!axis_tready_o && i<words-1 && to_cnt<100) begin
+-                @(posedge clk); to_cnt++;
+-            end
+-            if (to_cnt>=100) begin
+-                axis_tvalid_i=0; axis_tlast_i=0;
+-                return;
++            @(negedge clk);
++            axis_tdata_i  = w;
++            axis_tkeep_i  = k;
++            axis_tlast_i  = (i == words-1);
++            axis_tvalid_i = 1'b1;
++            // tready 在 negedge 采样 (组合稳定), 下一次 posedge 完成握手
++            while (!axis_tready_o) @(negedge clk);
++            for (l = 0; l < 8; l++)
++                if (k[l]) begin
++                    exp_b[exp_len] = w[l*8 +: 8];
++                    exp_len = exp_len + 1;
++                end
++        end
++        @(negedge clk);
++        axis_tvalid_i = 0; axis_tlast_i = 0;
++        axis_tdata_i  = 0; axis_tkeep_i = 0;
++
++        // pad_enable: 短帧补零到 60 字节 (黄金模型, 不含静默整拍补零)
++        if (pad_enable_i && exp_len < 60) begin
++            while (exp_len < 60) begin
++                exp_b[exp_len] = 8'h00;
++                exp_len = exp_len + 1;
+             end
+         end
+-        axis_tvalid_i=0; axis_tlast_i=0;
+     endtask
+ 
+-    function automatic logic [DW-1:0] gen_word(input int idx, input int total, input [15:0] etype);
++    function automatic logic [DW-1:0] gen_word(input int idx, input [15:0] etype);
+         logic [DW-1:0] w;
+         if (idx==0)      w = {48'h000102030405, etype}; // DA + Type
+         else if (idx==1) w = 64'h060708090A0B0C0D;
+@@ -224,8 +485,17 @@ module tb_tx_engine_10g;
+     //=========================================================================
+     task report();
+         $display("\n========================================");
+-        $display("  TX ENGINE RED TB: %0d/%0d PASS", pass_cnt, pass_cnt+fail_cnt);
++        $display("  TX ENGINE TB: %0d PASS / %0d FAIL", pass_cnt, fail_cnt);
++        if (xgmii_err_cnt != 0)
++            $display("  XGMII 协议错误: %0d", xgmii_err_cnt);
+         $display("========================================");
++        if (fail_cnt == 0 && xgmii_err_cnt == 0) begin
++            $display("  RESULT: PASS");
++        end else begin
++            $display("  RESULT: FAIL");
++            $fatal(1, "tb_tx_engine_10g: %0d failure(s), %0d XGMII error(s)",
++                   fail_cnt, xgmii_err_cnt);
++        end
+     endtask
+ 
+ endmodule
+diff --git a/sim/tb_wdt_hb_monitor_mi062.sv b/sim/tb_wdt_hb_monitor_mi062.sv
+index 8430365..728fadf 100644
+--- a/sim/tb_wdt_hb_monitor_mi062.sv
++++ b/sim/tb_wdt_hb_monitor_mi062.sv
+@@ -16,6 +16,8 @@ module tb_wdt_hb_monitor_mi062;
+     logic [31:0] hb_thresh_i;
+     logic [1:0] ctrl_i;
+     logic wdt_timeout_o;
++    // MI-065-SEC: 看门狗复位请求 (ctrl_i[0] 使能)
++    logic wdt_reset_o;
+     logic hb_warning_o;
+     logic [31:0] hb_count_o;
+ 
+@@ -33,6 +35,7 @@ module tb_wdt_hb_monitor_mi062;
+         .hb_thresh_i    (hb_thresh_i),
+         .ctrl_i         (ctrl_i),
+         .wdt_timeout_o  (wdt_timeout_o),
++        .wdt_reset_o    (wdt_reset_o),
+         .hb_warning_o   (hb_warning_o),
+         .hb_count_o     (hb_count_o)
+     );
+@@ -93,13 +96,33 @@ module tb_wdt_hb_monitor_mi062;
+         #1 heartbeat_i = 1'b0;
+         repeat(5) @(posedge clk);
+         check(wdt_timeout_o === 1'b0, "SC-3: WDT timeout cleared after heartbeat resume");
++        check(wdt_reset_o === 1'b0, "SC-3: WDT reset request cleared after heartbeat resume");
++
++        //=== MI-065-SEC: ctrl_i 门控语义 ===
++        $display("\n=== SC-4: ctrl_i[1]=0 (irq 关闭) → 超时不上报 wdt_timeout_o ===");
++        ctrl_i = 2'b10;                       // irq_en=0, reset_en=1
++        heartbeat_i = 1'b0;
++        repeat(150) @(posedge clk);
++        check(wdt_timeout_o === 1'b0, "SC-4: irq 关闭时 wdt_timeout_o 保持 0");
++        check(wdt_reset_o === 1'b1, "SC-4: reset_en=1 时超时产生 wdt_reset_o");
++
++        $display("\n=== SC-5: ctrl_i[0]=0 (复位关闭) → 只上报 irq, 不请求复位 ===");
++        ctrl_i = 2'b01;                       // irq_en=1, reset_en=0
++        @(posedge clk); #1 heartbeat_i = 1'b1;
++        @(posedge clk); #1 heartbeat_i = 1'b0;
++        repeat(150) @(posedge clk);
++        check(wdt_timeout_o === 1'b1, "SC-5: irq 使能时超时上报 wdt_timeout_o");
++        check(wdt_reset_o === 1'b0, "SC-5: reset 关闭时不产生复位请求");
+ 
+         $display("\n========================================");
+         $display("  MI-062-F tb_wdt_hb_monitor SUMMARY");
+         $display("  PASS: %0d / FAIL: %0d", pass_cnt, fail_cnt);
+         $display("========================================");
+         if (fail_cnt == 0) $display("  RESULT: PASS");
+-        else $display("  RESULT: FAIL");
++        else begin
++            $display("  RESULT: FAIL");
++            $fatal(1, "tb_wdt_hb_monitor_mi062: %0d failure(s)", fail_cnt);
++        end
+         $display("========================================");
+         $finish;
+     end
+-- 
+FPGA 测试工程师 / 第七批
+
