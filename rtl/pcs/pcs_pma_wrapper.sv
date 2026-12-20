@@ -15,7 +15,8 @@ module pcs_pma_wrapper #(
     input  wire                      pcs_clk,
     input  wire                      xgmii_clk,
     input  wire                      gt_refclk,
-    input  wire                      rst_n,
+    input  wire                      rst_n,       // pcs_clk 域复位 (异步置位, reset_sync 同步释放)
+    input  wire                      xgmii_rst_n, // MI-065-CR: xgmii_clk 域复位 (弹性缓冲读侧专用)
 
     // XGMII TX interface (from MAC, xgmii_clk domain)
     input  wire [XGMII_DATA_WIDTH-1:0] xgmii_txd_i,
@@ -45,6 +46,10 @@ module pcs_pma_wrapper #(
     output wire rxreset_o,
     output wire txuserrdy_o,
     output wire rxuserrdy_o,
+    // MI-065-CR: GT 用户时钟源 (顶层 BUFG_GT 输入) + 复位 FSM 真实状态
+    output wire txoutclk_o,
+    output wire rxoutclk_o,
+    output wire [2:0] fsm_state_o,
 
     // PCS status outputs
     output wire pcs_ready_o,
@@ -270,7 +275,10 @@ module pcs_pma_wrapper #(
         .rx_byte_is_aligned_o   (),
         .rx_byte_realign_o      (),
         .rx_commadet_o          (),
-        .rx_data_valid_o        ()
+        .rx_data_valid_o        (),
+        // MI-065-CR: GT 用户时钟源引出到顶层
+        .txoutclk_o             (txoutclk_o),
+        .rxoutclk_o             (rxoutclk_o)
     );
 
     assign gty_tx_data_o    = mux_tx_data;
@@ -295,7 +303,9 @@ module pcs_pma_wrapper #(
         .rx_userrdy     (rx_rdy),
         .pcs_ready      (pcs_ready_int),
         .tx_userrdy_done(gty_tx_resetdone),
-        .rx_userrdy_done(gty_rx_resetdone)
+        .rx_userrdy_done(gty_rx_resetdone),
+        // MI-065-CR: 复位 FSM 真实状态输出 (原悬空, 顶层 CSR 读的是另一个实例)
+        .fsm_state_o    (fsm_state_o)
     );
 
     assign txreset_o   = tx_rst;
@@ -407,7 +417,8 @@ module pcs_pma_wrapper #(
     pcs_rx_elastic_buffer u_elastic_buf (
         .wr_clk      (pcs_clk),
         .rd_clk      (xgmii_clk),
-        .rst_n       (rst_n),
+        .rst_n       (rst_n),          // 写侧: pcs_clk 域
+        .rd_rst_n    (xgmii_rst_n),    // MI-065-CR: 读侧: xgmii_clk 域 (不再跨域借用 pcs 复位)
         .wr_data_i   ({2'b00, dec_rxc, dec_rxd[63:0]}),
         .wr_valid_i  (dec_valid),
         .rd_data_o   (eb_rd_data),
