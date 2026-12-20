@@ -72,8 +72,11 @@ module mac_core_10g #(
     input  logic [15:0]              max_frame_len_i,
     input  logic                     jumbo_enable_i,
     input  logic [7:0]               ifg_delay_i,
-    input  logic [1:0]               vlan_mode_i,   // 0011: 保留, VLAN 未接入 (遗留清单)
-    input  logic [15:0]              vlan_tag_i,    // 0011: 保留, VLAN 未接入
+    // 0016: 802.1Q VLAN 配置 (来自 CSR VLAN_CTRL 0x640 / VLAN_TCI 0x644)
+    input  logic                     vlan_insert_en_i,    // TX 插入
+    input  logic                     vlan_strip_en_i,     // RX 剥离
+    input  logic                     vlan_passthru_en_i,  // TX 已带标签不重复插入
+    input  logic [15:0]              vlan_tci_i,          // {PCP,DEI,VID}
     input  logic [47:0]              mac_addr_i,
     input  logic [63:0]              hash_table_i,
     input  logic                     unicast_en_i,
@@ -121,13 +124,49 @@ module mac_core_10g #(
     // MI-065-DP: 本帧发送字节数 (含 FCS), 与 tx_frame_done 同拍有效
     logic [15:0] tx_eng_frame_len;
 
-    assign tx_frame_valid = axis_tvalid_i && axis_tready_o;
+    // 0016: TX VLAN 插入级输出 (位于 tx_engine 之前 → tx_engine 的 CRC/FCS
+    //   自动覆盖插入后的标签, 满足 "FCS 必须覆盖标签" 要求)
+    logic [63:0] tx_v_tdata;
+    logic [7:0]  tx_v_tkeep;
+    logic        tx_v_tvalid;
+    logic        tx_v_tlast;
+    logic        tx_eng_tready;
+
+    assign tx_frame_valid = tx_v_tvalid && tx_eng_tready;
 
     // CRC32 Gen outputs (monitors TX data stream)
     logic [31:0] crc_gen_fcs;
     logic        crc_gen_fcs_valid;
 
-    // 0011: VLAN 端口保留但未接入数据通路 (见下文 §3 说明与遗留清单)
+    //=====================================================================
+    // 0016: VLAN Tag 插入级 (TX)。insert_en=0 时纯透传, 只增加 1 拍延迟。
+    //   计数器在本层不观测 (模块对外提供 ins_cnt_o/strip_cnt_o)。
+    //=====================================================================
+    vlan_tag_10g u_vlan_tx (
+        .clk              (clk),
+        .rst_n            (rst_n),
+        .insert_en_i      (vlan_insert_en_i),
+        .strip_en_i       (1'b0),
+        .passthru_en_i    (vlan_passthru_en_i),
+        .tci_i            (vlan_tci_i),
+        .s_tdata          (axis_tdata_i),
+        .s_tkeep          (axis_tkeep_i),
+        .s_tvalid         (axis_tvalid_i),
+        .s_tlast          (axis_tlast_i),
+        .s_tready         (axis_tready_o),
+        .m_tdata          (tx_v_tdata),
+        .m_tkeep          (tx_v_tkeep),
+        .m_tvalid         (tx_v_tvalid),
+        .m_tlast          (tx_v_tlast),
+        .m_tready         (tx_eng_tready),
+        .rx_vlan_detected_o (),
+        .rx_vlan_tci_o      (),
+        .ins_evt_o          (),
+        .strip_evt_o        (),
+        .short_evt_o        (),
+        .ins_cnt_o          (),
+        .strip_cnt_o        ()
+    );
 
     //=====================================================================
     // Internal wires — RX path
@@ -174,6 +213,16 @@ module mac_core_10g #(
     // MI-058-C3 / P1-024: RX output gating by addr_filter
     logic        rx_eng_tvalid;
 
+    // 0016: RX VLAN 剥离级接口 / DD §5.2 sideband (仅波形观测, 不改变对外端口)
+    logic [63:0] rx_eng_tdata;
+    logic [7:0]  rx_eng_tkeep;
+    logic        rx_eng_tlast;
+    logic        rx_gate_tvalid;
+    logic        rx_v_tready;
+    logic        rx_vlan_detected;
+    logic [15:0] rx_vlan_tci;
+    logic        rx_vlan_strip_evt;
+
     //=====================================================================
     // Internal wires — Flow control
     //=====================================================================
@@ -189,11 +238,11 @@ module mac_core_10g #(
     ) u_tx_engine (
         .clk               (clk),
         .rst_n             (rst_n),
-        .axis_tdata_i      (axis_tdata_i),
-        .axis_tkeep_i      (axis_tkeep_i),
-        .axis_tvalid_i     (axis_tvalid_i),
-        .axis_tready_o     (axis_tready_o),
-        .axis_tlast_i      (axis_tlast_i),
+        .axis_tdata_i      (tx_v_tdata),
+        .axis_tkeep_i      (tx_v_tkeep),
+        .axis_tvalid_i     (tx_v_tvalid),
+        .axis_tready_o     (tx_eng_tready),
+        .axis_tlast_i      (tx_v_tlast),
         .axis_tuser_i      (axis_tuser_i),
         .xgmii_txd_o       (xgmii_txd_o),
         .xgmii_txc_o       (xgmii_txc_o),
@@ -219,8 +268,8 @@ module mac_core_10g #(
         .clk           (clk),
         .rst_n         (rst_n),
         .data_valid_i  (tx_frame_valid),
-        .data_i        (axis_tdata_i),
-        .keep_i        (axis_tkeep_i),
+        .data_i        (tx_v_tdata),
+        .keep_i        (tx_v_tkeep),
         .fcs_o         (crc_gen_fcs),
         .fcs_valid_o   (crc_gen_fcs_valid)
     );
@@ -243,12 +292,12 @@ module mac_core_10g #(
         .xgmii_rxd_i       (xgmii_rxd_i),
         .xgmii_rxc_i       (xgmii_rxc_i),
         .xgmii_rx_valid_i  (xgmii_rx_valid_i),
-        .axis_tdata_o      (axis_tdata_o),
-        .axis_tkeep_o      (axis_tkeep_o),
+        .axis_tdata_o      (rx_eng_tdata),
+        .axis_tkeep_o      (rx_eng_tkeep),
         .axis_tvalid_o     (rx_eng_tvalid),      // MI-058-C3 / P1-024: 内部信号, 由 addr_pass 门控
-        .axis_tlast_o      (axis_tlast_o),
+        .axis_tlast_o      (rx_eng_tlast),
         .axis_tuser_o      (axis_tuser_o),
-        .axis_tready_i     (axis_tready_i),
+        .axis_tready_i     (rx_v_tready),
         .rx_enable_i       (rx_enable_i),
         .promiscuous_i     (promiscuous_i),
         .fcs_strip_i       (fcs_strip_i),
@@ -273,7 +322,37 @@ module mac_core_10g #(
     // R3: 帧尾空拍 (tlast=1, tkeep=0) 不能被 addr_pass 吞掉 — 帧结束拍
     //   (rx_engine ST_CHECK / ST_DROP) 的 pass_o 已在最后一拍数据后被清零,
     //   若仍按 addr_pass 门控会丢失 tlast, 使下游看不到帧边界。
-    assign axis_tvalid_o = rx_eng_tvalid & (addr_pass | axis_tlast_o);
+    assign rx_gate_tvalid = rx_eng_tvalid & (addr_pass | rx_eng_tlast);
+
+    //=====================================================================
+    // 0016: VLAN Tag 剥离级 (RX)。位于 FCS 校验/剥离之后 (rx_engine 之后),
+    //   strip_en=0 时纯透传; 剥离后帧长 -4, 帧内不产生半拍 (无气泡)。
+    //=====================================================================
+    vlan_tag_10g u_vlan_rx (
+        .clk              (clk),
+        .rst_n            (rst_n),
+        .insert_en_i      (1'b0),
+        .strip_en_i       (vlan_strip_en_i),
+        .passthru_en_i    (1'b0),
+        .tci_i            (vlan_tci_i),
+        .s_tdata          (rx_eng_tdata),
+        .s_tkeep          (rx_eng_tkeep),
+        .s_tvalid         (rx_gate_tvalid),
+        .s_tlast          (rx_eng_tlast),
+        .s_tready         (rx_v_tready),
+        .m_tdata          (axis_tdata_o),
+        .m_tkeep          (axis_tkeep_o),
+        .m_tvalid         (axis_tvalid_o),
+        .m_tlast          (axis_tlast_o),
+        .m_tready         (axis_tready_i),
+        .rx_vlan_detected_o (rx_vlan_detected),
+        .rx_vlan_tci_o      (rx_vlan_tci),
+        .ins_evt_o          (),
+        .strip_evt_o        (rx_vlan_strip_evt),
+        .short_evt_o        (),
+        .ins_cnt_o          (),
+        .strip_cnt_o        ()
+    );
 
     //=====================================================================
     // 5. CRC32 Checker — verifies FCS on RX data stream (parallel)

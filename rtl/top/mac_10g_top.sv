@@ -595,6 +595,9 @@ module mac_10g_top (
     // MI-059-B: 前置声明 (mac_core 使用, CSR+CDC 驱动)
     logic [47:0] mac_addr_xgmii;
     logic [63:0] hash_table_xgmii;
+    // 0016: VLAN 配置 (CSR s_axi 域 → xgmii 域)
+    logic [2:0]  vlan_ctrl_axi, vlan_ctrl_xgmii;
+    logic [15:0] vlan_tci_axi,  vlan_tci_xgmii;
     logic        stats_rd_ack_axi;  // stats_cdc_bridge 读应答
 
     // 周期快照或软件快照 (STATS_CTRL[0] / 0x5FC) 均触发 MAC 域统计锁存
@@ -635,8 +638,10 @@ module mac_10g_top (
         .max_frame_len_i   (16'd1518),         // MI-058-C3 / P1-019: 标准帧长 1518 (非 jumbo 16384)
         .jumbo_enable_i    (1'b0),             // MI-058-C3 / P1-019: 禁用 jumbo, 启用 jabber 检测
         .ifg_delay_i       (8'd12),
-        .vlan_mode_i       (2'b00),
-        .vlan_tag_i        (16'h0000),
+        .vlan_insert_en_i  (vlan_ctrl_xgmii[0]),   // 0016: VLAN_CTRL[0] (复位 0)
+        .vlan_strip_en_i   (vlan_ctrl_xgmii[1]),   // 0016: VLAN_CTRL[1]
+        .vlan_passthru_en_i(vlan_ctrl_xgmii[2]),   // 0016: VLAN_CTRL[2]
+        .vlan_tci_i        (vlan_tci_xgmii),       // 0016: VLAN_TCI[15:0]
         // MI-059-C3 / P2-017: 原硬连 0 致地址过滤不可配置, 现接 CSR (经 CDC 同步)
         .mac_addr_i        (mac_addr_xgmii),
         .hash_table_i      (hash_table_xgmii),
@@ -1042,6 +1047,9 @@ module mac_10g_top (
         // MI-059-C3 / P2-017: MAC 地址过滤配置输出
         .mac_addr_o         (csr_mac_addr),
         .hash_table_o       (csr_hash_table),
+        // 0016: VLAN 配置寄存器 (0x640/0x644)
+        .vlan_ctrl_o        (vlan_ctrl_axi),
+        .vlan_tci_o         (vlan_tci_axi),
         // MI-064: 安全状态可观测寄存器 (只读 0x610/0x614)
         .sec_status_i       (sec_status),
         .sec_access_denied_i(sec_access_denied),
@@ -1062,6 +1070,19 @@ module mac_10g_top (
         .rst_n_dst  (xgmii_rst_n),
         .signal_in  (csr_hash_table),
         .signal_out (hash_table_xgmii)
+    );
+    // 0016: VLAN 配置准静态寄存器 → xgmii 域 (3-FF 多比特同步)
+    cdc_sync_2ff #(.N(3), .SYNC_STAGES(3)) u_sync_vlan_ctrl_xgmii (
+        .clk_dst    (xgmii_clk),
+        .rst_n_dst  (xgmii_rst_n),
+        .signal_in  (vlan_ctrl_axi),
+        .signal_out (vlan_ctrl_xgmii)
+    );
+    cdc_sync_2ff #(.N(16), .SYNC_STAGES(3)) u_sync_vlan_tci_xgmii (
+        .clk_dst    (xgmii_clk),
+        .rst_n_dst  (xgmii_rst_n),
+        .signal_in  (vlan_tci_axi),
+        .signal_out (vlan_tci_xgmii)
     );
 
     //=====================================================================

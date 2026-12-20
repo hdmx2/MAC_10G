@@ -120,8 +120,10 @@ module tb_mac_pcs_loopback;
         .max_frame_len_i   (16'd1526),      // 线长上限: 1522B payload + 4B FCS (VLAN 上限)
         .jumbo_enable_i    (1'b0),
         .ifg_delay_i       (8'd12),
-        .vlan_mode_i       (2'b00),
-        .vlan_tag_i        (16'h0000),
+        .vlan_insert_en_i   (1'b0),
+        .vlan_strip_en_i    (1'b0),
+        .vlan_passthru_en_i (1'b0),
+        .vlan_tci_i         (16'h0000),
         .mac_addr_i        (48'h00_1122_3344),
         .hash_table_i      (64'h0),
         .unicast_en_i      (1'b1),
