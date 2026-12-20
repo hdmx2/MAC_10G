@@ -80,6 +80,73 @@ module rx_engine_10g #(
     logic        pre_valid;
 
     //=========================================================================
+    // 第九批 R-FCS: 多 TERM 尾拍 FCS 拼齐与剥离
+    //   旧实现只把独立 txc=0xF0 (4 data + /T/ at lane4) 当 FCS 拍, 0xF8/0xFC/0xFE
+    //   (3/2/1 数据字节 + /T/) 被当普通数据转发, 且跨拍 FCS 无法扣留。
+    //   现以 4 字节尾缓冲把数据流整体延后 4 字节:
+    //     - 每拍按 TERM 所在 lane 得到有效字节数 n = popcount(~txc)
+    //     - 缓冲内保留最近 ≤4 字节, 每拍输出 (buf_cnt+n-4) 字节
+    //     - 帧结束 (idle) 时缓冲恰好剩最后 4 字节 = FCS, 直接丢弃, 完成跨拍拼齐
+    //   fcs_strip_i=0 时旁路该缓冲, 保持旧行为 (仅 0xF0 拍不转发)。
+    //=========================================================================
+    logic [31:0] fcs_buf;
+    logic [2:0]  fcs_buf_cnt;     // 0..4
+
+    function automatic logic [7:0] keep_mask(input logic [3:0] n);
+        logic [7:0] m;
+        begin
+            m = 8'h00;
+            for (int i = 0; i < 8; i++)
+                if (i < n) m[i] = 1'b1;
+            keep_mask = m;
+        end
+    endfunction
+
+    // 尾缓冲有效字节掩码 (buf_cnt 个字节)
+    function automatic logic [31:0] buf_mask(input logic [2:0] cnt);
+        begin
+            case (cnt)
+                3'd0:    buf_mask = 32'h0000_0000;
+                3'd1:    buf_mask = 32'h0000_00FF;
+                3'd2:    buf_mask = 32'h0000_FFFF;
+                3'd3:    buf_mask = 32'h00FF_FFFF;
+                default: buf_mask = 32'hFFFF_FFFF;
+            endcase
+        end
+    endfunction
+
+    // 当前 XGMII 拍 (TERM 拍只取 /T/ 之前的有效 lane)
+    logic [3:0]  dl_n, dl_total, dl_emit;
+    logic [95:0] dl_comb;
+    logic [63:0] dl_out_data;
+    logic [7:0]  dl_out_keep;
+    logic [31:0] dl_next_buf;
+    logic [2:0]  dl_next_cnt;
+    assign dl_n       = 4'($countones(~xgmii_rxc_i));
+    // 缓冲右对齐: 旧缓冲有效字节在低端, 新字节从第 buf_cnt 个字节起插入
+    assign dl_comb    = ({32'h0, xgmii_rxd_i} << (8 * fcs_buf_cnt)) |
+                        {64'h0, (fcs_buf & buf_mask(fcs_buf_cnt))};
+    assign dl_total   = {1'b0, fcs_buf_cnt} + dl_n;
+    assign dl_emit    = (dl_total > 4) ? (dl_total - 4) : 4'd0;
+    assign dl_out_data = dl_comb[63:0];
+    assign dl_out_keep = keep_mask(dl_emit);
+    assign dl_next_buf = dl_comb[8*dl_emit +: 32];
+    assign dl_next_cnt = dl_total - dl_emit;
+
+    // 帧首拍 (缓冲为空) 的延迟输出
+    logic [3:0]  pre_n, pre_emit;
+    logic [95:0] pre_comb;
+    logic [7:0]  pre_out_keep;
+    logic [31:0] pre_next_buf;
+    logic [2:0]  pre_next_cnt;
+    assign pre_n       = 4'($countones(pre_keep));
+    assign pre_comb    = {32'h0, pre_data};   // 帧首拍缓冲为空, 有效字节自 lane0
+    assign pre_emit    = (pre_n > 4) ? (pre_n - 4) : 4'd0;
+    assign pre_out_keep = keep_mask(pre_emit);
+    assign pre_next_buf = pre_comb[8*pre_emit +: 32];
+    assign pre_next_cnt = pre_n - pre_emit;
+
+    //=========================================================================
     // MI-061-B1 / CRT-201: IEEE 802.3x PAUSE 帧检测
     //   帧格式: DA=01:80:C2:00:00:01, EtherType=0x8808 (bytes12-13),
     //           Opcode=0x0001 (bytes14-15), pause_time (bytes16-17)
@@ -142,6 +209,8 @@ module rx_engine_10g #(
             rx_pause_req_o <= 1'b0;
             rx_pause_quanta_o <= 16'h0;
             rx_frame_len_o <= 16'h0;
+            fcs_buf        <= 32'h0;
+            fcs_buf_cnt    <= 3'd0;
         end else begin
             state <= next_state;
 
@@ -151,6 +220,8 @@ module rx_engine_10g #(
                     ST_IDLE: begin
                         axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o <= 0; byte_cnt <= 0; crc_reg <= 32'hFFFFFFFF;
+                        // 帧间清空 FCS 尾缓冲 (上一帧最后 4 字节已作为 FCS 丢弃)
+                        fcs_buf <= 32'h0; fcs_buf_cnt <= 3'd0;
                     end
 
                     ST_PREAMBLE: begin
@@ -164,9 +235,19 @@ module rx_engine_10g #(
                     if (pre_valid) begin
                         // MI-061-B1: 第一拍 DA 捕获 (PAUSE 检测)
                         pause_da_match <= (pre_data[47:0] == PAUSE_DA);
-                        axis_tdata_o  <= pre_data;
-                        axis_tkeep_o  <= pre_keep;
-                        axis_tvalid_o <= 1;
+                        if (fcs_strip_i) begin
+                            // 帧首拍进入 4 字节尾缓冲: 先扣留 4 字节, 仅输出 emit 字节
+                            axis_tdata_o  <= pre_data;
+                            axis_tkeep_o  <= pre_out_keep;
+                            axis_tvalid_o <= (pre_emit != 0);
+                            fcs_buf       <= pre_next_buf;
+                            fcs_buf_cnt   <= pre_next_cnt;
+                        end else begin
+                            axis_tdata_o  <= pre_data;
+                            axis_tkeep_o  <= pre_keep;
+                            axis_tvalid_o <= 1;
+                            fcs_buf_cnt   <= 3'd0;
+                        end
                         axis_tlast_o  <= 0;
                         axis_tuser_o  <= 0;
                         byte_cnt      <= 16'($countones(pre_keep));
@@ -179,9 +260,18 @@ module rx_engine_10g #(
                         // MI-061-B3 / CRT-201: keep 感知 CRC — 仅数据 lane (~rxc=1)
                         //   参与 CRC; 旧实现全 64 位喂入, FCS beat 的 lanes4-7
                         //   (0x07 idle 字符) 被当作数据污染残差
-                        axis_tdata_o  <= xgmii_rxd_i;
-                        axis_tkeep_o  <= ~xgmii_rxc_i;
-                        axis_tvalid_o <= 1;
+                        if (fcs_strip_i) begin
+                            axis_tdata_o  <= dl_out_data;
+                            axis_tkeep_o  <= dl_out_keep;
+                            axis_tvalid_o <= (dl_emit != 0);
+                            fcs_buf       <= dl_next_buf;
+                            fcs_buf_cnt   <= dl_next_cnt;
+                        end else begin
+                            axis_tdata_o  <= xgmii_rxd_i;
+                            axis_tkeep_o  <= ~xgmii_rxc_i;
+                            axis_tvalid_o <= 1;
+                            fcs_buf_cnt   <= 3'd0;
+                        end
                         axis_tlast_o  <= 0;
                         axis_tuser_o  <= 0;
                         byte_cnt      <= 16'($countones(~xgmii_rxc_i));
@@ -191,6 +281,8 @@ module rx_engine_10g #(
                             byte_cnt      <= 0;
                             crc_reg       <= 32'hFFFFFFFF;
                             pause_da_match <= 1'b0;
+                            fcs_buf        <= 32'h0;
+                            fcs_buf_cnt    <= 3'd0;
                         end
                     end
 
@@ -272,11 +364,19 @@ module rx_engine_10g #(
                             pause_pending     <= 1'b0;
                         end
                         if (xgmii_rx_valid_i && xgmii_rxc_i != XGMII_TXC_IDLE) begin
-                            // FCS 拍: lane0-3=FCS, lane4=/T/, lanes5-7=/I/
-                            //   (tx_engine ST_FCS → txc=0xF0)
-                            if (xgmii_rxc_i == XGMII_TXC_TERM_4B) begin
+                            if (fcs_strip_i) begin
+                                // 第九批 R-FCS: 按 TERM lane 得到有效字节数, 全部进入 4 字节
+                                //   尾缓冲; 跨拍 FCS (0xF0/0xF8/0xFC/0xFE) 在帧尾统一切除。
+                                axis_tdata_o  <= dl_out_data;
+                                axis_tkeep_o  <= dl_out_keep;
+                                axis_tvalid_o <= (dl_emit != 0);
+                                axis_tlast_o  <= 0;
+                                axis_tuser_o  <= 0;
+                                fcs_buf       <= dl_next_buf;
+                                fcs_buf_cnt   <= dl_next_cnt;
+                            end else if (xgmii_rxc_i == XGMII_TXC_TERM_4B) begin
+                                // 兼容旧行为 (fcs_strip_i=0): 独立 0xF0 FCS 拍不转发
                                 crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
-                                // FCS 拍只有 lane0-3 是数据, 计 4 字节 (原固定 +8 多算 4)
                                 byte_cnt      <= byte_cnt + 16'($countones(~xgmii_rxc_i));
                                 axis_tvalid_o <= 1'b0;
                             end else begin
@@ -286,9 +386,13 @@ module rx_engine_10g #(
                                 axis_tvalid_o <= 1;
                                 axis_tlast_o  <= 0;
                                 axis_tuser_o  <= 0;
-                                // 按有效 lane 数累计 (尾拍 keep 不足 8 时不再多算)
                                 byte_cnt      <= byte_cnt + 16'($countones(~xgmii_rxc_i));
                                 crc_reg       <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
+                            end
+                            // fcs_strip_i=1 分支的帧长/CRC 统一在此累加
+                            if (fcs_strip_i) begin
+                                byte_cnt <= byte_cnt + 16'($countones(~xgmii_rxc_i));
+                                crc_reg  <= crc64k(crc_reg, xgmii_rxd_i, ~xgmii_rxc_i);
                             end
                         end else begin
                             axis_tvalid_o <= 0;
