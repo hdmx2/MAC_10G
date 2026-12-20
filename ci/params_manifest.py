@@ -269,4 +269,20 @@ PARAMS = [
              "regex": r"\|\s*`VLAN_TPID`\s*\|\s*16'h(?P<value>[0-9A-Fa-f]{4})"},
         ],
     },
+    {
+        # 0017: 802.1Q 单层标签字节数 (插入/剥离/帧长修正共用同一常数)
+        "id": "VLAN_TAG_BYTES",
+        "title": "802.1Q VLAN Tag 字节数",
+        "expected": 4,
+        "kind": "int",
+        "unit": "字节",
+        "sources": [
+            {"kind": "rtl", "path": "rtl/mac/rx_engine_10g.sv",
+             "regex": r"VLAN_TAG_BYTES\s*=\s*16'd(?P<value>\d+)"},
+            {"kind": "rtl", "path": "rtl/mac/mac_core_10g.sv",
+             "regex": r"rx_eng_frame_len\s*-\s*16'd(?P<value>\d+)"},
+            {"kind": "doc", "path": "docs/Detailed_Design.md",
+             "regex": r"将字节数减\s*(?P<value>\d+)\s*后送入"},
+        ],
+    },
 ]
