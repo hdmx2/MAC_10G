@@ -161,6 +161,16 @@ module tb_csr_reg_map;
         end
 
         // ---------------------------------------------------
+        // TC02b (0011): sw_reset_pcs (bit5) 自清 — 写 1 后读回 0
+        // ---------------------------------------------------
+        begin
+            logic [31:0] rdata;
+            bus_write(ADDR_PCS_CTRL, 32'h0000_0020);
+            bus_read(ADDR_PCS_CTRL, rdata);
+            check("TC02b", rdata[5] == 1'b0, "PCS_CTRL[5] sw_reset self-clears");
+        end
+
+        // ---------------------------------------------------
         // TC03: PCS_STATUS mirrors live inputs
         // ---------------------------------------------------
         begin

@@ -273,8 +273,15 @@ module pcs_csr_if #(
         if (wstate == W_DATA && s_axi_wvalid && s_axi_wready) begin
             if (is_valid_addr(write_addr)) begin
                 w_idx = addr2reg(write_addr);
-                if (!is_ro(w_idx) && !is_wo(w_idx))
-                    reg_file_next[w_idx] = s_axi_wdata;
+                if (!is_ro(w_idx) && !is_wo(w_idx)) begin
+                    // 0011: 自清位不落盘 — bit5=sw_reset_pcs / bit0=soft_reset_pma
+                    if (w_idx == 12'h000/4)
+                        reg_file_next[w_idx] = s_axi_wdata & 32'hFFFF_FFDF;
+                    else if (w_idx == 12'h100/4)
+                        reg_file_next[w_idx] = s_axi_wdata & 32'hFFFF_FFFE;
+                    else
+                        reg_file_next[w_idx] = s_axi_wdata;
+                end
                 else if (is_wo(w_idx))
                     reg_file_next[w_idx] = s_axi_wdata;  // WO accepts writes
             end
@@ -395,9 +402,25 @@ module pcs_csr_if #(
     assign intr_set_o           = reg_file[12'h308/4];
     assign intr_clear_o         = reg_file[12'h30C/4];
 
-    // Self-clearing pulse outputs
-    assign sw_reset_pcs_o   = reg_file[12'h000/4][5];
-    assign soft_reset_pma_o = reg_file[12'h100/4][0];
+    // Self-clearing pulse outputs — 0011: 单拍脉冲, 读回 0
+    logic sw_reset_pcs_p, soft_reset_pma_p;
+
+    always_ff @(posedge s_axi_aclk or negedge s_axi_aresetn) begin
+        if (!s_axi_aresetn) begin
+            sw_reset_pcs_p   <= 1'b0;
+            soft_reset_pma_p <= 1'b0;
+        end else begin
+            sw_reset_pcs_p   <= (wstate == W_DATA) && s_axi_wvalid && s_axi_wready &&
+                                is_valid_addr(write_addr) && (write_addr[11:2] == 12'h000/4) &&
+                                s_axi_wdata[5];
+            soft_reset_pma_p <= (wstate == W_DATA) && s_axi_wvalid && s_axi_wready &&
+                                is_valid_addr(write_addr) && (write_addr[11:2] == 12'h100/4) &&
+                                s_axi_wdata[0];
+        end
+    end
+
+    assign sw_reset_pcs_o   = sw_reset_pcs_p;
+    assign soft_reset_pma_o = soft_reset_pma_p;
 
     assign stats_snapshot_o = reg_file[12'h5FC/4][0];
 

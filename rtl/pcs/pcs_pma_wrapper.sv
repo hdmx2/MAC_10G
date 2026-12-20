@@ -66,6 +66,16 @@ module pcs_pma_wrapper #(
     // Loopback control
     input  wire [1:0] loopback_i,
 
+    // 0011: PCS/PMA 控制面 (PCS_CTRL/PMA_CTRL, 已由顶层同步到 pcs_clk 域)
+    //   bypass_gearbox 无 66-bit 旁路通道, 未在本模块提供输入 (保持保留位)
+    input  wire       bypass_scrambler_i,
+    input  wire       bypass_descrambler_i,
+    input  wire       force_hi_ber_i,
+    input  wire       pcs_soft_reset_i,
+    input  wire       pma_soft_reset_i,
+    input  wire       tx_disable_i,
+    input  wire       rx_disable_i,
+
     // MI-052-E: GTY Serial 端口 (真实 GTYE4 primitive 模式使用)
     // BEHAVIORAL 模式下这些端口被 pma_gtys_wrapper 忽略
     output wire gty_txp_o,
@@ -122,6 +132,13 @@ module pcs_pma_wrapper #(
     assign tx_cdc_rd_en = !tx_cdc_empty;
 
     // ===================================================================
+    // 0011: PCS 数据通路软复位 (CSR PCS_CTRL[5], 单拍脉冲, pcs_clk 域)
+    //   只复位 PCS 编解码/加扰/gearbox/块同步, 不影响 GT 与复位 FSM,
+    //   避免软复位触发整条 GT 复位序列。
+    // ===================================================================
+    wire pcs_dp_rst_n = rst_n & ~pcs_soft_reset_i;
+
+    // ===================================================================
     // 2. pcs_64b66b_enc ── 64-bit XGMII → dual 66-bit encoding blocks
     // ===================================================================
     wire [PCS_BLOCK_WIDTH-1:0] enc_block0, enc_block1;
@@ -129,7 +146,7 @@ module pcs_pma_wrapper #(
 
     pcs_64b66b_enc u_enc (
         .clk           (pcs_clk),
-        .rst_n         (rst_n),
+        .rst_n         (pcs_dp_rst_n),
         .xgmii_txd_i   (tx_cdc_rd_data[XGMII_DATA_WIDTH-1:0]),
         .xgmii_txc_i   (tx_cdc_rd_data[TX_CDC_WIDTH-1:XGMII_DATA_WIDTH]),
         .xgmii_valid_i (!tx_cdc_empty),
@@ -175,10 +192,10 @@ module pcs_pma_wrapper #(
 
     pcs_scrambler u_scram (
         .clk      (pcs_clk),
-        .rst_n    (rst_n),
+        .rst_n    (pcs_dp_rst_n),
         .block_i  (scram_block_in),
         .valid_i  (scram_valid_in),
-        .bypass_i (1'b0),
+        .bypass_i (bypass_scrambler_i),
         .block_o  (scram_block),
         .valid_o  (scram_valid)
     );
@@ -201,7 +218,7 @@ module pcs_pma_wrapper #(
 
     pcs_gearbox u_gearbox (
         .clk                 (pcs_clk),
-        .rst_n               (rst_n),
+        .rst_n               (pcs_dp_rst_n),
         .tx_block_i          (scram_block),
         .tx_valid_i          (scram_valid),
         .tx_ready_o          (),
@@ -250,7 +267,7 @@ module pcs_pma_wrapper #(
         .tx_userrdy_i   (txuserrdy_o),
         .rx_userrdy_i   (rxuserrdy_o),
         .tx_data_i      (mux_tx_data),
-        .tx_valid_i     (gb_tx_valid),
+        .tx_valid_i     (gb_tx_valid & ~tx_disable_i),
         .tx_ready_o     (),
         .rx_data_o      (gty_rx_data_int),
         .rx_valid_o     (gty_rx_valid_int),
@@ -297,6 +314,7 @@ module pcs_pma_wrapper #(
         .tx_resetdone   (gty_tx_resetdone),
         .rx_resetdone   (gty_rx_resetdone),
         .block_lock     (block_lock_o),
+        .restart_i      (pma_soft_reset_i),   // 0011: PMA 软复位脉冲 → 重跑复位序列
         .tx_reset       (tx_rst),
         .rx_reset       (rx_rst),
         .tx_userrdy     (tx_rdy),
@@ -337,7 +355,7 @@ module pcs_pma_wrapper #(
 
     pcs_block_sync u_block_sync (
         .clk             (pcs_clk),
-        .rst_n           (rst_n),
+        .rst_n           (pcs_dp_rst_n),
         .rx_block_i      (gb_rx_block_pipe),   // MI-053: 使用流水线寄存器
         .block_valid_i   (gb_rx_valid_pipe),   // MI-053: 使用流水线寄存器
         .block_lock_o    (bs_block_lock),
@@ -355,18 +373,23 @@ module pcs_pma_wrapper #(
     // ===================================================================
     // 9. pcs_ber_monitor ── BER monitoring with sliding window
     // ===================================================================
+    // 0011: force_hi_ber (CSR PCS_CTRL[4]) 注入告警; 其余路径仍用真实 BER 结果
+    wire ber_hi_ber;
+
     pcs_ber_monitor u_ber_mon (
         .clk                (pcs_clk),
-        .rst_n              (rst_n),
+        .rst_n              (pcs_dp_rst_n),
         .sh_invalid_i       (bs_sh_invalid),
         .block_lock_i       (bs_block_lock),
         .ctrl_err_i         (1'b0),
         .block_format_err_i (1'b0),
         .ber_mon_en_i       (1'b1),
         .ber_threshold_i    (16'd16),
-        .hi_ber_o           (hi_ber_o),
+        .hi_ber_o           (ber_hi_ber),
         .window_err_cnt_o   ()
     );
+
+    assign hi_ber_o = ber_hi_ber | force_hi_ber_i;
 
     // ===================================================================
     // 10. pcs_descrambler ── self-synchronising descrambler
@@ -376,10 +399,10 @@ module pcs_pma_wrapper #(
 
     pcs_descrambler u_descram (
         .clk      (pcs_clk),
-        .rst_n    (rst_n),
+        .rst_n    (pcs_dp_rst_n),
         .block_i  (bs_aligned_block),
         .valid_i  (bs_block_valid),
-        .bypass_i (1'b0),
+        .bypass_i (bypass_descrambler_i),
         .block_o  (descram_block),
         .valid_o  (descram_valid)
     );
@@ -393,7 +416,7 @@ module pcs_pma_wrapper #(
 
     pcs_64b66b_dec u_dec (
         .clk            (pcs_clk),
-        .rst_n          (rst_n),
+        .rst_n          (pcs_dp_rst_n),
         .rx_block_i     (descram_block),
         .rx_valid_i     (descram_valid),
         .block_lock_i   (bs_block_lock),
@@ -442,7 +465,7 @@ module pcs_pma_wrapper #(
     // ===================================================================
     assign xgmii_rxd_o      = eb_rd_data[63:0];
     assign xgmii_rxc_o      = eb_rd_data[71:64];
-    assign xgmii_rx_valid_o = eb_rd_valid;
+    assign xgmii_rx_valid_o = eb_rd_valid & ~rx_disable_i;
 
     // ===================================================================
     // SVA — Wrapper-level Assertions (XSim 2020.2 compatible)
@@ -489,7 +512,7 @@ module pcs_pma_wrapper #(
     // SVA-W6: hi_ber implies block_lock (BER only meaningful when locked)
     property p_hi_ber_implies_lock;
         @(posedge pcs_clk) disable iff(!rst_n)
-        hi_ber_o |-> block_lock_o;
+        (hi_ber_o && !force_hi_ber_i) |-> block_lock_o;
     endproperty
     assert property (p_hi_ber_implies_lock) else $error("SVA-W6: hi_ber asserted without block_lock");
 
