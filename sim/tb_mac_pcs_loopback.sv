@@ -13,15 +13,14 @@
 // 判定 (全部为严格比对, 任一不符即 FAIL 并计数):
 //   1. payload: RX 数据字节与 TX payload 逐字节一致 (无重复/跳字/错序)
 //   2. 帧长: TX 线上 = payload + 4B FCS (不补齐到 8B);
-//      RX 仅在 FCS 独立成拍 (payload%8==0) 时剥离, 其余跟随数据拍转发,
-//      故 rx_len = payload (独立 FCS 拍) 或 payload+4 (FCS 随数据拍)
-//   3. FCS 转发时, 校验尾部 4 字节 = ~CRC32(payload) 小端
+//      RX 用 4 字节尾缓冲统一剥离 FCS (含 0xF0/F8/FC/FE 跨拍 FCS), rx_len = payload
+//   3. FCS 校验: rx_fcs_err_o=0 (残差魔数), 剥离后不残留 FCS 字节
 //   4. tlast: 每帧恰好 1 次 (空尾拍经 addr_pass|tlast 透传, 不被门控)
-//   5. FCS: rx_fcs_err_o=0, rx_frame_err_o=0 (FCS 校验通过, 非 runt)
+//   5. 帧错误: rx_frame_err_o=0 (非 runt), rx_jabber_cnt=0
 //   6. 帧数: RX 帧数 = 发送帧数 (无丢帧/无重复帧)
 //
-// 覆盖帧长: 60/61/62/63/64/65/66/67/1518/1522 字节 payload
-//   其中 61~63/65~67 覆盖 1~7 字节尾拍 (60%8=4, 61→5, ..., 67→3)
+// 覆盖帧长: 60/61/62/63/64/65/66/67/1518/1522 + 第九批 69/70/71/72
+//   61→0xFE, 62→0xFC, 63→0xF8, 64→0xF0; 69~72 为四种 TERM 尾拍第二组
 //
 // 注: 云端沙箱无 XSim, 本文件只做静态解析 (PySlang -d XSIM -d BEHAVIORAL);
 //     实际 PASS/FAIL 必须回 Windows + Vivado 2020.2 运行:
@@ -38,7 +37,7 @@ module tb_mac_pcs_loopback;
     localparam real XGMII_PERIOD = 6.4;    // 156.25 MHz (MAC 域)
     localparam real PCS_PERIOD   = 3.103;  // 322.266 MHz (PCS 域)
     localparam int  MAX_BYTES    = 2048;
-    localparam int  N_CASES      = 10;
+    localparam int  N_CASES      = 14;
 
     //=========================================================================
     // 时钟 / 复位
@@ -261,29 +260,6 @@ module tb_mac_pcs_loopback;
         end
     endfunction
 
-    // FCS 参考模型 (独立实现, 不调用 pkg): ~CRC32(tx_b[0..n-1]), 小端
-    function automatic logic [31:0] crc8_ref(input logic [31:0] c, input logic [7:0] d);
-        logic [31:0] r;
-        int i;
-        begin
-            r = c;
-            for (i = 0; i < 8; i++)
-                r = (r[0] ^ d[i]) ? ((r >> 1) ^ 32'hEDB8_8320) : (r >> 1);
-            crc8_ref = r;
-        end
-    endfunction
-
-    function automatic logic [31:0] fcs_ref(input int n);
-        logic [31:0] c;
-        int i;
-        begin
-            c = 32'hFFFF_FFFF;
-            for (i = 0; i < n; i++)
-                c = crc8_ref(c, tx_b[i]);
-            fcs_ref = ~c;
-        end
-    endfunction
-
     task automatic send_frame(input int payload_len);
         int i, words, l;
         logic [63:0] w;
@@ -341,7 +317,6 @@ module tb_mac_pcs_loopback;
                             input int exp_frame_idx);
         bit ok;
         int i, mism, exp_wire, exp_total;
-        logic [31:0] fcs;
         string tag;
 
         tag = $sformatf("CASE-%0d (%0dB)", case_idx, payload_len);
@@ -359,15 +334,13 @@ module tb_mac_pcs_loopback;
 
         // TX 线上长度: payload + 4B FCS (R1 修正后不再补齐到 8B)
         exp_total = payload_len + 4;
-        // RX 仅对独立 0xF0 FCS 拍剥离 (payload 整 8B 时), 否则 FCS 随数据拍转发
-        exp_wire  = ((payload_len % 8) == 0) ? payload_len : exp_total;
-        fcs = fcs_ref(payload_len);
+        // 第九批: RX 4 字节尾缓冲统一剥离 FCS (0xF0/0xF8/0xFC/0xFE 及满拍+TERM)
+        exp_wire  = payload_len;
 
         // 1) 字节数
         check(rx_len === exp_wire,
-              $sformatf("%s: RX 字节数 %0d = 期望 %0d (线上 %0d, FCS %s)",
-                        tag, rx_len, exp_wire, exp_total,
-                        (payload_len % 8 == 0) ? "剥离" : "转发"));
+              $sformatf("%s: RX 字节数 %0d = 期望 %0d (线上 %0d 含 4B FCS)",
+                        tag, rx_len, exp_wire, exp_total));
 
         // 2) payload 逐字节
         mism = 0;
@@ -379,14 +352,16 @@ module tb_mac_pcs_loopback;
             end
         check(mism == 0, $sformatf("%s: payload 逐字节一致 (无重复/跳字)", tag));
 
-        // 3) FCS 被转发时, 尾部 4 字节必须等于 ~CRC32(payload) (小端)
-        if (rx_len == exp_total && exp_total > payload_len) begin
-            check((rx_b[payload_len]   === fcs[7:0])  &&
-                  (rx_b[payload_len+1] === fcs[15:8]) &&
-                  (rx_b[payload_len+2] === fcs[23:16]) &&
-                  (rx_b[payload_len+3] === fcs[31:24]),
-                  $sformatf("%s: 转发 FCS 校验 (期望 %02x%02x%02x%02x)",
-                            tag, fcs[31:24], fcs[23:16], fcs[15:8], fcs[7:0]));
+        // 3) 尾拍模式: (payload+4)%8 → TERM lane, 0xF0/0xF8/0xFC/0xFE/满拍+TERM
+        begin
+            int r;
+            r = exp_total % 8;
+            $display("      [TERM] payload=%0dB 线上=%0dB 尾拍=%s",
+                     payload_len, exp_total,
+                     (r == 0) ? "满拍+0xFF 收尾" :
+                     (r == 4) ? "0xF0" : (r == 3) ? "0xF8" :
+                     (r == 2) ? "0xFC" : (r == 1) ? "0xFE" :
+                     $sformatf("0x%02x", (8'hFF << r)));
         end
 
         // 4) tlast 恰好 1 次
@@ -407,16 +382,21 @@ module tb_mac_pcs_loopback;
         tx_tdata = 0; tx_tkeep = 0; tx_tvalid = 0; tx_tlast = 0;
         rst_n = 1'b0;
 
-        case_lens[0] = 60;   // 尾拍 4B
-        case_lens[1] = 61;   // 尾拍 5B
-        case_lens[2] = 62;   // 尾拍 6B
-        case_lens[3] = 63;   // 尾拍 7B
-        case_lens[4] = 64;   // 满拍
-        case_lens[5] = 65;   // 尾拍 1B
-        case_lens[6] = 66;   // 尾拍 2B
-        case_lens[7] = 67;   // 尾拍 3B
-        case_lens[8] = 1518; // 标准大帧
-        case_lens[9] = 1522; // VLAN 上限
+        case_lens[0] = 60;   // 线上 64, r=0 → 满拍 + 0xFF 收尾
+        case_lens[1] = 61;   // 线上 65, r=1 → 尾拍 0xFE
+        case_lens[2] = 62;   // 线上 66, r=2 → 尾拍 0xFC
+        case_lens[3] = 63;   // 线上 67, r=3 → 尾拍 0xF8
+        case_lens[4] = 64;   // 线上 68, r=4 → 尾拍 0xF0
+        case_lens[5] = 65;   // 线上 69, r=5 → 尾拍 0xE0
+        case_lens[6] = 66;   // 线上 70, r=6 → 尾拍 0xC0
+        case_lens[7] = 67;   // 线上 71, r=7 → 尾拍 0x80
+        case_lens[8] = 1518; // 标准大帧, 线上 1522, r=2 → 0xFC
+        case_lens[9] = 1522; // VLAN 上限, 线上 1526, r=6 → 0xC0
+        // 第九批: 四种 TERM 尾拍专项 (跨拍 FCS 拼齐), 与上面 61~64 构成两组
+        case_lens[10] = 69;  // 线上 73, r=1 → 尾拍 0xFE
+        case_lens[11] = 70;  // 线上 74, r=2 → 尾拍 0xFC
+        case_lens[12] = 71;  // 线上 75, r=3 → 尾拍 0xF8
+        case_lens[13] = 72;  // 线上 76, r=4 → 尾拍 0xF0
 
         $display("======================================================");
         $display(" tb_mac_pcs_loopback — MAC TX → PCS → MAC RX");
