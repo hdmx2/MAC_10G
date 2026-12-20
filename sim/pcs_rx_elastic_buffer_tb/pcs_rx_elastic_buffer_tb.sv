@@ -9,10 +9,12 @@ module pcs_rx_elastic_buffer_tb;
     logic        wr_clk;
     logic        rd_clk;
     logic        rst_n;
-    logic        rd_rst_n;   // MI-065-CR: 读侧 (xgmii) 复位, TB 与 rst_n 同步驱动
-    logic [65:0] wr_data_i;
+    // MI-065-CR: 读侧 (xgmii_clk 域) 复位, TB 与 rst_n 同步驱动
+    logic        xgmii_rst_n;
+    // MI-065-DP: 条目宽度 74-bit ([71:64]=rxc, [63:0]=rxd)
+    logic [73:0] wr_data_i;
     logic        wr_valid_i;
-    logic [65:0] rd_data_o;
+    logic [73:0] rd_data_o;
     logic        rd_valid_o;
     logic        half_full_o;
     logic        overflow_o;
@@ -30,10 +32,23 @@ module pcs_rx_elastic_buffer_tb;
         .HALF_FULL_THRESHOLD(4),
         .OVERFLOW_THRESHOLD(7),
         .UNDERFLOW_THRESHOLD(1)
-    ) dut (.*);
+    ) dut (
+        .wr_clk      (wr_clk),
+        .rd_clk      (rd_clk),
+        .rst_n       (rst_n),
+        .rd_rst_n    (xgmii_rst_n),
+        .wr_data_i   (wr_data_i),
+        .wr_valid_i  (wr_valid_i),
+        .rd_data_o   (rd_data_o),
+        .rd_valid_o  (rd_valid_o),
+        .half_full_o (half_full_o),
+        .overflow_o  (overflow_o),
+        .underflow_o (underflow_o),
+        .fifo_level_o(fifo_level_o)
+    );
 
-    // MI-065-CR: 新端口 rd_rst_n 与 rst_n 同步 (TB 无独立 xgmii 复位)
-    always_comb rd_rst_n = rst_n;
+    // TB 无独立 xgmii 复位源, 与 rst_n 同步
+    always_comb xgmii_rst_n = rst_n;
 
     integer tc_pass, tc_fail, test_id, i, j;
 
@@ -45,9 +60,9 @@ module pcs_rx_elastic_buffer_tb;
         repeat(100) @(posedge rd_clk);
     endtask
 
-    task write_entries(input int n, input [65:0] base);
+    task write_entries(input int n, input [73:0] base);
         for (int e = 0; e < n; e++) begin
-            wr_data_i  = base + 66'(e);
+            wr_data_i  = base + 74'(e);
             wr_valid_i = 1'b1;
             @(posedge wr_clk);
         end
@@ -130,28 +145,28 @@ module pcs_rx_elastic_buffer_tb;
 
         // TC02: Write 2 entries → verify at least one rd_valid_o pulse captured
         tc_start(2, "Write 2 → read valid");
-        write_entries(2, 66'h2_AAAA_BBBB_CCCC_DDDD);
+        write_entries(2, 74'h2_AAAA_BBBB_CCCC_DDDD);
         wait_rd_assert(800, 1, ok);
         if (ok) tc_done();
         else    tc_fail_msg("rd_valid_o timeout after write");
 
         // TC03: Multiple writes → no overflow
         tc_start(3, "3 writes → no overflow");
-        write_entries(3, 66'h1_0000_0000_0000_0000);
+        write_entries(3, 74'h1_0000_0000_0000_0000);
         repeat(80) @(posedge rd_clk);
         if (overflow_o) tc_fail_msg("overflow on 3 writes");
         else tc_done();
 
         // TC04: Fill to half_full
         tc_start(4, "Fill → half_full_o");
-        write_entries(6, 66'h3_A000_0000_0000_0000);
+        write_entries(6, 74'h3_A000_0000_0000_0000);
         wait_rd_assert(400, 2, ok);
         if (ok) tc_done();
         else    tc_fail_msg("half_full_o timeout after 6 writes");
 
         // TC05: Overflow
         tc_start(5, "Overflow detection");
-        write_entries(10, 66'h4_B000_0000_0000_0000);
+        write_entries(10, 74'h4_B000_0000_0000_0000);
         wait_rd_assert(400, 3, ok);
         if (ok) tc_done();
         else    tc_fail_msg("overflow_o timeout after 10 writes");
@@ -168,7 +183,7 @@ module pcs_rx_elastic_buffer_tb;
         repeat(5) @(posedge wr_clk);
         rst_n = 1'b1;
         cdc_settle();
-        write_entries(3, 66'h5_C000_0000_0000_0000);
+        write_entries(3, 74'h5_C000_0000_0000_0000);
         wait_rd_assert(400, 1, ok);
         if (ok) tc_done();
         else    tc_fail_msg("no valid after reset+write");
@@ -176,7 +191,7 @@ module pcs_rx_elastic_buffer_tb;
         // TC08: Write 4, no overflow
         tc_start(8, "4 writes → no overflow");
         for (j = 0; j < 4; j++) begin
-            wr_data_i  = 66'(j) + 66'h6_D000_0000_0000_0000;
+            wr_data_i  = 74'(j) + 74'h6_D000_0000_0000_0000;
             wr_valid_i = 1'b1;
             @(posedge wr_clk);
         end
@@ -194,7 +209,7 @@ module pcs_rx_elastic_buffer_tb;
         // TC10: Random pattern
         tc_start(10, "Random write/read pattern");
         for (j = 0; j < 6; j++) begin
-            wr_data_i  = {32'($random), 34'($random)};
+            wr_data_i  = {32'($random), 42'($random)};
             wr_valid_i = ($random % 2);
             @(posedge wr_clk);
         end
@@ -205,7 +220,7 @@ module pcs_rx_elastic_buffer_tb;
         // TC11: fifo_level_o sanity
         tc_start(11, "fifo_level_o accuracy");
         repeat(300) @(posedge rd_clk);
-        write_entries(3, 66'h7_0000_0000_0000_0000);
+        write_entries(3, 74'h7_0000_0000_0000_0000);
         repeat(120) @(posedge rd_clk);
         if (fifo_level_o > 6'd8) tc_fail_msg("fifo_level_o implausible");
         else tc_done();
