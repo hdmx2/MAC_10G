@@ -134,7 +134,7 @@ GJB_Review_TR-2026-002/ (TR-002, MI-040~053 整改)
 | MI-042 | CDC ASYNC_REG 修复 (CRT-102) | 3-FF + ASYNC_REG 属性补齐, CDC 路径约束落地 (后由 MI-054 根治) | ✅ 已完成 |
 | MI-043 | Failsafe 输出端口连接 (RISK-017) | failsafe_o 顶层连接, 时钟丢失/过温联动 | ✅ 已完成 |
 | MI-044 | 时钟域管理优化 | 4 时钟域 reset_sync 独立化, CDC 策略矩阵完整 | ✅ 已完成 |
-| MI-045 | FIFO 深度调整 | TX FIFO 8192 / RX FIFO 65536, 按 10G 线速重算 | ✅ 已完成 |
+| MI-045 | FIFO 深度调整 | TX FIFO 8192 / RX FIFO 16384, 按 10G 线速重算（MI-067 由 65536 收敛） | ✅ 已完成 |
 | MI-046 | MDIO Clause 45 完善 | mdio_master_45.sv C22/C45 双模式, ISS-005 闭环 | ✅ 已完成 |
 | MI-047 | rx_engine 边界条件修复 (含 ISS-030~033) | runt/jabber/fcs_err/good 计数器逻辑 (MI-047-D 模块级 PASS, 集成回归回退) | 🔄 进行中 |
 | MI-048 | 安全启动保护 (sec_boot_protect) | 安全启动状态机 + 红键/黑键隔离 | ✅ 已完成 |

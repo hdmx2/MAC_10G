@@ -52,12 +52,13 @@ PARAMS = [
     {
         "id": "RX_FIFO_DEPTH",
         "title": "RX CDC FIFO 深度",
-        "expected": 65536,
+        "expected": 16384,
         "kind": "int",
         "unit": "条目",
         "sources": [
             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
-             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\(\d+\),\s*\.FIFO_DEPTH\((?P<value>\d+)\)\)\s*u_rx_cdc"},
+             # MI-067: 允许实例参数跨行并带附加参数 (ALMOST_FULL_THRESH)
+             "regex": r"cdc_async_fifo\s*#\([^;]*?\.FIFO_DEPTH\((?P<value>\d+)\)[^;]*?u_rx_cdc"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"FIFO 深度\**\s*\|[^|\n]*\|[^|\n]*TX:\s*\d+\s*/\s*RX:\s*(?P<value>\d+)"},
             {"kind": "doc", "path": "docs/REV-INDEX-10G-MAC.md",
