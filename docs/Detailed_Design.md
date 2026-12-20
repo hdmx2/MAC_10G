@@ -56,8 +56,7 @@
 | `xgmii_txd_i` | I | 64 | xgmii_clk | XGMII 发送数据（经 CDC 同步至 pcs_clk） |
 | `xgmii_txc_i` | I | 8 | xgmii_clk | XGMII 发送控制（1=控制字符，0=数据） |
 | `xgmii_valid_i` | I | 1 | xgmii_clk | 输入有效指示 |
-| `tx_block0_o` | O | 66 | pcs_clk | 编码后 66-bit 块 #0（偶数周期） |
-| `tx_block1_o` | O | 66 | pcs_clk | 编码后 66-bit 块 #1（奇数周期） |
+| `tx_block0_o` | O | 66 | pcs_clk | 编码后 66-bit 块（一个 XGMII 字对应一块；原 `tx_block1_o` 已于 0012 删除） |
 | `tx_valid_o` | O | 1 | pcs_clk | 输出有效指示 |
 | `enc_busy_o` | O | 1 | pcs_clk | 编码器忙（反压上游） |
 
@@ -409,6 +408,11 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 - TX FIFO深度：16 × 66-bit（覆盖一个GCD周期的抖动）
 - RX FIFO深度：33 × 66-bit（覆盖一个完整GCD周期的数据暂存）
 
+**块率（0012 修正）**：10.3125 Gbps ÷ 66 bit ≈ 156.25 M blocks/s，与 xgmii_clk 156.25 MHz
+**一字一块** 严格对应；编码器只输出单块，不再隔拍注入第二个零块。
+Gearbox 侧 66×156.25M = 32×322.265625M，收支平衡，正常速率下 `tx_overflow_o` 不应触发；
+一旦触发表示上游块率超限（配置/时钟异常），单拍脉冲上报并累计到 `tx_ovf_cnt_o`。
+
 ### 5.2 接口信号表
 
 | 信号名 | 方向 | 位宽 | 时钟域 | 描述 |
@@ -421,6 +425,8 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 | `tx_ready_o` | O | 1 | pcs_clk | TX 反压（FIFO满） |
 | `tx_data_o` | O | 32 | pcs_clk | TX 32-bit GTY 输出数据 |
 | `tx_valid_o` | O | 1 | pcs_clk | TX 输出有效 |
+| `tx_overflow_o` | O | 1 | pcs_clk | TX 输入被丢弃告警（`tx_bits > 100` 窗口满时单拍脉冲，0012 新增） |
+| `tx_ovf_cnt_o` | O | 16 | pcs_clk | TX 溢出累计次数（饱和，0012 新增） |
 | **RX通道** | | | | |
 | `rx_data_i` | I | 32 | pcs_clk | RX 32-bit GTY 输入数据 |
 | `rx_valid_i` | I | 1 | pcs_clk | RX 输入有效 |

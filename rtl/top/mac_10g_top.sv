@@ -108,6 +108,9 @@ module mac_10g_top (
     // MI-065-DP: PCS 弹性缓冲水位事件 (与 RX LOL 分离上报, s_axi_aclk 域)
     output logic        pcs_eb_overflow_o,
     output logic        pcs_eb_underflow_o,
+    // 0012: TX gearbox 溢出事件 + 累计计数 (s_axi_aclk 域)
+    output logic        pcs_tx_ovf_o,
+    output logic [15:0] pcs_tx_ovf_cnt_o,
 
     //=====================================================================
     // 安全输出 (MI-043: Failsafe 输出连接)
@@ -679,6 +682,9 @@ module mac_10g_top (
     logic pcs_rx_block_valid, pcs_rx_block_invalid;
     // MI-065-DP: 弹性缓冲水位事件 (pcs_clk 域), 与 rx_lol 分开上报
     logic pcs_eb_overflow, pcs_eb_underflow;
+    // 0012: TX gearbox 溢出事件/计数 (pcs_clk 域) → s_axi 域
+    logic        pcs_tx_ovf_pcs, pcs_tx_ovf_axi;
+    logic [15:0] pcs_tx_ovf_cnt_pcs, pcs_tx_ovf_cnt;
 
     // GTY / Reset intra-connect signals
     logic [31:0] gty_tx_data,  gty_rx_data;
@@ -721,6 +727,8 @@ module mac_10g_top (
         .rx_lol_o          (rx_lol),
         .eb_overflow_o     (pcs_eb_overflow),       // MI-065-DP: 弹性缓冲事件单独上报
         .eb_underflow_o    (pcs_eb_underflow),      // MI-065-DP
+        .tx_overflow_o     (pcs_tx_ovf_pcs),        // 0012: gearbox TX 溢出脉冲
+        .tx_ovf_cnt_o      (pcs_tx_ovf_cnt_pcs),    // 0012: 溢出计数
         .rx_block_valid_o  (pcs_rx_block_valid),    // MI-056 (P0-019)
         .rx_block_invalid_o(pcs_rx_block_invalid),  // MI-056 (P0-019)
         .pcs_ready_o       (pcs_ready),
@@ -860,6 +868,24 @@ module mac_10g_top (
     );
     assign pcs_eb_overflow_o  = pcs_eb_overflow_axi;
     assign pcs_eb_underflow_o = pcs_eb_underflow_axi;
+
+    // 0012: TX gearbox 溢出 (pcs_clk 单拍) → s_axi_aclk; 计数为慢变多比特, 3-FF 同步
+    cdc_pulse_sync u_pulse_tx_ovf_axi (
+        .src_clk   (pcs_clk_int),
+        .src_rst_n (pcs_rst_n),
+        .pulse_in  (pcs_tx_ovf_pcs),
+        .dst_clk   (s_axi_aclk),
+        .dst_rst_n (s_axi_rst_n),
+        .pulse_out (pcs_tx_ovf_axi)
+    );
+    cdc_sync_2ff #(.N(16), .SYNC_STAGES(3)) u_sync_tx_ovf_cnt (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (pcs_tx_ovf_cnt_pcs),
+        .signal_out (pcs_tx_ovf_cnt)
+    );
+    assign pcs_tx_ovf_o     = pcs_tx_ovf_axi;
+    assign pcs_tx_ovf_cnt_o = pcs_tx_ovf_cnt;
 
     // MI-058-C5: pma_link_down_pulse (pcs_clk, 单周期) → s_axi_aclk CDC
     //   单周期脉冲跨域必须使用脉冲同步器 (toggle-based), 不能用 2-FF 直采
@@ -1123,7 +1149,7 @@ module mac_10g_top (
     assign tx_fifo_starve_axi = tx_fifo_empty_axi & tx_busy_axi;
 
     assign intr_sources = {
-        1'b0,                     // [7] reserved
+        pcs_tx_ovf_axi,           // [7] 0012: TX gearbox 溢出 (块被丢弃)
         failsafe_combined,        // [6] MI-060-B / CRT-202: 综合故障 (WDT/热关断/时钟丢失/安全故障)
         rx_fifo_full_axi,         // [5] RX FIFO full (MI-065-CR: 3-FF 同步)
         tx_fifo_starve_axi,       // [4] TX 断流 (FIFO 空 且 发送中; 原 tx_fifo_empty 空载恒高)

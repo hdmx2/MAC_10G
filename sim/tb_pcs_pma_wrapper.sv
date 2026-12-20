@@ -75,6 +75,26 @@ module tb_pcs_pma_wrapper;
         .tx_disable_i(1'b0), .rx_disable_i(1'b0)
     );
 
+    // ============================================================
+    // 0012: 块率监视 — 每个 XGMII 有效字只允许产生 1 个 66B 块
+    //   enc_word_cnt : 编码器输出有效字数
+    //   scram_blk_cnt: 实际送入扰码器的块数 (应恒等)
+    //   scram_zero_cnt: 送入扰码器的全零块数 (原双块注入逻辑 > 0)
+    // ============================================================
+    integer enc_word_cnt  = 0;
+    integer scram_blk_cnt = 0;
+    integer scram_zero_cnt = 0;
+
+    always @(posedge pcs_clk) begin
+        if (dut.u_enc.tx_valid_o)
+            enc_word_cnt <= enc_word_cnt + 1;
+        if (dut.scram_valid_in) begin
+            scram_blk_cnt <= scram_blk_cnt + 1;
+            if (dut.scram_block_in == 66'd0)
+                scram_zero_cnt <= scram_zero_cnt + 1;
+        end
+    end
+
     // Clock generation
     initial pcs_clk   = 1'b0;
     always #(PCS_CLK_PERIOD/2) pcs_clk = ~pcs_clk;
@@ -208,6 +228,16 @@ module tb_pcs_pma_wrapper;
         repeat(30) @(posedge pcs_clk);
         `TC_CHECK(!$isunknown(gty_tx_data) && !$isunknown(xgmii_rxd),
                   "Normal mode: neither TX nor RX outputs are X");
+
+        // ========================================================
+        // TC-10 (0012): 一字一块 — 送入扰码器的块数 == 编码器有效字数,
+        //   且不存在额外的全零 66B 块 (原双块逻辑每字额外注入 1 个零块)
+        // ========================================================
+        repeat(20) @(posedge pcs_clk);
+        `TC_CHECK(scram_blk_cnt == enc_word_cnt,
+                  $sformatf("Block rate 1:1 (words=%0d blocks=%0d)", enc_word_cnt, scram_blk_cnt));
+        `TC_CHECK(scram_zero_cnt == 0,
+                  $sformatf("No injected all-zero 66B block (zero=%0d)", scram_zero_cnt));
 
         // ========================================================
         // Summary

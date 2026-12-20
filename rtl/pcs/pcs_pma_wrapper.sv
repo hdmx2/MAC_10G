@@ -59,6 +59,9 @@ module pcs_pma_wrapper #(
     // MI-065-DP: 弹性缓冲水位事件单独上报 (原实现 OR 进 rx_lol_o, 与 PCS 失锁混淆)
     output wire eb_overflow_o,
     output wire eb_underflow_o,
+    // 0012: TX gearbox 溢出 (输入被丢弃) 事件 + 计数, pcs_clk 域
+    output wire tx_overflow_o,
+    output wire [15:0] tx_ovf_cnt_o,
     // MI-056 (CRT-107 P0-019): RX block 统计输出 (供 stats_collector)
     output wire rx_block_valid_o,
     output wire rx_block_invalid_o,
@@ -139,9 +142,9 @@ module pcs_pma_wrapper #(
     wire pcs_dp_rst_n = rst_n & ~pcs_soft_reset_i;
 
     // ===================================================================
-    // 2. pcs_64b66b_enc ── 64-bit XGMII → dual 66-bit encoding blocks
+    // 2. pcs_64b66b_enc ── 64-bit XGMII → 单块 66-bit 编码 (0012: 取消双块)
     // ===================================================================
-    wire [PCS_BLOCK_WIDTH-1:0] enc_block0, enc_block1;
+    wire [PCS_BLOCK_WIDTH-1:0] enc_block0;
     wire                       enc_valid;
 
     pcs_64b66b_enc u_enc (
@@ -151,44 +154,22 @@ module pcs_pma_wrapper #(
         .xgmii_txc_i   (tx_cdc_rd_data[TX_CDC_WIDTH-1:XGMII_DATA_WIDTH]),
         .xgmii_valid_i (!tx_cdc_empty),
         .tx_block0_o   (enc_block0),
-        .tx_block1_o   (enc_block1),
         .tx_valid_o    (enc_valid),
         .enc_busy_o    ()
     );
 
     // ===================================================================
-    // 3. pcs_scrambler ── sequential dual-block (block0→then→block1)
-    //    Single scrambler processes 2 blocks over 2 pcs_clk cycles.
+    // 3. pcs_scrambler ── 一字一块: 每个 XGMII 字只送一个 66B 块
+    //    0012: 删除原 scram_hold_block/scram_phase 隔拍注入逻辑 (enc_block1 恒 0,
+    //    每字额外注入 1 个零块, 破坏 64B/66B 块率与块同步)
     // ===================================================================
-    reg  [PCS_BLOCK_WIDTH-1:0] scram_hold_block;
-    reg                        scram_hold_valid;
-    reg                        scram_phase;   // 0→block0, 1→block1
-
     wire [PCS_BLOCK_WIDTH-1:0] scram_block_in;
     wire                       scram_valid_in;
     wire [PCS_BLOCK_WIDTH-1:0] scram_block;
     wire                       scram_valid;
 
-    always @(posedge pcs_clk or negedge rst_n) begin
-        if (!rst_n) begin
-            scram_hold_block <= 66'd0;
-            scram_hold_valid <= 1'b0;
-            scram_phase      <= 1'b0;
-        end else begin
-            if (enc_valid) begin
-                scram_hold_block <= enc_block1;
-                scram_hold_valid <= 1'b1;
-                scram_phase      <= 1'b0;
-            end else if (scram_hold_valid && scram_phase) begin
-                scram_hold_valid <= 1'b0;
-            end
-            if (scram_phase == 1'b0 && scram_hold_valid)
-                scram_phase <= 1'b1;
-        end
-    end
-
-    assign scram_block_in = scram_phase ? scram_hold_block : enc_block0;
-    assign scram_valid_in = (scram_phase && scram_hold_valid) || enc_valid;
+    assign scram_block_in = enc_block0;
+    assign scram_valid_in = enc_valid;
 
     pcs_scrambler u_scram (
         .clk      (pcs_clk),
@@ -224,6 +205,8 @@ module pcs_pma_wrapper #(
         .tx_ready_o          (),
         .tx_data_o           (gb_tx_data),
         .tx_valid_o          (gb_tx_valid),
+        .tx_overflow_o       (tx_overflow_o),
+        .tx_ovf_cnt_o        (tx_ovf_cnt_o),
         .rx_data_i           (mux_rx_data),
         .rx_valid_i          (mux_rx_valid),
         .rx_block_o          (gb_rx_block),
