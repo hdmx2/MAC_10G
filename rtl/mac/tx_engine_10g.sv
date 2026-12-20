@@ -41,7 +41,9 @@ module tx_engine_10g #(
     output logic                     tx_busy_o,
     output logic                     tx_frame_done_o,
     output logic                     tx_underrun_o,
-    output logic [31:0]              tx_frame_cnt_o
+    output logic [31:0]              tx_frame_cnt_o,
+    // MI-065-DP: 本帧发送字节数 (含 FCS, 不含前导/SFD/IFG), 与 tx_frame_done_o 同拍有效
+    output logic [15:0]              tx_frame_len_o
 );
 
     typedef enum logic [2:0] {
@@ -86,7 +88,11 @@ module tx_engine_10g #(
     state_t state, next_state;
     logic [15:0] byte_cnt;
     logic [31:0] crc_reg;
-    logic [3:0]  ifg_cnt;
+    // MI-065-DP: IFG 按字节累计 (IEEE 802.3 Clause 4: 最小 12 字节),
+    //   原按 12 个时钟周期计 (≈96 字节) 使线速利用率显著降低
+    logic [5:0]  ifg_bytes;
+    // FCS 拍 lanes5-7 已输出 /I/, 计入 IFG 的空闲字节
+    localparam logic [5:0] IDLE_TAIL_BYTES = 6'd3;
     logic [3:0]  fcs_cnt;
     logic [31:0] fcs_val;
     logic        pad_active;
@@ -224,7 +230,7 @@ module tx_engine_10g #(
                 end
             end
             ST_FCS:  next_state = ST_IFG;
-            ST_IFG:  if (ifg_cnt >= (IFG_MIN-1)) next_state = ST_IDLE;
+            ST_IFG:  if ((ifg_bytes + 6'd8) >= IFG_MIN[5:0]) next_state = ST_IDLE;
             default: next_state = ST_IDLE;
         endcase
     end
@@ -237,7 +243,8 @@ module tx_engine_10g #(
             state           <= ST_IDLE;
             byte_cnt        <= 0;
             crc_reg         <= CRC_INIT;
-            ifg_cnt         <= 0;
+            ifg_bytes       <= 0;
+            tx_frame_len_o  <= 0;
             fcs_cnt         <= 0;
             fcs_val         <= 0;
             pad_active      <= 0;
@@ -279,8 +286,11 @@ module tx_engine_10g #(
                         tx_busy_o <= 1;
                     end
                     ST_IFG: begin
-                        ifg_cnt <= 0;
-                        byte_cnt <= byte_cnt + 4;
+                        // IFG 起点 = FCS 拍尾部 3 个 /I/ 字节 (lanes5-7)
+                        ifg_bytes      <= IDLE_TAIL_BYTES;
+                        byte_cnt       <= byte_cnt + 4;
+                        // 本帧字节数 (数据+padding+FCS), 供 MAC 统计使用
+                        tx_frame_len_o <= byte_cnt + 16'd4;
                         tx_frame_cnt_o <= tx_frame_cnt_o + 1;
                         tx_frame_done_o <= 1;
                     end
@@ -301,7 +311,7 @@ module tx_engine_10g #(
                         end
                     end
                     ST_FCS: ; // single-cycle, transitions immediately
-                    ST_IFG: ifg_cnt <= ifg_cnt + 1;
+                    ST_IFG: ifg_bytes <= ifg_bytes + 6'd8;
                     default: ;
                 endcase
             end
