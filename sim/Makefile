@@ -1,7 +1,7 @@
 # MAC_10G Phase 2 — Vivado 2020.2 XSim 原生 Makefile (xvlog/xelab/xsim)
 # Targets: test_tx, test_rx, test_crc32_gen, test_crc32_chk, test_addr_filter,
 #          test_flow_ctrl, test_stats_block, test_mac,
-#          test_cdc_handshake_sync, test_pma_qpll_wrapper, clean
+#          test_cdc_handshake_sync, test_pma_qpll_wrapper, test_vlan, clean
 #
 # 工具链根路径可通过环境变量覆盖 (默认值即 Windows + Vivado 2020.2 环境):
 #   VIVADO_HOME  (默认 C:/Xilinx/Vivado/2020.2)
@@ -48,13 +48,15 @@ SB_SRCS  := $(RTL_SRCS) tb_stats_block_10g.sv
 CDC_SRCS := $(RTL_PKG) ../rtl/cdc/cdc_sync_2ff.sv ../rtl/cdc/cdc_handshake_sync.sv \
             tb_cdc_handshake_sync.sv
 PMA_SRCS := $(RTL_PKG) ../rtl/pma/pma_qpll_wrapper.sv tb_pma_qpll_wrapper.sv
+# 0016: VLAN 插入/剥离 (仅依赖 mac_10g_pkg + vlan_tag_10g)
+VLAN_SRCS := $(RTL_PKG) $(RTL_MAC)/vlan_tag_10g.sv tb_vlan_tag_10g.sv
 
 # ========== 编译选项 ==========
 XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM -d BEHAVIORAL
 XELAB_OPTS := -L $(WORK_LIB) --debug typical
 
 # ========== Targets ==========
-.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac test_cdc_handshake_sync test_pma_qpll_wrapper clean
+.PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac test_cdc_handshake_sync test_pma_qpll_wrapper test_vlan clean
 
 test_tx:
 	@echo "=== XSim test_tx: xvlog ==="
@@ -188,6 +190,21 @@ test_pma_qpll_wrapper:
 		echo "[test_pma_qpll_wrapper] RESULT: PASS"; \
 	else \
 		echo "[test_pma_qpll_wrapper] RESULT: FAIL"; rc=1; \
+	fi; \
+	exit $$rc
+
+test_vlan:
+	@echo "=== XSim test_vlan: xvlog ==="
+	xvlog $(XVLOG_OPTS) $(VLAN_SRCS)
+	@echo "=== XSim test_vlan: xelab ==="
+	xelab $(XELAB_OPTS) -snapshot tb_vlan_tag_10g $(WORK_LIB).tb_vlan_tag_10g
+	@echo "=== XSim test_vlan: xsim ==="
+	@xsim tb_vlan_tag_10g --runall > xsim_vlan.log 2>&1; \
+	rc=$$?; cat xsim_vlan.log; \
+	if grep -q "RESULT: PASS" xsim_vlan.log && ! grep -q "FAIL" xsim_vlan.log; then \
+		echo "[test_vlan] RESULT: PASS"; \
+	else \
+		echo "[test_vlan] RESULT: FAIL"; rc=1; \
 	fi; \
 	exit $$rc
 

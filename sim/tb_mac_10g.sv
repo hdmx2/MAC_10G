@@ -62,9 +62,11 @@ module tb_mac_10g;
     logic          jumbo_enable;
     logic [7:0]    ifg_delay;
 
-    // VLAN
-    logic [1:0]    vlan_mode;
-    logic [15:0]   vlan_tag;
+    // VLAN (0016: VLAN_CTRL[0]=insert, [1]=strip, [2]=passthru / VLAN_TCI)
+    logic          vlan_insert_en;
+    logic          vlan_strip_en;
+    logic          vlan_passthru_en;
+    logic [15:0]   vlan_tci;
 
     // Address filter
     logic [47:0]   mac_addr;
@@ -150,9 +152,11 @@ module tb_mac_10g;
         .max_frame_len_i  (max_frame_len),
         .jumbo_enable_i   (jumbo_enable),
         .ifg_delay_i      (ifg_delay),
-        // VLAN
-        .vlan_mode_i      (vlan_mode),
-        .vlan_tag_i       (vlan_tag),
+        // VLAN (0016)
+        .vlan_insert_en_i   (vlan_insert_en),
+        .vlan_strip_en_i    (vlan_strip_en),
+        .vlan_passthru_en_i (vlan_passthru_en),
+        .vlan_tci_i         (vlan_tci),
         // Address filter
         .mac_addr_i       (mac_addr),
         .hash_table_i     (hash_table),
@@ -225,10 +229,11 @@ module tb_mac_10g;
     always_ff @(posedge clk) begin
         tx_state_prev <= dut.u_tx_engine.state;
         if ($time > 0 && dut.u_tx_engine.state != tx_state_prev)
-            $display("[DBG-TX] %0t: %s → %s  (byte_cnt=%0d, frame_valid=%0b)",
+            // 0016: frame_valid 已在 tx_engine 中移除, 改为观测 s_tready 反压
+            $display("[DBG-TX] %0t: %s → %s  (byte_cnt=%0d, tready=%0b)",
                      $time, tx_state_name(tx_state_prev),
                      tx_state_name(dut.u_tx_engine.state),
-                     dut.u_tx_engine.byte_cnt, dut.u_tx_engine.frame_valid);
+                     dut.u_tx_engine.byte_cnt, dut.u_tx_engine.axis_tready_o);
     end
 
     // Monitor RX FSM transitions
@@ -519,8 +524,10 @@ module tb_mac_10g;
         max_frame_len = 16'd1518;
         jumbo_enable  = 1'b0;
         ifg_delay     = 8'd12;
-        vlan_mode     = 2'b00;  // pass-through
-        vlan_tag      = 16'h0;
+        vlan_insert_en  = 1'b0;   // 0016: VLAN 默认关闭 (透传)
+        vlan_strip_en   = 1'b0;
+        vlan_passthru_en = 1'b0;
+        vlan_tci        = 16'h0;
         mac_addr      = 48'hDEAD_BEEF_CAFE;
         hash_table    = 64'hFFFF_FFFF_FFFF_FFFF;
         unicast_en    = 1'b1;
@@ -809,8 +816,9 @@ module tb_mac_10g;
         test_num  = 6;
         $display("=== %s ===", test_name);
 
-        // Set VLAN mode to pass-through (00)
-        vlan_mode = 2'b00;
+        // 0016: VLAN 插入/剥离均关闭, 验证透传
+        vlan_insert_en = 1'b0;
+        vlan_strip_en  = 1'b0;
 
         // Build a regular frame (no VLAN tag)
         // VLAN tag itself would be between SA[5] and Type in real traffic
