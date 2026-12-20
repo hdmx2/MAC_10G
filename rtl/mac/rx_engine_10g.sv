@@ -162,7 +162,6 @@ module rx_engine_10g #(
                     rx_busy_o <= 1;
                     pre_valid <= 1'b0;
                     if (pre_valid) begin
-                        $display("[DBG-RX-TRANS] %0t: using pre_data=%016h, state=%0d", $time, pre_data, state);
                         // MI-061-B1: 第一拍 DA 捕获 (PAUSE 检测)
                         pause_da_match <= (pre_data[47:0] == PAUSE_DA);
                         axis_tdata_o  <= pre_data;
@@ -175,7 +174,6 @@ module rx_engine_10g #(
                         crc_reg       <= crc64k(32'hFFFFFFFF, pre_data, pre_keep);
                     end else if (xgmii_rx_valid_i && xgmii_rxc_i != XGMII_TXC_IDLE &&
                                  !xgmii_is_term(xgmii_rxc_i)) begin
-                        $display("[DBG-RX-TRANS] %0t: direct rxd=%016h rxc=%02h state=%0d", $time, xgmii_rxd_i, xgmii_rxc_i, state);
                         // MI-061-B1: 第一拍 DA 捕获 (PAUSE 检测)
                         pause_da_match <= (xgmii_rxd_i[47:0] == PAUSE_DA);
                         // MI-061-B3 / CRT-201: keep 感知 CRC — 仅数据 lane (~rxc=1)
@@ -200,6 +198,9 @@ module rx_engine_10g #(
                         // MI-055 (CRT-106 P0-021): 输出空 last beat 标记帧边界
                         //   原: tvalid=0, tlast=0 — 帧边界丢失
                         //   修: tvalid=1, tlast=1, tuser=CRC错误标志 — 标记帧结束
+                        // R3: 该空尾拍 (tlast=1, tkeep=0) 必须透传到 AXI-S,
+                        //   mac_core 侧不再用 addr_pass 门控帧结束拍 (见 axis_tvalid_o),
+                        //   保证 tlast 不因地址过滤结论提前清零而丢失。
                         axis_tvalid_o  <= 1;
                         axis_tlast_o   <= 1;
                         axis_tuser_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC) ? 1'b1 : 1'b0;

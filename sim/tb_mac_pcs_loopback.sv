@@ -12,9 +12,11 @@
 //
 // 判定 (全部为严格比对, 任一不符即 FAIL 并计数):
 //   1. payload: RX 数据字节与 TX payload 逐字节一致 (无重复/跳字/错序)
-//   2. 尾拍补齐: payload 之后的额外字节只允许是 TX 尾拍零填充 (≤7 字节 0x00)
-//   3. tkeep: 数据拍 tkeep=0xFF; 帧尾空拍 tkeep=0
-//   4. tlast: 每帧恰好 1 次, 且为该帧最后一拍
+//   2. 帧长: TX 线上 = payload + 4B FCS (不补齐到 8B);
+//      RX 仅在 FCS 独立成拍 (payload%8==0) 时剥离, 其余跟随数据拍转发,
+//      故 rx_len = payload (独立 FCS 拍) 或 payload+4 (FCS 随数据拍)
+//   3. FCS 转发时, 校验尾部 4 字节 = ~CRC32(payload) 小端
+//   4. tlast: 每帧恰好 1 次 (空尾拍经 addr_pass|tlast 透传, 不被门控)
 //   5. FCS: rx_fcs_err_o=0, rx_frame_err_o=0 (FCS 校验通过, 非 runt)
 //   6. 帧数: RX 帧数 = 发送帧数 (无丢帧/无重复帧)
 //
@@ -116,7 +118,7 @@ module tb_mac_pcs_loopback;
         .fcs_strip_i       (1'b1),
         .pad_enable_i      (1'b1),
         .promiscuous_i     (1'b0),
-        .max_frame_len_i   (16'd1522),      // 允许 1522B 帧 (VLAN 上限)
+        .max_frame_len_i   (16'd1526),      // 线长上限: 1522B payload + 4B FCS (VLAN 上限)
         .jumbo_enable_i    (1'b0),
         .ifg_delay_i       (8'd12),
         .vlan_mode_i       (2'b00),
@@ -259,6 +261,29 @@ module tb_mac_pcs_loopback;
         end
     endfunction
 
+    // FCS 参考模型 (独立实现, 不调用 pkg): ~CRC32(tx_b[0..n-1]), 小端
+    function automatic logic [31:0] crc8_ref(input logic [31:0] c, input logic [7:0] d);
+        logic [31:0] r;
+        int i;
+        begin
+            r = c;
+            for (i = 0; i < 8; i++)
+                r = (r[0] ^ d[i]) ? ((r >> 1) ^ 32'hEDB8_8320) : (r >> 1);
+            crc8_ref = r;
+        end
+    endfunction
+
+    function automatic logic [31:0] fcs_ref(input int n);
+        logic [31:0] c;
+        int i;
+        begin
+            c = 32'hFFFF_FFFF;
+            for (i = 0; i < n; i++)
+                c = crc8_ref(c, tx_b[i]);
+            fcs_ref = ~c;
+        end
+    endfunction
+
     task automatic send_frame(input int payload_len);
         int i, words, l;
         logic [63:0] w;
@@ -315,7 +340,8 @@ module tb_mac_pcs_loopback;
                             input int case_idx,
                             input int exp_frame_idx);
         bit ok;
-        int i, mism, exp_wire;
+        int i, mism, exp_wire, exp_total;
+        logic [31:0] fcs;
         string tag;
 
         tag = $sformatf("CASE-%0d (%0dB)", case_idx, payload_len);
@@ -331,13 +357,17 @@ module tb_mac_pcs_loopback;
             return;
         end
 
-        // TX 侧线长: ceil(payload/8)*8, 短帧补齐到 60 → 64
-        exp_wire = ((payload_len + 7) / 8) * 8;
-        if (exp_wire < 60) exp_wire = 64;
+        // TX 线上长度: payload + 4B FCS (R1 修正后不再补齐到 8B)
+        exp_total = payload_len + 4;
+        // RX 仅对独立 0xF0 FCS 拍剥离 (payload 整 8B 时), 否则 FCS 随数据拍转发
+        exp_wire  = ((payload_len % 8) == 0) ? payload_len : exp_total;
+        fcs = fcs_ref(payload_len);
 
         // 1) 字节数
         check(rx_len === exp_wire,
-              $sformatf("%s: RX 字节数 %0d = 期望 %0d", tag, rx_len, exp_wire));
+              $sformatf("%s: RX 字节数 %0d = 期望 %0d (线上 %0d, FCS %s)",
+                        tag, rx_len, exp_wire, exp_total,
+                        (payload_len % 8 == 0) ? "剥离" : "转发"));
 
         // 2) payload 逐字节
         mism = 0;
@@ -349,12 +379,15 @@ module tb_mac_pcs_loopback;
             end
         check(mism == 0, $sformatf("%s: payload 逐字节一致 (无重复/跳字)", tag));
 
-        // 3) 额外字节只允许是尾拍零填充 (≤7)
-        mism = 0;
-        for (i = payload_len; i < rx_len; i++)
-            if (rx_b[i] !== 8'h00) mism = mism + 1;
-        check((rx_len - payload_len) <= 7 && mism == 0,
-              $sformatf("%s: payload 之后仅 %0d 字节零填充", tag, rx_len - payload_len));
+        // 3) FCS 被转发时, 尾部 4 字节必须等于 ~CRC32(payload) (小端)
+        if (rx_len == exp_total && exp_total > payload_len) begin
+            check((rx_b[payload_len]   === fcs[7:0])  &&
+                  (rx_b[payload_len+1] === fcs[15:8]) &&
+                  (rx_b[payload_len+2] === fcs[23:16]) &&
+                  (rx_b[payload_len+3] === fcs[31:24]),
+                  $sformatf("%s: 转发 FCS 校验 (期望 %02x%02x%02x%02x)",
+                            tag, fcs[31:24], fcs[23:16], fcs[15:8], fcs[7:0]));
+        end
 
         // 4) tlast 恰好 1 次
         check(rx_tlast_cnt === 1, $sformatf("%s: tlast 出现 %0d 次 (期望 1)", tag, rx_tlast_cnt));
