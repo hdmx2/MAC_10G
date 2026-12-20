@@ -1,0 +1,2092 @@
+From 48aa2ed307a230ab420e19a225a2741293eccc8a Mon Sep 17 00:00:00 2001
+From: MAC_10G CI <ci@mac10g.local>
+Date: Sun, 20 Dec 2026 18:55:14 +0800
+Subject: [PATCH] =?UTF-8?q?test:=20=E5=85=A8=20case=20=E5=9B=9E=E5=BD=92?=
+ =?UTF-8?q?=E6=B8=85=E5=8D=95=E4=B8=8E=E5=85=A5=E5=8F=A3=20(MI-064)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- 新增 sim/cases_manifest.json: 清单化 74 条用例 (52 active / 3 optional /
+  19 excluded), 逐条记录 category/DUT/timeout/judge/needs_glbl, 并对
+  excluded 项写明排除码与原因 (死模块、调试草稿、端口过时、cocotb 未接入)。
+- 新增 sim/run_all_cases.ps1: 清单驱动全 case 回归。包文件最先编译, 编译
+  带 -d XSIM -d BEHAVIORAL, 每个 TB 编译进独立库并对每个 case 单独超时,
+  日志 UTF-8, 逐 case 记 PASS/FAIL/TIMEOUT/COMPILE_ERROR/NOT_RUN, 输出
+  CSV + Markdown 汇总, 任一失败 exit 1, 缺仿真器时全量 NOT_RUN 并 exit 2。
+- vivado-regression.yml 新增 workflow_dispatch 作业 fullcase-regression,
+  调用上述脚本并以 CSV 结果做门禁。
+- 修 TB 编译层 harness 问题 (不改 RTL):
+  * tb_pcs_scrambler / tb_csr_reg_map / tb_intr_ctrl 补 `timescale 1ns/1ps,
+    消除 "design element does not have a time scale defined";
+  * tb_rx_debug 的 .* 连接缺 rx_frame_len_o 同名 net, 补 wire 声明。
+- .gitignore 忽略 sim/fullcase_results/ 运行产物。
+
+静态基线不变: python3 ci/run_all.py 仍为 2618 项 (2539/0/79)。
+---
+ .github/workflows/vivado-regression.yml |  116 ++
+ .gitignore                              |    3 +
+ sim/cases_manifest.json                 | 1344 +++++++++++++++++++++++
+ sim/run_all_cases.ps1                   |  505 +++++++++
+ sim/tb_mgmt/tb_csr_reg_map.sv           |    2 +
+ sim/tb_mgmt/tb_intr_ctrl.sv             |    2 +
+ sim/tb_pcs_scrambler.sv                 |    3 +
+ sim/tb_rx_debug.sv                      |    3 +
+ 8 files changed, 1978 insertions(+)
+ create mode 100644 sim/cases_manifest.json
+ create mode 100644 sim/run_all_cases.ps1
+
+diff --git a/.github/workflows/vivado-regression.yml b/.github/workflows/vivado-regression.yml
+index 42d1f23..b18a543 100644
+--- a/.github/workflows/vivado-regression.yml
++++ b/.github/workflows/vivado-regression.yml
+@@ -19,6 +19,14 @@ on:
+         description: "回归后同时运行综合（synth/run_vivado.tcl）"
+         type: boolean
+         default: true
++      run_fullcase:
++        description: "运行全 case 回归（sim/run_all_cases.ps1，以 cases_manifest.json 为准）"
++        type: boolean
++        default: true
++      fullcase_include_optional:
++        description: "全 case 回归同时执行 optional 用例（tb/ 下早期副本）"
++        type: boolean
++        default: false
+ 
+ permissions:
+   contents: read
+@@ -125,3 +133,111 @@ jobs:
+             synth/mac_10g_synth/**/*.rpx
+           if-no-files-found: warn
+           retention-days: 14
++
++  # ---------------------------------------------------------------------------
++  # 全 case 回归：清单驱动（sim/cases_manifest.json），逐 case 独立超时与判定。
++  # 与上面的 MI-059-B 作业互补：MI-059-B 保留为历史入口，全 case 作业覆盖
++  # tb/ 补齐用例 + 显式排除项 + 更严格的 PASS 证据要求。
++  # ---------------------------------------------------------------------------
++  fullcase-regression:
++    name: 全 case 回归 (sim/cases_manifest.json)
++    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_fullcase == true }}
++    runs-on: [self-hosted, windows, vivado-2020.2]
++    timeout-minutes: 360
++    defaults:
++      run:
++        shell: powershell
++
++    steps:
++      - name: Checkout
++        uses: actions/checkout@v4
++
++      - name: Prepare hardcoded workspace path (C:\work\MAC_10G)
++        run: |
++          $workspace = $env:GITHUB_WORKSPACE
++          $legacy = "C:\work\MAC_10G"
++          if (Test-Path $legacy) {
++              $item = Get-Item $legacy -Force
++              $targets = @($item.Target)
++              if ($item.LinkType -eq "Junction" -and $targets -contains $workspace) {
++                  Write-Host "Junction already points to $workspace"
++              } elseif ((Resolve-Path $legacy).Path -eq (Resolve-Path $workspace).Path) {
++                  Write-Host "Runner workspace is already $legacy"
++              } else {
++                  throw "C:\work\MAC_10G 已存在且不指向当前 workspace；请清理该目录后重试"
++              }
++          } else {
++              New-Item -ItemType Directory -Force -Path "C:\work" | Out-Null
++              New-Item -ItemType Junction -Path $legacy -Target $workspace | Out-Null
++              Write-Host "Created junction: $legacy -> $workspace"
++          }
++
++      - name: Check Vivado toolchain
++        run: |
++          $vivadoRoot = "C:\Xilinx\Vivado\2020.2"
++          foreach ($tool in @("$vivadoRoot\bin\xvlog.bat", "$vivadoRoot\bin\xelab.bat",
++                              "$vivadoRoot\bin\xsim.bat")) {
++              if (-not (Test-Path $tool)) { throw "缺少工具: $tool" }
++          }
++          Write-Host "Vivado 2020.2 工具链就绪"
++
++      - name: Check manifest
++        run: |
++          $manifest = "C:\work\MAC_10G\sim\cases_manifest.json"
++          if (-not (Test-Path $manifest)) { throw "缺清单: $manifest" }
++          $m = Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
++          $active = @($m.cases | Where-Object { $_.status -eq "active" }).Count
++          $excluded = @($m.cases | Where-Object { $_.status -eq "excluded" }).Count
++          Write-Host "manifest: total=$($m.cases.Count) active=$active excluded=$excluded"
++          if ($active -eq 0) { throw "清单中没有 active 用例" }
++          $missing = @($m.cases | Where-Object { $_.status -ne "excluded" -and
++                      -not (Test-Path ("C:\work\MAC_10G\" + ($_.file -replace '/', '\'))) })
++          if ($missing.Count -gt 0) {
++              throw ("清单引用的 TB 文件缺失: " + (($missing | ForEach-Object { $_.file }) -join ", "))
++          }
++
++      - name: Run all cases (manifest driven)
++        run: |
++          $psArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass",
++                      "-File", "sim\run_all_cases.ps1")
++          if ("${{ inputs.fullcase_include_optional }}" -eq "true") { $psArgs += "-IncludeOptional" }
++          & powershell.exe @psArgs
++          $code = $LASTEXITCODE
++          Write-Host "run_all_cases.ps1 exit=$code"
++          if ($code -ne 0) { throw "sim/run_all_cases.ps1 失败（exit $code）" }
++
++      - name: Gate full-case result
++        if: always()
++        run: |
++          $csv = "C:\work\MAC_10G\sim\fullcase_results\fullcase_results.csv"
++          if (-not (Test-Path $csv)) { throw "未找到结果 CSV: $csv" }
++          $rows = Import-Csv $csv -Encoding UTF8
++          $bad = @($rows | Where-Object { $_.result -ne "PASS" })
++          Write-Host ("cases={0} pass={1} bad={2}" -f $rows.Count,
++                      @($rows | Where-Object { $_.result -eq "PASS" }).Count, $bad.Count)
++          if ($bad.Count -gt 0) {
++              $bad | ForEach-Object { Write-Host ("  {0} → {1} ({2})" -f $_.name, $_.result, $_.stage) }
++              throw "全 case 回归存在非 PASS 用例（$($bad.Count) 条）"
++          }
++
++      - name: Publish step summary
++        if: always()
++        run: |
++          $md = "C:\work\MAC_10G\sim\fullcase_results\fullcase_summary.md"
++          if (Test-Path $md) {
++              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ([System.IO.File]::ReadAllText($md, [System.Text.Encoding]::UTF8))
++          } else {
++              Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "未生成 fullcase_summary.md"
++          }
++
++      - name: Upload full-case artifacts
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: fullcase-regression-${{ github.run_id }}
++          path: |
++            sim/fullcase_results/**
++            sim/cases_manifest.json
++            sim/run_all_cases.ps1
++          if-no-files-found: warn
++          retention-days: 14
+diff --git a/.gitignore b/.gitignore
+index 0a681cd..1140bfd 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -55,6 +55,9 @@ sim/logs/*
+ # Cocotb DLLs
+ sim/*.dll
+ 
++# MI-064: 全 case 回归产物 (run_all_cases.ps1 输出: CSV/Markdown/逐 case 日志)
++sim/fullcase_results/
++
+ # Stub / temporary generated files
+ sim/stub_*.sv
+ 
+diff --git a/sim/cases_manifest.json b/sim/cases_manifest.json
+new file mode 100644
+index 0000000..9ab4112
+--- /dev/null
++++ b/sim/cases_manifest.json
+@@ -0,0 +1,1344 @@
++{
++  "schema_version": "1.0",
++  "generated_at": "2026-12-20",
++  "generator": "MI-064 full-case regression inventory",
++  "repo": "MAC_10G",
++  "baseline": {
++    "commit": "64b02cc",
++    "patch_stack": "0001-0017",
++    "ci_baseline_findings": 2618
++  },
++  "toolchain": {
++    "simulator": "Vivado 2020.2 XSim (xvlog/xelab/xsim)",
++    "vivado_home_env": "XILINX_VIVADO",
++    "vivado_home_default": "C:/Xilinx/Vivado/2020.2",
++    "defines": [
++      "XSIM",
++      "BEHAVIORAL"
++    ],
++    "elab_libraries": [
++      "xil_defaultlib",
++      "unisims",
++      "unimacro",
++      "secureip"
++    ],
++    "elab_timescale": "1ns/1ps",
++    "log_encoding": "utf-8"
++  },
++  "compile": {
++    "package_first": "rtl/mac/mac_10g_pkg.sv",
++    "rtl_dirs": [
++      "rtl/mac",
++      "rtl/cdc",
++      "rtl/interface",
++      "rtl/pcs",
++      "rtl/pma",
++      "rtl/mgmt",
++      "rtl/top"
++    ],
++    "exclude_from_rtl": [
++      "mac_10g_pkg.sv"
++    ],
++    "extra_sources": [
++      "$VIVADO_HOME/data/verilog/src/unisims/IOBUF.v",
++      "$VIVADO_HOME/data/verilog/src/glbl.v"
++    ]
++  },
++  "defaults": {
++    "timeout_sec": 600,
++    "judge": "strict"
++  },
++  "status_legend": {
++    "active": "默认执行 (xsim)",
++    "optional": "默认跳过, 加 -IncludeOptional 执行",
++    "excluded": "不执行, 附带 exclude_code 与原因"
++  },
++  "cases": [
++    {
++      "id": "FC-001",
++      "name": "tb_tx_engine_10g",
++      "top": "tb_tx_engine_10g",
++      "file": "sim/tb_tx_engine_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "tx_engine_10g"
++      ],
++      "notes": "TX 引擎: 帧长/背压/尾拍/FCS 选项"
++    },
++    {
++      "id": "FC-002",
++      "name": "tb_rx_engine_10g",
++      "top": "tb_rx_engine_10g",
++      "file": "sim/tb_rx_engine_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "rx_engine_10g"
++      ],
++      "notes": "RX 引擎: 基本收帧与错误帧"
++    },
++    {
++      "id": "FC-003",
++      "name": "tb_rx_boundary_mi047d",
++      "top": "tb_rx_boundary_mi047d",
++      "file": "sim/tb_rx_boundary_mi047d.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "rx_engine_10g"
++      ],
++      "notes": "RX 边界: 短帧/巨帧/空尾拍"
++    },
++    {
++      "id": "FC-004",
++      "name": "tb_rx_debug",
++      "top": "tb_rx_debug",
++      "file": "sim/tb_rx_debug.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "exit",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "rx_engine_10g"
++      ],
++      "notes": "诊断用 TB: 仅打印波形与 CRC 参考值, 无断言 → 判定强度弱(exit-code)"
++    },
++    {
++      "id": "FC-005",
++      "name": "tb_addr_filter_10g",
++      "top": "tb_addr_filter_10g",
++      "file": "sim/tb_addr_filter_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "addr_filter_10g"
++      ],
++      "notes": "地址过滤: 单播/组播/广播/混杂"
++    },
++    {
++      "id": "FC-006",
++      "name": "tb_crc32_gen_10g",
++      "top": "tb_crc32_gen_10g",
++      "file": "sim/tb_crc32_gen_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "crc32_gen_10g"
++      ],
++      "notes": "CRC32 生成器 vs 软件参考模型"
++    },
++    {
++      "id": "FC-007",
++      "name": "tb_crc32_chk_10g",
++      "top": "tb_crc32_chk_10g",
++      "file": "sim/tb_crc32_chk_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "crc32_chk_10g"
++      ],
++      "notes": "CRC32 校验器 + 残差魔数"
++    },
++    {
++      "id": "FC-008",
++      "name": "tb_flow_ctrl_10g",
++      "top": "tb_flow_ctrl_10g",
++      "file": "sim/tb_flow_ctrl_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 90,
++      "needs_glbl": false,
++      "dut": [
++        "flow_ctrl_10g"
++      ],
++      "notes": "PAUSE 帧生成/解析与暂停定时器"
++    },
++    {
++      "id": "FC-009",
++      "name": "tb_stats_block_10g",
++      "top": "tb_stats_block_10g",
++      "file": "sim/tb_stats_block_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 90,
++      "needs_glbl": false,
++      "dut": [
++        "stats_block_10g"
++      ],
++      "notes": "MAC 统计计数/清零/溢出"
++    },
++    {
++      "id": "FC-010",
++      "name": "tb_vlan_tag_10g",
++      "top": "tb_vlan_tag_10g",
++      "file": "sim/tb_vlan_tag_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "vlan_tag_10g"
++      ],
++      "notes": "VLAN 插入/剥离 (0016/0017 新特性)"
++    },
++    {
++      "id": "FC-011",
++      "name": "tb_mac_10g",
++      "top": "tb_mac_10g",
++      "file": "sim/tb_mac_10g.sv",
++      "category": "mac",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "mac_core_10g"
++      ],
++      "notes": "MAC 核全功能回归 (含 VLAN 事件输出)"
++    },
++    {
++      "id": "FC-012",
++      "name": "tb_reset_sync",
++      "top": "tb_reset_sync",
++      "file": "sim/tb_reset_sync.sv",
++      "category": "cdc",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "reset_sync"
++      ],
++      "notes": "复位同步器"
++    },
++    {
++      "id": "FC-013",
++      "name": "tb_cdc_pulse_sync_mi058c5",
++      "top": "tb_cdc_pulse_sync_mi058c5",
++      "file": "sim/tb_cdc_pulse_sync_mi058c5.sv",
++      "category": "cdc",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_pulse_sync"
++      ],
++      "notes": "脉冲同步器: 窄脉冲不丢失"
++    },
++    {
++      "id": "FC-014",
++      "name": "tb_cdc_handshake_sync",
++      "top": "tb_cdc_handshake_sync",
++      "file": "sim/tb_cdc_handshake_sync.sv",
++      "category": "cdc",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_handshake_sync"
++      ],
++      "notes": "四相握手 CDC (0014 ack 保持修复)"
++    },
++    {
++      "id": "FC-015",
++      "name": "tb_cdc_async_fifo_mi054",
++      "top": "tb_cdc_async_fifo_mi054",
++      "file": "sim/tb_cdc_async_fifo_mi054.sv",
++      "category": "cdc",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_async_fifo"
++      ],
++      "notes": "异步 FIFO: 回绕/满空/数据完整性"
++    },
++    {
++      "id": "FC-016",
++      "name": "tb_pcs_pma_tx_cdc_mi058",
++      "top": "tb_pcs_pma_tx_cdc_mi058",
++      "file": "sim/tb_pcs_pma_tx_cdc_mi058.sv",
++      "category": "cdc",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_async_fifo"
++      ],
++      "notes": "PCS/PMA TX 侧 CDC FIFO"
++    },
++    {
++      "id": "FC-017",
++      "name": "tb_stats_cdc_bridge_mi058c5",
++      "top": "tb_stats_cdc_bridge_mi058c5",
++      "file": "sim/tb_stats_cdc_bridge_mi058c5.sv",
++      "category": "cdc",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "stats_cdc_bridge"
++      ],
++      "notes": "统计快照 CDC 桥"
++    },
++    {
++      "id": "FC-018",
++      "name": "tb_pcs_scrambler",
++      "top": "tb_pcs_scrambler",
++      "file": "sim/tb_pcs_scrambler.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_scrambler"
++      ],
++      "notes": "64B/66B 加扰器 (含 SVA)"
++    },
++    {
++      "id": "FC-019",
++      "name": "tb_pcs_descrambler",
++      "top": "tb_pcs_descrambler",
++      "file": "sim/tb_pcs_descrambler.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_descrambler"
++      ],
++      "notes": "64B/66B 解扰器"
++    },
++    {
++      "id": "FC-020",
++      "name": "tb_pcs_64b66b_enc",
++      "top": "tb_pcs_64b66b_enc",
++      "file": "sim/tb_pcs_64b66b_enc.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_64b66b_enc"
++      ],
++      "notes": "64B/66B 编码 (块类型/同步头)"
++    },
++    {
++      "id": "FC-021",
++      "name": "tb_pcs_64b66b_dec",
++      "top": "tb_pcs_64b66b_dec",
++      "file": "sim/tb_pcs_64b66b_dec.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_64b66b_dec"
++      ],
++      "notes": "64B/66B 解码"
++    },
++    {
++      "id": "FC-022",
++      "name": "tb_pcs_block_sync",
++      "top": "tb_pcs_block_sync",
++      "file": "sim/tb_pcs_block_sync.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_block_sync"
++      ],
++      "notes": "块同步状态机"
++    },
++    {
++      "id": "FC-023",
++      "name": "tb_pcs_block_sync_mi058c6",
++      "top": "tb_pcs_block_sync_mi058c6",
++      "file": "sim/tb_pcs_block_sync_mi058c6.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_block_sync"
++      ],
++      "notes": "块同步 MI-058-C6 加固场景"
++    },
++    {
++      "id": "FC-024",
++      "name": "tb_pcs_gearbox",
++      "top": "tb_pcs_gearbox",
++      "file": "sim/tb_pcs_gearbox.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_gearbox"
++      ],
++      "notes": "Gearbox 位宽转换 (含溢出)"
++    },
++    {
++      "id": "FC-025",
++      "name": "pcs_gearbox_tb",
++      "top": "pcs_gearbox_tb",
++      "file": "sim/pcs_gearbox_tb/pcs_gearbox_tb.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_gearbox"
++      ],
++      "notes": "Gearbox 目录版 TB (与 tb_pcs_gearbox 场景重叠)"
++    },
++    {
++      "id": "FC-026",
++      "name": "tb_pcs_ber_monitor",
++      "top": "tb_pcs_ber_monitor",
++      "file": "sim/tb_pcs_ber_monitor.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_ber_monitor"
++      ],
++      "notes": "BER 监视器 (顶层单元版)"
++    },
++    {
++      "id": "FC-027",
++      "name": "pcs_ber_monitor_tb",
++      "top": "pcs_ber_monitor_tb",
++      "file": "sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_ber_monitor"
++      ],
++      "notes": "BER 监视器目录版 (含超时看护)"
++    },
++    {
++      "id": "FC-028",
++      "name": "tb_pcs_rx_elastic_buffer",
++      "top": "tb_pcs_rx_elastic_buffer",
++      "file": "sim/tb_pcs_rx_elastic_buffer.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_rx_elastic_buffer"
++      ],
++      "notes": "弹性缓冲 (顶层单元版)"
++    },
++    {
++      "id": "FC-029",
++      "name": "pcs_rx_elastic_buffer_tb",
++      "top": "pcs_rx_elastic_buffer_tb",
++      "file": "sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv",
++      "category": "pcs",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_rx_elastic_buffer"
++      ],
++      "notes": "弹性缓冲目录版 (含超时看护)"
++    },
++    {
++      "id": "FC-030",
++      "name": "tb_pcs_pma_wrapper",
++      "top": "tb_pcs_pma_wrapper",
++      "file": "sim/tb_pcs_pma_wrapper.sv",
++      "category": "pcs-pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_pma_wrapper"
++      ],
++      "notes": "PCS/PMA 包装层 (顶层单元版)"
++    },
++    {
++      "id": "FC-031",
++      "name": "pcs_pma_wrapper_tb",
++      "top": "pcs_pma_wrapper_tb",
++      "file": "sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv",
++      "category": "pcs-pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": true,
++      "dut": [
++        "pcs_pma_wrapper"
++      ],
++      "notes": "PCS/PMA 包装层目录版 (secureip)"
++    },
++    {
++      "id": "FC-032",
++      "name": "tb_pma_qpll_wrapper",
++      "top": "tb_pma_qpll_wrapper",
++      "file": "sim/tb_pma_qpll_wrapper.sv",
++      "category": "pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "pma_qpll_wrapper"
++      ],
++      "notes": "QPLL0 行为模型 (TB 内自带 IBUFDS_GTE4/GTHE4_COMMON 占位模型)"
++    },
++    {
++      "id": "FC-033",
++      "name": "tb_pma_gtys_wrapper",
++      "top": "tb_pma_gtys_wrapper",
++      "file": "sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv",
++      "category": "pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "pma_gtys_wrapper"
++      ],
++      "notes": "GTY 包装层 (BEHAVIORAL 行为模型)"
++    },
++    {
++      "id": "FC-034",
++      "name": "tb_pma_reset_controller",
++      "top": "tb_pma_reset_controller",
++      "file": "sim/tb_pma_reset_controller/tb_pma_reset_controller.sv",
++      "category": "pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "pma_reset_controller"
++      ],
++      "notes": "GT 复位控制器状态机"
++    },
++    {
++      "id": "FC-035",
++      "name": "tb_pma_cdc_mi058c2",
++      "top": "tb_pma_cdc_mi058c2",
++      "file": "sim/tb_pma_cdc_mi058c2.sv",
++      "category": "pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "pma_reset_controller"
++      ],
++      "notes": "PMA 复位 CDC"
++    },
++    {
++      "id": "FC-036",
++      "name": "tb_pma_link_monitor",
++      "top": "tb_pma_link_monitor",
++      "file": "sim/tb_pma_link_monitor/tb_pma_link_monitor.sv",
++      "category": "pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 90,
++      "needs_glbl": false,
++      "dut": [
++        "pma_link_monitor"
++      ],
++      "notes": "链路监视/去抖"
++    },
++    {
++      "id": "FC-037",
++      "name": "tb_pma_loopback_mux",
++      "top": "tb_pma_loopback_mux",
++      "file": "sim/tb_pma_loopback_mux/tb_pma_loopback_mux.sv",
++      "category": "pma",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 90,
++      "needs_glbl": false,
++      "dut": [
++        "pma_loopback_mux"
++      ],
++      "notes": "环回选择 (near/far/none)"
++    },
++    {
++      "id": "FC-038",
++      "name": "tb_csr_reg_map",
++      "top": "tb_csr_reg_map",
++      "file": "sim/tb_mgmt/tb_csr_reg_map.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 90,
++      "needs_glbl": false,
++      "dut": [
++        "csr_reg_map"
++      ],
++      "notes": "CSR 寄存器映射 + SVA"
++    },
++    {
++      "id": "FC-039",
++      "name": "tb_intr_ctrl",
++      "top": "tb_intr_ctrl",
++      "file": "sim/tb_mgmt/tb_intr_ctrl.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "intr_ctrl"
++      ],
++      "notes": "中断控制"
++    },
++    {
++      "id": "FC-040",
++      "name": "tb_mdio_master_45",
++      "top": "tb_mdio_master_45",
++      "file": "sim/tb_mgmt/tb_mdio_master_45.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "mdio_master_45"
++      ],
++      "notes": "MDIO Clause45 主机"
++    },
++    {
++      "id": "FC-041",
++      "name": "tb_stats_collector",
++      "top": "tb_stats_collector",
++      "file": "sim/tb_mgmt/tb_stats_collector.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "stats_collector"
++      ],
++      "notes": "统计收集器"
++    },
++    {
++      "id": "FC-042",
++      "name": "tb_clk_gate_ctrl_mi050",
++      "top": "tb_clk_gate_ctrl_mi050",
++      "file": "sim/tb_clk_gate_ctrl_mi050.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "clk_gate_ctrl"
++      ],
++      "notes": "时钟门控"
++    },
++    {
++      "id": "FC-043",
++      "name": "tb_clock_monitor_mi062",
++      "top": "tb_clock_monitor_mi062",
++      "file": "sim/tb_clock_monitor_mi062.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "clock_monitor"
++      ],
++      "notes": "时钟监视 (MI-062)"
++    },
++    {
++      "id": "FC-044",
++      "name": "tb_thermal_protect_mi062",
++      "top": "tb_thermal_protect_mi062",
++      "file": "sim/tb_thermal_protect_mi062.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "thermal_protect"
++      ],
++      "notes": "过温保护 (MI-062)"
++    },
++    {
++      "id": "FC-045",
++      "name": "tb_wdt_hb_monitor_mi062",
++      "top": "tb_wdt_hb_monitor_mi062",
++      "file": "sim/tb_wdt_hb_monitor_mi062.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "wdt_hb_monitor"
++      ],
++      "notes": "看门狗/心跳 (MI-062)"
++    },
++    {
++      "id": "FC-046",
++      "name": "tb_sec_boot_protect_mi062",
++      "top": "tb_sec_boot_protect_mi062",
++      "file": "sim/tb_sec_boot_protect_mi062.sv",
++      "category": "mgmt",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "sec_boot_protect"
++      ],
++      "notes": "安全启动保护 (MI-062)"
++    },
++    {
++      "id": "FC-047",
++      "name": "tb_axi_lite_mi056",
++      "top": "tb_axi_lite_mi056",
++      "file": "sim/tb_axi_lite_mi056.sv",
++      "category": "interface",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 90,
++      "needs_glbl": false,
++      "dut": [
++        "axi_lite_if"
++      ],
++      "notes": "AXI4-Lite 从接口"
++    },
++    {
++      "id": "FC-048",
++      "name": "tb_mac_pcs_loopback",
++      "top": "tb_mac_pcs_loopback",
++      "file": "sim/tb_mac_pcs_loopback.sv",
++      "category": "integration",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "mac_core_10g",
++        "pcs_pma_wrapper"
++      ],
++      "notes": "MAC↔PCS 回环 (0013 新增)"
++    },
++    {
++      "id": "FC-049",
++      "name": "tb_mac_10g_fullchain",
++      "top": "tb_mac_10g_fullchain",
++      "file": "sim/tb_fullchain/tb_mac_10g_fullchain.sv",
++      "category": "integration",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_64b66b_enc",
++        "pcs_64b66b_dec",
++        "pcs_block_sync",
++        "pma_gtys_wrapper",
++        "pma_link_monitor"
++      ],
++      "notes": "PCS/PMA 全链路"
++    },
++    {
++      "id": "FC-050",
++      "name": "tb_mac_10g_top_integ",
++      "top": "tb_mac_10g_top_integ",
++      "file": "sim/tb_mac_10g_top_integ.sv",
++      "category": "integration",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 900,
++      "est_sec": 240,
++      "needs_glbl": true,
++      "dut": [
++        "mac_10g_top"
++      ],
++      "notes": "顶层集成 (SC-1.. 数据通路 + VLAN 回读), 需 glbl (IOBUF)"
++    },
++    {
++      "id": "FC-051",
++      "name": "tb_mac_10g_top",
++      "top": "tb_mac_10g_top",
++      "file": "tb/tb_mac_10g_top.sv",
++      "category": "integration",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 600,
++      "est_sec": 120,
++      "needs_glbl": true,
++      "dut": [
++        "mac_10g_top"
++      ],
++      "notes": "顶层 TC1-TC4 (复位/时钟/AXI 读写), ps1 遗漏补入, 需 glbl (IOBUF)"
++    },
++    {
++      "id": "FC-052",
++      "name": "tb_min",
++      "top": "tb_min",
++      "file": "sim/tb_min.sv",
++      "category": "smoke",
++      "status": "active",
++      "runner": "xsim",
++      "judge": "exit",
++      "timeout_sec": 120,
++      "est_sec": 30,
++      "needs_glbl": false,
++      "dut": [],
++      "notes": "最小连通性冒烟 (无自检, 仅验证 xvlog/xelab/xsim 链路)"
++    },
++    {
++      "id": "FC-053",
++      "name": "tb_clock_monitor_legacy",
++      "top": "clock_monitor_tb",
++      "file": "tb/clock_monitor_tb/clock_monitor_tb.sv",
++      "category": "mgmt",
++      "status": "optional",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "clock_monitor"
++      ],
++      "reason": "tb/ 下 WBS 早期副本, 与 sim/tb_clock_monitor_mi062.sv 覆盖同一模块且判定较弱(无 RESULT 行); 默认不跑"
++    },
++    {
++      "id": "FC-054",
++      "name": "tb_thermal_protect_legacy",
++      "top": "thermal_protect_tb",
++      "file": "tb/thermal_protect_tb/thermal_protect_tb.sv",
++      "category": "mgmt",
++      "status": "optional",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "thermal_protect"
++      ],
++      "reason": "tb/ 下 WBS-5-C.2 RED 阶段副本, 与 sim/tb_thermal_protect_mi062.sv 重复; 默认不跑"
++    },
++    {
++      "id": "FC-055",
++      "name": "tb_wdt_hb_monitor_legacy",
++      "top": "wdt_hb_monitor_tb",
++      "file": "tb/wdt_hb_monitor_tb/wdt_hb_monitor_tb.sv",
++      "category": "mgmt",
++      "status": "optional",
++      "runner": "xsim",
++      "judge": "strict",
++      "timeout_sec": 300,
++      "est_sec": 60,
++      "needs_glbl": false,
++      "dut": [
++        "wdt_hb_monitor"
++      ],
++      "reason": "tb/ 下早期副本, 与 sim/tb_wdt_hb_monitor_mi062.sv 重复; 默认不跑"
++    },
++    {
++      "id": "FC-056",
++      "name": "tb_phy_adapt_10g",
++      "top": "tb_phy_adapt_10g",
++      "file": "sim/tb_phy_adapt_10g.sv",
++      "category": "mac",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "phy_adapt_10g"
++      ],
++      "exclude_code": "deprecated-rca-dead-module",
++      "reason": "RTL 死模块: rtl/pcs/phy_adapt_10g.sv 未被顶层例化 (mac_10g_top.sv:710 明确排除 32b DDR ↔ 64b SDR 位宽不匹配); ps1 自 0013 起已移出"
++    },
++    {
++      "id": "FC-057",
++      "name": "phy_adapt_10g_tb",
++      "top": "phy_adapt_10g_tb",
++      "file": "sim/phy_adapt_10g_tb/phy_adapt_10g_tb.sv",
++      "category": "mac",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "phy_adapt_10g"
++      ],
++      "exclude_code": "deprecated-rca-dead-module",
++      "reason": "同上: 死模块 phy_adapt_10g 的 TB, ps1 自 0013 起已移出"
++    },
++    {
++      "id": "FC-058",
++      "name": "tb_pcs_csr_if",
++      "top": "tb_pcs_csr_if",
++      "file": "sim/tb_mgmt/tb_pcs_csr_if.sv",
++      "category": "mgmt",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_csr_if"
++      ],
++      "exclude_code": "deprecated-rca-dead-module",
++      "reason": "RTL 死模块: rtl/mgmt/pcs_csr_if.sv 在 rtl/ 内无任何例化 (grep 无命中); ps1 自 0015 起已移出"
++    },
++    {
++      "id": "FC-059",
++      "name": "pcs_gearbox_tb_min",
++      "top": "pcs_gearbox_tb_min",
++      "file": "sim/pcs_gearbox_tb/pcs_gearbox_tb_min.sv",
++      "category": "pcs",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "pcs_gearbox"
++      ],
++      "exclude_code": "deprecated-helper",
++      "reason": "_min 辅助桩 (42 行), 无判定; ps1 以 _min$ 规则排除, 正体为 pcs_gearbox_tb"
++    },
++    {
++      "id": "FC-060",
++      "name": "dbg_vlan",
++      "top": "dbg_vlan",
++      "file": "sim/mi061_work/dbg_vlan.sv",
++      "category": "mac",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "vlan_tag_10g"
++      ],
++      "exclude_code": "deprecated-scratch-stale-ports",
++      "reason": "MI-061 调试草稿 (scratch): 0016 VLAN 改造后端口名 (insert_en_i/strip_en_i/s_tdata…) 已不存在, pyslang 报 21 处 implicit named port 错误; 不在 ps1 清单"
++    },
++    {
++      "id": "FC-061",
++      "name": "dbg_vlan2",
++      "top": "dbg_vlan2",
++      "file": "sim/mi061_work/dbg_vlan2.sv",
++      "category": "mac",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "vlan_tag_10g"
++      ],
++      "exclude_code": "deprecated-scratch-stale-ports",
++      "reason": "同上 (dbg_vlan 的第二版草稿), 21 处端口错误"
++    },
++    {
++      "id": "FC-062",
++      "name": "mac_10g_top_tb",
++      "top": "mac_10g_top_tb",
++      "file": "tb/mac_10g_top_tb/mac_10g_top_tb.sv",
++      "category": "integration",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "mac_10g_top"
++      ],
++      "exclude_code": "deprecated-stale-ports",
++      "reason": "tb/ 早期顶层 TB, 端口表已过时: gt_refclk/gty_tx_data_o/gty_tx_charisk_o/gty_rx_data_i/gty_rx_charisk_i 在当前 mac_10g_top 中不存在 (pyslang 5 处 PortDoesNotExist), 无法编译; 由 sim/tb_mac_10g_top_integ.sv 取代"
++    },
++    {
++      "id": "FC-063",
++      "name": "tb_min_legacy",
++      "top": "tb_min",
++      "file": "tb/tb_min.sv",
++      "category": "smoke",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [],
++      "exclude_code": "deprecated-stale-ports",
++      "reason": "tb/ 早期冒烟 TB, 对 mac_10g_top 使用位置式/缺端口连接, pyslang 报 25 处端口缺失, 无法编译; sim/tb_min.sv 已修复版取代"
++    },
++    {
++      "id": "FC-064",
++      "name": "run_xsim_tdd",
++      "top": "",
++      "file": "sim/run_xsim_tdd.py",
++      "category": "tooling",
++      "status": "excluded",
++      "runner": "none",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [],
++      "exclude_code": "deprecated-tooling",
++      "reason": "0013 已标记 DEPRECATED: TB_WRAPPERS 引用的 10 个 *_wrap.sv 全部缺失, 顶层源文件清单缺 rtl/mac|pcs|pma|mgmt, 包路径指向不存在的 rtl/top/; 回归入口统一为 run_regression_mi059b.ps1 / run_all_cases.ps1"
++    },
++    {
++      "id": "FC-065",
++      "name": "tb_cdc_sync_2ff_cocotb",
++      "top": "",
++      "file": "sim/tb_cdc_sync_2ff.py",
++      "category": "cdc",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_sync_2ff"
++      ],
++      "tests": 5,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-066",
++      "name": "tb_cdc_async_fifo_cocotb",
++      "top": "",
++      "file": "sim/tb_cdc_async_fifo.py",
++      "category": "cdc",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_async_fifo"
++      ],
++      "tests": 7,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-067",
++      "name": "tb_cdc_handshake_sync_cocotb",
++      "top": "",
++      "file": "sim/tb_cdc_handshake_sync.py",
++      "category": "cdc",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "cdc_handshake_sync"
++      ],
++      "tests": 4,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-068",
++      "name": "tb_reset_sync_cocotb",
++      "top": "",
++      "file": "sim/tb_reset_sync.py",
++      "category": "cdc",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "reset_sync"
++      ],
++      "tests": 2,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-069",
++      "name": "tb_clk_gen_cocotb",
++      "top": "",
++      "file": "sim/tb_clk_gen.py",
++      "category": "cdc",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "clk_gen"
++      ],
++      "tests": 2,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-070",
++      "name": "tb_axi_lite_if_cocotb",
++      "top": "",
++      "file": "sim/tb_axi_lite_if.py",
++      "category": "interface",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "axi_lite_if"
++      ],
++      "tests": 2,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-071",
++      "name": "tb_axis_if_rx_cocotb",
++      "top": "",
++      "file": "sim/tb_axis_if_rx.py",
++      "category": "interface",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "axis_if_rx"
++      ],
++      "tests": 3,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-072",
++      "name": "tb_axis_if_tx_cocotb",
++      "top": "",
++      "file": "sim/tb_axis_if_tx.py",
++      "category": "interface",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "axis_if_tx"
++      ],
++      "tests": 2,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-073",
++      "name": "tb_xgmii_if_cocotb",
++      "top": "",
++      "file": "sim/tb_xgmii_if.py",
++      "category": "interface",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "xgmii_if"
++      ],
++      "tests": 3,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    },
++    {
++      "id": "FC-074",
++      "name": "tb_mac_10g_top_cocotb",
++      "top": "",
++      "file": "sim/tb_mac_10g_top.py",
++      "category": "integration",
++      "status": "excluded",
++      "runner": "cocotb",
++      "judge": "none",
++      "timeout_sec": 0,
++      "est_sec": 0,
++      "needs_glbl": false,
++      "dut": [
++        "mac_10g_top"
++      ],
++      "tests": 2,
++      "exclude_code": "unsupported-cocotb",
++      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
++    }
++  ]
++}
+diff --git a/sim/run_all_cases.ps1 b/sim/run_all_cases.ps1
+new file mode 100644
+index 0000000..74b137c
+--- /dev/null
++++ b/sim/run_all_cases.ps1
+@@ -0,0 +1,505 @@
++#Requires -Version 5.1
++<#
++============================================================================
++ sim/run_all_cases.ps1 — MAC_10G 全 case 回归入口 (MI-064)
++============================================================================
++ 与 run_regression_mi059b.ps1 的关系:
++   - mi059b 用通配符/目录硬编码挑选 TB, 且遗漏 tb/ 与 cocotb 用例;
++   - 本脚本以 sim/cases_manifest.json 为唯一清单 (逐 case 有 status/超时/判定强度),
++     不再靠通配符推断, 新增或排除用例只改清单。
++
++ 约定:
++   - 编译宏固定 -d XSIM -d BEHAVIORAL (SVA 参与编译, PMA 走行为模型);
++   - 包文件 rtl/mac/mac_10g_pkg.sv 最先编译;
++   - 每个 TB 独立编译到独立库 tb_<case>, 避免 TB 内自带原语占位模型
++     (tb_pma_qpll_wrapper 的 IBUFDS_GTE4/GTHE4_COMMON) 污染后续 case;
++   - 逐 case 超时: 超时后 taskkill /T 杀掉整个进程树;
++   - 所有日志 UTF-8 (无 BOM); CSV 用 UTF-8 BOM 便于 Excel 打开中文;
++   - 逐 case 结果: PASS / FAIL / TIMEOUT / COMPILE_ERROR / NOT_RUN;
++   - 任一 FAIL/TIMEOUT/COMPILE_ERROR → exit 1;
++     环境不具备 (缺 xvlog/xelab/xsim) → 全 case NOT_RUN + exit 2。
++
++ 用法 (Windows PowerShell, 在仓库根或任意目录):
++   powershell -NoProfile -ExecutionPolicy Bypass -File sim\run_all_cases.ps1
++   powershell ... -File sim\run_all_cases.ps1 -IncludeOptional
++   powershell ... -File sim\run_all_cases.ps1 -Case tb_mac_10g,tb_vlan_tag_10g
++   powershell ... -File sim\run_all_cases.ps1 -RepoRoot D:\work\MAC_10G -VivadoHome D:\Xilinx\Vivado\2020.2
++============================================================================
++#>
++[CmdletBinding()]
++param(
++    [string]$RepoRoot = $(if ($env:MAC_10G_ROOT) { $env:MAC_10G_ROOT } else { "C:\work\MAC_10G" }),
++    [string]$VivadoHome = $(if ($env:XILINX_VIVADO) { $env:XILINX_VIVADO } else { "C:\Xilinx\Vivado\2020.2" }),
++    [int]$DefaultTimeoutSec = 600,
++    [string[]]$Case = @(),
++    [switch]$IncludeOptional,
++    [switch]$KeepSnapshots,
++    [switch]$SkipClean,
++    [string]$OutDir = ""
++)
++
++$ErrorActionPreference = "Continue"
++
++# ---------- 控制台与路径 ----------
++try {
++    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
++    $OutputEncoding = [System.Text.Encoding]::UTF8
++} catch { }
++
++$repoRoot   = (Resolve-Path -LiteralPath $RepoRoot).Path
++$vivadoBin  = Join-Path $VivadoHome "bin"
++$simDir     = Join-Path $repoRoot "sim"
++$manifestPath = Join-Path $simDir "cases_manifest.json"
++$outDir     = if ($OutDir -ne "") { $OutDir } else { Join-Path $simDir "fullcase_results" }
++$script:utf8NoBom = New-Object System.Text.UTF8Encoding($false)
++$script:utf8Bom   = New-Object System.Text.UTF8Encoding($true)
++$script:runLog    = Join-Path $outDir "fullcase_run.log"
++
++function Write-Log {
++    param([string]$Text, [string]$Level = "INFO")
++    $line = "[{0}] [{1}] {2}" -f (Get-Date).ToString("HH:mm:ss"), $Level, $Text
++    Write-Host $line
++    try { [System.IO.File]::AppendAllText($script:runLog, $line + "`r`n", $script:utf8NoBom) } catch { }
++}
++
++function Read-LogTextUtf8 {
++    param([string]$Path)
++    if (-not (Test-Path -LiteralPath $Path)) { return "" }
++    $bytes = [System.IO.File]::ReadAllBytes($Path)
++    if ($bytes.Length -eq 0) { return "" }
++    # XSim 在中文 Windows 上可能吐 GBK/UTF-16; 这里按 BOM 判定, 其余统一按 UTF-8 读取
++    if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xFE) {
++        return [System.Text.Encoding]::Unicode.GetString($bytes, 2, $bytes.Length - 2)
++    }
++    if ($bytes.Length -ge 2 -and $bytes[0] -eq 0xFE -and $bytes[1] -eq 0xFF) {
++        return [System.Text.Encoding]::BigEndianUnicode.GetString($bytes, 2, $bytes.Length - 2)
++    }
++    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
++        return [System.Text.Encoding]::UTF8.GetString($bytes, 3, $bytes.Length - 3)
++    }
++    return [System.Text.Encoding]::UTF8.GetString($bytes)
++}
++
++function Save-LogText {
++    param([string]$Path, [string]$Text)
++    [System.IO.File]::WriteAllText($Path, $Text, $script:utf8NoBom)
++}
++
++# ---------- 判定 ----------
++# PASS 判定强度:
++#   strict → 必须出现显式 PASS 证据 (RESULT: PASS / [PASS] / [TC PASS] / "n/m PASS, 0 FAIL")
++#   exit   → TB 无自检, 仅凭 xsim 退出码 (清单里已标注, 不掩盖问题)
++function Get-CaseVerdict {
++    param(
++        [string]$Text,
++        [string]$Judge,
++        [int]$ExitCode,
++        [bool]$TimedOut
++    )
++    if ($TimedOut) {
++        return @{ Result = "TIMEOUT"; Stage = "sim"; Evidence = "超过清单 timeout_sec 被强制终止" }
++    }
++
++    $lines = $Text -split "`r?`n"
++    $failEvidence = @()
++    $passEvidence = @()
++    foreach ($ln in $lines) {
++        if ($ln.Trim() -eq "") { continue }
++        # 预期失败/红相位说明行不算失败证据
++        if ($ln -match '(?i)expected\s+FAIL|must\s+FAIL|预期.{0,6}FAIL|RED\s+PHASE\s*[:：]') { }
++        elseif ($ln -match '\[FAIL\]|\[TC\s*FAIL\]|-\s*FAIL\s*$|-\s*FAIL[:：\s]') { $failEvidence += $ln; continue }
++        else {
++            # 计数写法: "FAIL: 3" / "FAIL=3" / "3 FAIL" / "12/15 PASS, 3 FAIL"
++            # 先把 "PASS: 4" 抹掉, 否则 "PASS: 4 FAIL: 0" 会把 4 误当成 FAIL 计数
++            $probe = $ln -replace '(?i)PASS\s*[:=]\s*\d+', 'PASS_N'
++            $mEq = [regex]::Match($probe, '(?i)FAIL\s*[=:]\s*(\d+)')
++            if ($mEq.Success) {
++                if ([int]$mEq.Groups[1].Value -gt 0) { $failEvidence += $ln; continue }
++            } else {
++                $m = [regex]::Match($probe, '(?i)(\d+)\s+FAIL\b')
++                if ($m.Success -and [int]$m.Groups[1].Value -gt 0) { $failEvidence += $ln; continue }
++            }
++        }
++        if ($ln -match '(?i)^\s*(ERROR|FATAL)\s*:') { $failEvidence += $ln; continue }
++        if ($ln -match 'RESULT:\s*PASS|\[PASS\]|\[TC\s*PASS\]|(?i)\d+/\d+\s+PASS|(?i)PASS:\s*\d+') { $passEvidence += $ln }
++    }
++
++    if ($failEvidence.Count -gt 0) {
++        return @{ Result = "FAIL"; Stage = "sim"; Evidence = $failEvidence[0].Trim() }
++    }
++    if ($ExitCode -ne 0) {
++        return @{ Result = "FAIL"; Stage = "sim"; Evidence = "xsim 退出码 $ExitCode" }
++    }
++    if ($Judge -eq "exit") {
++        return @{ Result = "PASS"; Stage = "sim"; Evidence = "无自检 TB, 仅退出码 0 (判定强度弱)" }
++    }
++    if ($passEvidence.Count -gt 0) {
++        return @{ Result = "PASS"; Stage = "sim"; Evidence = $passEvidence[0].Trim() }
++    }
++    return @{ Result = "FAIL"; Stage = "sim"; Evidence = "未找到 PASS 证据 (strict 判定, 退出码 0 不足以判 PASS)" }
++}
++
++# ---------- 载入清单 ----------
++if (-not (Test-Path -LiteralPath $manifestPath)) {
++    Write-Host "FATAL: 未找到清单 $manifestPath" -ForegroundColor Red
++    exit 2
++}
++try {
++    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
++} catch {
++    Write-Host "FATAL: 清单解析失败 $manifestPath : $_" -ForegroundColor Red
++    exit 2
++}
++
++New-Item -ItemType Directory -Force -Path $outDir | Out-Null
++Save-LogText -Path $script:runLog -Text ""
++Write-Log "=== MAC_10G 全 case 回归 (MI-064) ==="
++Write-Log "repoRoot   = $repoRoot"
++Write-Log "vivadoHome = $VivadoHome"
++Write-Log "manifest   = $manifestPath"
++Write-Log "outDir     = $outDir"
++
++# ---------- 用例筛选 ----------
++# -File 调用时 "a,b" 会被当成单个字符串, 这里统一按逗号拆分, 同时支持 -Case a -Case b
++$caseFilter = @()
++foreach ($v in $Case) {
++    foreach ($part in ([string]$v -split ',')) {
++        if ($part.Trim() -ne "") { $caseFilter += $part.Trim() }
++    }
++}
++$selected = @()
++foreach ($c in $manifest.cases) {
++    $st = [string]$c.status
++    if ($st -eq "excluded") { continue }
++    if ($st -eq "optional" -and -not $IncludeOptional) { continue }
++    if ($caseFilter.Count -gt 0) {
++        $hit = $false
++        foreach ($want in $caseFilter) {
++            if ($c.name -eq $want -or $c.id -eq $want -or $c.top -eq $want) { $hit = $true; break }
++        }
++        if (-not $hit) { continue }
++    }
++    $selected += $c
++}
++if ($selected.Count -eq 0) {
++    Write-Log "没有匹配的 case (检查 -Case 参数或清单 status)" "ERROR"
++    exit 2
++}
++Write-Log "选中 case 数: $($selected.Count) (optional=$IncludeOptional)"
++
++# ---------- 环境探测 ----------
++$toolPaths = @{
++    xvlog = Join-Path $vivadoBin "xvlog.bat"
++    xelab = Join-Path $vivadoBin "xelab.bat"
++    xsim  = Join-Path $vivadoBin "xsim.bat"
++}
++$missingTools = @()
++foreach ($k in $toolPaths.Keys) {
++    if (-not (Test-Path -LiteralPath $toolPaths[$k])) { $missingTools += $toolPaths[$k] }
++}
++
++$results = @()
++if ($missingTools.Count -gt 0) {
++    Write-Log "缺少仿真器: $($missingTools -join ', ')" "ERROR"
++    Write-Log "所有动态 case 标记 NOT_RUN (本环境不具备 Vivado 2020.2 XSim)" "ERROR"
++    foreach ($c in $selected) {
++        $results += [PSCustomObject]@{
++            id = $c.id; name = $c.name; top = $c.top; category = $c.category
++            status = $c.status; result = "NOT_RUN"; stage = "preflight"
++            duration_s = 0; exit_code = ""
++            log = ""; evidence = "缺 xvlog/xelab/xsim"; note = ""
++        }
++    }
++    $envOk = $false
++} else {
++    $envOk = $true
++    foreach ($k in $toolPaths.Keys) {
++        $exe = $toolPaths[$k]
++        $v = & $exe -version 2>&1 | Out-String
++        Write-Log ("{0}: {1}" -f $k, (($v -split "`r?`n") | Where-Object { $_.Trim() -ne "" } | Select-Object -First 1))
++    }
++}
++
++# ---------- 编译阶段 ----------
++$compileOk = $false
++if ($envOk) {
++    $env:Path = "$vivadoBin;" + $env:Path
++    $env:XILINX_VIVADO = $VivadoHome
++    Push-Location $simDir
++
++    if (-not $SkipClean) {
++        Write-Log "清理陈旧仿真产物 (xsim.dir / xil_defaultlib / *.jou)"
++        Remove-Item -Path (Join-Path $simDir "xsim.dir") -Recurse -Force -ErrorAction SilentlyContinue
++        Remove-Item -Path (Join-Path $simDir "xil_defaultlib") -Recurse -Force -ErrorAction SilentlyContinue
++        Get-ChildItem -Path $simDir -Filter "*.jou" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
++    }
++
++    $xvlogDefs = @("-d", "XSIM", "-d", "BEHAVIORAL")
++    $xvlogExe = $toolPaths.xvlog
++    $xelabExe = $toolPaths.xelab
++    $xsimExe  = $toolPaths.xsim
++    $pkgRel = [string]$manifest.compile.package_first
++    $pkgPath = Join-Path $repoRoot ($pkgRel -replace "/", "\")
++
++    Write-Log "=== 阶段 1/3: 编译包文件 $pkgRel ==="
++    $pkgLog = Join-Path $outDir "00_compile_pkg.log"
++    $pkgOut = & $xvlogExe --sv $xvlogDefs -work xil_defaultlib $pkgPath 2>&1 | Out-String
++    Save-LogText -Path $pkgLog -Text $pkgOut
++    if ($LASTEXITCODE -ne 0) {
++        Write-Log "包文件编译失败 (exit $LASTEXITCODE), 见 $pkgLog" "ERROR"
++    } else {
++        Write-Log "包文件编译 OK"
++
++        Write-Log "=== 阶段 2/3: 编译 RTL ==="
++        $rtlFiles = @()
++        foreach ($d in $manifest.compile.rtl_dirs) {
++            $dir = Join-Path $repoRoot ($d -replace "/", "\")
++            if (-not (Test-Path -LiteralPath $dir)) { continue }
++            foreach ($f in (Get-ChildItem -Path $dir -Filter "*.sv" -ErrorAction SilentlyContinue)) {
++                if ($manifest.compile.exclude_from_rtl -contains $f.Name) { continue }
++                $rtlFiles += $f.FullName
++            }
++        }
++        $rtlLog = Join-Path $outDir "00_compile_rtl.log"
++        if ($rtlFiles.Count -eq 0) {
++            Save-LogText -Path $rtlLog -Text "FATAL: rtl_dirs 下未收集到任何 .sv (检查 -RepoRoot)"
++            $rtlExit = 1
++        } else {
++            $rtlOut = & $xvlogExe --sv $xvlogDefs -work xil_defaultlib $rtlFiles 2>&1 | Out-String
++            Save-LogText -Path $rtlLog -Text $rtlOut
++            $rtlExit = $LASTEXITCODE
++        }
++        Write-Log "RTL 文件数: $($rtlFiles.Count), 编译 exit: $rtlExit"
++
++        Write-Log "=== 阶段 2b/3: 编译 IOBUF.v / glbl.v (unisim + 全局复位) ==="
++        $utilLog = Join-Path $outDir "00_compile_utils.log"
++        $utilOut = ""
++        foreach ($src in $manifest.compile.extra_sources) {
++            $p = [string]$src -replace '\$VIVADO_HOME', $VivadoHome
++            $p = $p -replace "/", "\"
++            if (-not (Test-Path -LiteralPath $p)) {
++                $utilOut += "MISSING: $p`r`n"
++                continue
++            }
++            $utilOut += (& $xvlogExe -work xil_defaultlib $p 2>&1 | Out-String)
++        }
++        Save-LogText -Path $utilLog -Text $utilOut
++
++        if ($rtlExit -ne 0) {
++            Write-Log "RTL 编译失败, 全部 case 记 COMPILE_ERROR(stage=rtl)" "ERROR"
++            foreach ($c in $selected) {
++                $results += [PSCustomObject]@{
++                    id = $c.id; name = $c.name; top = $c.top; category = $c.category
++                    status = $c.status; result = "COMPILE_ERROR"; stage = "rtl"
++                    duration_s = 0; exit_code = $rtlExit
++                    log = $rtlLog; evidence = "RTL 编译失败"; note = ""
++                }
++            }
++        } else {
++            $compileOk = $true
++        }
++    }
++    if (-not $compileOk -and $results.Count -eq 0) {
++        # 包编译失败
++        foreach ($c in $selected) {
++            $results += [PSCustomObject]@{
++                id = $c.id; name = $c.name; top = $c.top; category = $c.category
++                status = $c.status; result = "COMPILE_ERROR"; stage = "pkg"
++                duration_s = 0; exit_code = 1
++                log = $pkgLog; evidence = "包文件编译失败"; note = ""
++            }
++        }
++    }
++    Pop-Location
++}
++
++# ---------- 逐 case 执行 ----------
++if ($compileOk) {
++    $env:Path = "$vivadoBin;" + $env:Path
++    $env:XILINX_VIVADO = $VivadoHome
++    $xvlogExe = $toolPaths.xvlog
++    $xelabExe = $toolPaths.xelab
++    $xsimExe  = $toolPaths.xsim
++    $xvlogDefs = @("-d", "XSIM", "-d", "BEHAVIORAL")
++    Push-Location $simDir
++
++    $idx = 0
++    foreach ($c in $selected) {
++        $idx++
++        $name = [string]$c.name
++        $top  = [string]$c.top
++        $lib  = ("tb_" + $name) -replace '[^A-Za-z0-9_]', '_'
++        $snap = "${name}_snap"
++        $tbPath = Join-Path $repoRoot ([string]$c.file -replace "/", "\")
++        $toSec = if ([int]$c.timeout_sec -gt 0) { [int]$c.timeout_sec } else { $DefaultTimeoutSec }
++        $sw = [System.Diagnostics.Stopwatch]::StartNew()
++
++        $compileLog = Join-Path $outDir ("{0}.compile.log" -f $name)
++        $elabLog    = Join-Path $outDir ("{0}.elab.log" -f $name)
++        $simLogPath = Join-Path $outDir ("{0}.sim.log" -f $name)
++
++        Write-Host ("[{0}/{1}] {2} ... " -f $idx, $selected.Count, $name) -NoNewline
++
++        $verdict = $null
++        if (-not (Test-Path -LiteralPath $tbPath)) {
++            $verdict = @{ Result = "COMPILE_ERROR"; Stage = "compile"; Evidence = "TB 文件不存在: $tbPath" }
++        } else {
++            # 1) 编译 TB 到独立库
++            $cOut = & $xvlogExe --sv $xvlogDefs -work $lib $tbPath 2>&1 | Out-String
++            Save-LogText -Path $compileLog -Text $cOut
++            if ($LASTEXITCODE -ne 0) {
++                $verdict = @{ Result = "COMPILE_ERROR"; Stage = "compile"; Evidence = "xvlog exit $LASTEXITCODE" }
++            }
++        }
++
++        if ($null -eq $verdict) {
++            # 2) 详细化
++            $elabArgs = @("-L", $lib, "-L", "xil_defaultlib", "-L", "unisims", "-L", "unimacro", "-L", "secureip",
++                          "$lib.$top", "-snapshot", $snap, "-debug", "typical", "-timescale", "1ns/1ps")
++            if ($c.needs_glbl) { $elabArgs += "xil_defaultlib.glbl" }
++            $eOut = & $xelabExe @elabArgs 2>&1 | Out-String
++            Save-LogText -Path $elabLog -Text $eOut
++            if ($LASTEXITCODE -ne 0) {
++                $verdict = @{ Result = "COMPILE_ERROR"; Stage = "elab"; Evidence = "xelab exit $LASTEXITCODE" }
++            }
++        }
++
++        if ($null -eq $verdict) {
++            # 3) 仿真 + 逐 case 超时 (经 .cmd 启动, 规避参数引号转义; taskkill /T 杀进程树)
++            if (Test-Path -LiteralPath $simLogPath) { Remove-Item -LiteralPath $simLogPath -Force -ErrorAction SilentlyContinue }
++            $cmdFile = Join-Path $outDir ("run_{0}.cmd" -f $name)
++            $cmdText = "@echo off`r`n`"$xsimExe`" `"$snap`" -runall > `"$simLogPath`" 2>&1`r`n"
++            Set-Content -LiteralPath $cmdFile -Value $cmdText -Encoding Ascii
++            $proc = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "`"$cmdFile`"" -NoNewWindow -PassThru
++            $timedOut = $false
++            if (-not $proc.WaitForExit($toSec * 1000)) {
++                $timedOut = $true
++                & taskkill.exe /F /T /PID $proc.Id 2>&1 | Out-Null
++                try { $proc.WaitForExit(10000) | Out-Null } catch { }
++            }
++            $simExit = if ($timedOut) { -9 } else { $proc.ExitCode }
++            Remove-Item -LiteralPath $cmdFile -Force -ErrorAction SilentlyContinue
++            $simText = Read-LogTextUtf8 -Path $simLogPath
++            $verdict = Get-CaseVerdict -Text $simText -Judge ([string]$c.judge) -ExitCode $simExit -TimedOut $timedOut
++            $verdict["ExitCode"] = $simExit
++        }
++
++        $sw.Stop()
++        $dur = [math]::Round($sw.Elapsed.TotalSeconds, 1)
++        $logForCase = switch ($verdict.Stage) {
++            "compile" { $compileLog }
++            "elab"    { $elabLog }
++            default   { $simLogPath }
++        }
++        $results += [PSCustomObject]@{
++            id = $c.id; name = $name; top = $top; category = $c.category
++            status = $c.status; result = $verdict.Result; stage = $verdict.Stage
++            duration_s = $dur
++            exit_code = $(if ($verdict.ContainsKey("ExitCode")) { $verdict.ExitCode } else { "" })
++            log = $logForCase
++            evidence = $verdict.Evidence
++            note = [string]$c.notes
++        }
++
++        $color = "Green"
++        if ($verdict.Result -ne "PASS") { $color = "Red" }
++        Write-Host ("{0} ({1}s, {2})" -f $verdict.Result, $dur, $verdict.Stage) -ForegroundColor $color
++
++        # 释放每个 case 的库与快照, 控制磁盘占用
++        if (-not $KeepSnapshots) {
++            Remove-Item -Path (Join-Path $simDir "xsim.dir\$snap") -Recurse -Force -ErrorAction SilentlyContinue
++            Remove-Item -Path (Join-Path $simDir "xsim.dir\$lib") -Recurse -Force -ErrorAction SilentlyContinue
++        }
++    }
++    Pop-Location
++}
++
++# ---------- 汇总 ----------
++$all      = @($results)
++$passN    = @($all | Where-Object { $_.result -eq "PASS" }).Count
++$failN    = @($all | Where-Object { $_.result -eq "FAIL" }).Count
++$timeoutN = @($all | Where-Object { $_.result -eq "TIMEOUT" }).Count
++$compN    = @($all | Where-Object { $_.result -eq "COMPILE_ERROR" }).Count
++$notRunN  = @($all | Where-Object { $_.result -eq "NOT_RUN" }).Count
++$totalDur = ($all | Measure-Object -Property duration_s -Sum).Sum
++if ($null -eq $totalDur) { $totalDur = 0 }
++
++Write-Log ""
++Write-Log "=== 全 case 回归汇总 ==="
++Write-Log ("Total: {0}  PASS: {1}  FAIL: {2}  TIMEOUT: {3}  COMPILE_ERROR: {4}  NOT_RUN: {5}" -f `
++    $all.Count, $passN, $failN, $timeoutN, $compN, $notRunN)
++Write-Log ("总耗时: {0}s (参考清单预估约 {1}s)" -f ([math]::Round($totalDur, 1)), `
++    (($selected | Measure-Object -Property est_sec -Sum).Sum))
++
++# CSV (UTF-8 BOM, Excel 友好)
++$csvPath = Join-Path $outDir "fullcase_results.csv"
++$csvRows = @()
++foreach ($r in $all) {
++    $csvRows += [PSCustomObject]@{
++        id = $r.id; name = $r.name; category = $r.category; status = $r.status
++        result = $r.result; stage = $r.stage; duration_s = $r.duration_s
++        exit_code = $r.exit_code; evidence = $r.evidence; log = $r.log; note = $r.note
++    }
++}
++$csvText = ($csvRows | ConvertTo-Csv -NoTypeInformation) -join "`r`n"
++Save-LogText -Path $csvPath -Text ""
++[System.IO.File]::WriteAllText($csvPath, $csvText + "`r`n", $script:utf8Bom)
++
++# Markdown 汇总
++$md = New-Object System.Collections.Generic.List[string]
++$md.Add("# MAC_10G 全 case 回归报告 (MI-064)")
++$md.Add("")
++$md.Add(("- 时间: {0}" -f (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")))
++$md.Add(("- 仓库: {0}" -f $repoRoot))
++$md.Add(("- Vivado: {0}" -f $VivadoHome))
++$md.Add(("- 清单: sim/cases_manifest.json (manifest 共 $($manifest.cases.Count) 条)"))
++$md.Add(("- 选中: {0} 条 (optional 开关: {1})" -f $all.Count, [bool]$IncludeOptional))
++$md.Add("")
++$md.Add("## 汇总")
++$md.Add("")
++$md.Add("| 结果 | 数量 |")
++$md.Add("|---|---|")
++$md.Add("| PASS | $passN |")
++$md.Add("| FAIL | $failN |")
++$md.Add("| TIMEOUT | $timeoutN |")
++$md.Add("| COMPILE_ERROR | $compN |")
++$md.Add("| NOT_RUN | $notRunN |")
++$md.Add("| **合计** | **$($all.Count)** |")
++$md.Add("")
++$md.Add(("总耗时 {0}s；清单预估 {1}s。" -f ([math]::Round($totalDur, 1)), (($selected | Measure-Object -Property est_sec -Sum).Sum)))
++$md.Add("")
++$md.Add("## 逐 case 结果")
++$md.Add("")
++$md.Add("| ID | Case | 类别 | 结果 | 阶段 | 耗时(s) | 证据 |")
++$md.Add("|---|---|---|---|---|---|---|")
++foreach ($r in $all) {
++    $ev = ([string]$r.evidence).Replace("|", "\|")
++    if ($ev.Length -gt 110) { $ev = $ev.Substring(0, 107) + "..." }
++    $md.Add(("| {0} | {1} | {2} | **{3}** | {4} | {5} | {6} |" -f $r.id, $r.name, $r.category, $r.result, $r.stage, $r.duration_s, $ev))
++}
++$md.Add("")
++if (-not $envOk) {
++    $md.Add("> 本环境缺少 xvlog/xelab/xsim，所有动态 case 均为 NOT_RUN，**不代表 PASS**。")
++    $md.Add("> 请在 Windows + Vivado 2020.2 环境重跑：")
++    $md.Add("> powershell -NoProfile -ExecutionPolicy Bypass -File sim\run_all_cases.ps1")
++    $md.Add("")
++}
++$bad = @($all | Where-Object { $_.result -ne "PASS" })
++if ($bad.Count -gt 0) {
++    $md.Add("## 非 PASS 明细")
++    $md.Add("")
++    foreach ($r in $bad) {
++        $md.Add(("- {0} → **{1}** ({2})：{3}；日志 {4}" -f $r.name, $r.result, $r.stage, $r.evidence, $r.log))
++    }
++    $md.Add("")
++}
++$mdPath = Join-Path $outDir "fullcase_summary.md"
++Save-LogText -Path $mdPath -Text (($md -join "`r`n") + "`r`n")
++
++Write-Log "CSV : $csvPath"
++Write-Log "MD  : $mdPath"
++Write-Log "LOG : $script:runLog"
++
++if (-not $envOk) { exit 2 }
++if ($bad.Count -gt 0) { exit 1 }
++exit 0
+diff --git a/sim/tb_mgmt/tb_csr_reg_map.sv b/sim/tb_mgmt/tb_csr_reg_map.sv
+index f906538..baa16e5 100644
+--- a/sim/tb_mgmt/tb_csr_reg_map.sv
++++ b/sim/tb_mgmt/tb_csr_reg_map.sv
+@@ -1,3 +1,5 @@
++// MI-064: 补齐时间精度声明 (与其他 TB 一致), 避免混合 timescale 报错
++`timescale 1ns / 1ps
+ //===========================================================================
+ // Testbench:  tb_csr_reg_map
+ // Phase:      REFACTOR — SVA + cover properties, regression verify
+diff --git a/sim/tb_mgmt/tb_intr_ctrl.sv b/sim/tb_mgmt/tb_intr_ctrl.sv
+index 237a787..2844283 100644
+--- a/sim/tb_mgmt/tb_intr_ctrl.sv
++++ b/sim/tb_mgmt/tb_intr_ctrl.sv
+@@ -1,3 +1,5 @@
++// MI-064: 补齐时间精度声明 (与其他 TB 一致), 避免混合 timescale 报错
++`timescale 1ns / 1ps
+ //===========================================================================
+ // Testbench:  tb_intr_ctrl
+ // Phase:      RED — all TC should FAIL
+diff --git a/sim/tb_pcs_scrambler.sv b/sim/tb_pcs_scrambler.sv
+index e5e0ea5..707f661 100644
+--- a/sim/tb_pcs_scrambler.sv
++++ b/sim/tb_pcs_scrambler.sv
+@@ -1,3 +1,6 @@
++// MI-064: 补齐时间精度声明 — 设计内其他单元已声明 timescale, 缺失时
++// xelab/pyslang 报 "design element does not have a time scale defined"。
++`timescale 1ns / 1ps
+ // ============================================================================
+ // tb_pcs_scrambler — WBS-3.4 加扰器单元 TB
+ // GREEN: 15 个测试场景，XSim 回归通过
+diff --git a/sim/tb_rx_debug.sv b/sim/tb_rx_debug.sv
+index 98a9bbb..1824d0c 100644
+--- a/sim/tb_rx_debug.sv
++++ b/sim/tb_rx_debug.sv
+@@ -26,6 +26,9 @@ module tb_rx_debug;
+     // MI-061-B1: rx_engine 新增 PAUSE 检测输出端口 (.* 连接需同名信号)
+     wire rx_pause_req_o;
+     wire [15:0] rx_pause_quanta_o;
++    // MI-064: rx_engine_10g 的帧长输出端口缺同名 net, .* 连接会报
++    //   "could not find connection for implicit named port 'rx_frame_len_o'"
++    wire [15:0] rx_frame_len_o;
+ 
+     rx_engine_10g #(.DATA_WIDTH(64)) dut (.*);
+ 
+-- 
+2.47.3
+
