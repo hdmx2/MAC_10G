@@ -113,6 +113,7 @@ module mac_10g_top (
     // 安全输出 (MI-043: Failsafe 输出连接)
     //=====================================================================
     output logic        wdt_timeout_o,      // 看门狗超时
+    output logic        wdt_reset_o,        // MI-065-SEC: 看门狗复位请求 (已同步 s_axi 域)
     output logic        hb_warning_o,       // 心跳警告
     output logic        thermal_alarm_o,    // 温度告警
     output logic        thermal_shutdown_o, // 温度关断
@@ -144,6 +145,7 @@ module mac_10g_top (
     // 安全防护输出 (MI-048-A)
     //=====================================================================
     output logic        boot_locked_o,      // 启动锁定状态
+    output logic        boot_fail_o,        // MI-065-SEC: 安全启动失败 (fail-closed)
     output logic        tamper_alarm_o,     // 篡改告警
     output logic        glitch_alarm_o,     // 故障注入告警
     output logic        sec_fault_o         // 安全故障 (接入 Failsafe)
@@ -245,6 +247,87 @@ module mac_10g_top (
         .sync_rst_n_out (s_axi_rst_n)
     );
     // MI-052-G: u_rst_gt_ref 已移除 (gt_ref_rst_n 未使用; gt_refclk_p 仅允许接 IBUFDS_GTE4)
+
+    //=====================================================================
+    // 1a. MI-065-SEC: 安全/监控输入同步 (板级异步输入 → 目标时钟域 3-FF)
+    //   tamper/cfg_done/sec_boot_ok/vcc 告警在 s_axi_aclk 域被 sec_boot_protect 使用;
+    //   heartbeat 在 xgmii_clk 域被 wdt_hb_monitor 使用;
+    //   temp_sensor 为 16-bit 并行总线, 采用"双拍一致才提交"的稳定采样 (防总线撕裂)。
+    //   原实现这些输入直接跨域进入功能逻辑 (GJB 7400 CDC 违例)。
+    //=====================================================================
+    logic cfg_done_sync, sec_boot_ok_sync;
+    logic tamper_detect_sync, vccint_alarm_sync, vccaux_alarm_sync;
+    logic heartbeat_sync;
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_cfg_done (
+        .clk_dst (s_axi_aclk), .rst_n_dst (s_axi_rst_n),
+        .signal_in (cfg_done_i),      .signal_out (cfg_done_sync));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_sec_boot_ok (
+        .clk_dst (s_axi_aclk), .rst_n_dst (s_axi_rst_n),
+        .signal_in (sec_boot_ok_i),   .signal_out (sec_boot_ok_sync));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_tamper (
+        .clk_dst (s_axi_aclk), .rst_n_dst (s_axi_rst_n),
+        .signal_in (tamper_detect_i), .signal_out (tamper_detect_sync));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_vccint (
+        .clk_dst (s_axi_aclk), .rst_n_dst (s_axi_rst_n),
+        .signal_in (vccint_alarm_i),  .signal_out (vccint_alarm_sync));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_vccaux (
+        .clk_dst (s_axi_aclk), .rst_n_dst (s_axi_rst_n),
+        .signal_in (vccaux_alarm_i),  .signal_out (vccaux_alarm_sync));
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_heartbeat (
+        .clk_dst (xgmii_clk), .rst_n_dst (xgmii_rst_n),
+        .signal_in (heartbeat_i),     .signal_out (heartbeat_sync));
+
+    // 温度总线稳定采样: stage1/stage2 两拍一致才提交到 temp_stable
+    logic [15:0] temp_stage1, temp_stage2, temp_stable;
+    always_ff @(posedge s_axi_aclk or negedge s_axi_rst_n) begin
+        if (!s_axi_rst_n) begin
+            temp_stage1 <= 16'd0;
+            temp_stage2 <= 16'd0;
+            temp_stable <= 16'd0;
+        end else begin
+            temp_stage1 <= temp_sensor_i;      // 第一级
+            temp_stage2 <= temp_stage1;        // 第二级
+            if (temp_stage1 == temp_stage2)    // 连续两拍一致才认账 (拒绝撕裂值)
+                temp_stable <= temp_stage2;
+        end
+    end
+
+    //=====================================================================
+    // 1b. MI-065-SEC: 数据面使能与 PCS 锁定
+    //   使能来源: CSR PCS_CTRL[0]=tx_enable / [1]=rx_enable (复位值 0, PRD S-002.4)
+    //   失效保护生效时硬件强制关闭数据面 (不只拉引脚); 跨域用 2-FF 同步。
+    //=====================================================================
+    logic [31:0] pcs_ctrl_sw;          // CSR PCS_CTRL (0x000)
+    logic        failsafe_combined;    // 综合失效保护 (s_axi_aclk 域, 赋值见第 17 节)
+    logic        pcs_lock_sec;         // sec_boot_protect 的 PCS 锁定请求 (s_axi 域)
+    logic        pcs_lock_pcs;         // 同步到 pcs_clk 域
+    logic        pcs_rst_n_eff;        // 锁定期间保持 PCS/PMA 复位
+    logic [1:0]  mac_enable_gated;     // {rx_enable, tx_enable} s_axi 域 (已与失效保护与)
+    logic [1:0]  mac_enable_xgmii;     // 同步到 xgmii_clk 域
+
+    wire  failsafe_data_block = failsafe_combined;   // 失效保护 → 关闭数据面
+
+    // PCS_CTRL[0]=tx_enable (DD 4548 定义), PCS_CTRL[16]=rx_enable (MI-065-SEC 新增,
+    //   [1] 已被 bypass_scrambler 占用, 故 rx_enable 放在保留位 [16])
+    //   两者复位值均为 0 → 上电默认禁止收发 (PRD S-002.4), 需 CSR 显式使能
+    assign mac_enable_gated = {pcs_ctrl_sw[16], pcs_ctrl_sw[0]} & {2{~failsafe_data_block}};
+
+    cdc_sync_2ff #(.N(2), .SYNC_STAGES(2)) u_sync_mac_enable_xgmii (
+        .clk_dst    (xgmii_clk),
+        .rst_n_dst  (xgmii_rst_n),
+        .signal_in  (mac_enable_gated),
+        .signal_out (mac_enable_xgmii)
+    );
+
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_pcs_lock_pcs (
+        .clk_dst    (pcs_clk_int),
+        .rst_n_dst  (pcs_rst_n),
+        .signal_in  (pcs_lock_sec),
+        .signal_out (pcs_lock_pcs)
+    );
+
+    assign pcs_rst_n_eff = pcs_rst_n & ~pcs_lock_pcs;
 
     //=====================================================================
     // 2. TX AXI-Stream Interface (s_axi_aclk → xgmii_clk CDC)
@@ -459,8 +542,8 @@ module mac_10g_top (
         .xgmii_rxd_i       (mac_xgmii_rxd),
         .xgmii_rxc_i       (mac_xgmii_rxc),
         .xgmii_rx_valid_i  (mac_xgmii_rx_valid),
-        .tx_enable_i       (1'b1),
-        .rx_enable_i       (1'b1),
+        .tx_enable_i       (mac_enable_xgmii[0]),   // MI-065-SEC: PCS_CTRL[0] (复位 0) & 失效保护
+        .rx_enable_i       (mac_enable_xgmii[1]),   // MI-065-SEC: PCS_CTRL[16] (复位 0) & 失效保护
         .fcs_insert_i      (1'b1),             // MI-058-C3 / P1-020: 启用 FCS 插入 (IEEE 802.3)
         .fcs_strip_i       (1'b1),             // MI-058-C3 / P1-020: 启用 FCS 剥离 (IEEE 802.3)
         .pad_enable_i      (1'b1),
@@ -524,7 +607,7 @@ module mac_10g_top (
         .pcs_clk           (pcs_clk_int),
         .xgmii_clk         (xgmii_clk),
         .gt_refclk         (gt_refclk_p),
-        .rst_n             (pcs_rst_n),
+        .rst_n             (pcs_rst_n_eff),          // MI-065-SEC: 安全锁定期间保持 PCS/PMA 复位
         .xgmii_rst_n       (xgmii_rst_n),           // MI-065-CR: 弹性缓冲读侧复位 (xgmii 域)
         .xgmii_txd_i       (mac_xgmii_txd),
         .xgmii_txc_i       (mac_xgmii_txc),
@@ -808,6 +891,8 @@ module mac_10g_top (
         .rx_resetdone_i     (rx_resetdone_axi),   // MI-058-C5: CDC 同步
         .link_up_i          (pma_link_up_axi),  // MI-058-C5 / P0-029: CDC 同步
         .reset_fsm_state_i  (pma_reset_fsm_state_sync),  // MI-058-C4 / P1-033
+        // MI-065-SEC: 导出 PCS_CTRL (bit0=tx_enable, bit1=rx_enable, 复位 0)
+        .pcs_ctrl_o         (pcs_ctrl_sw),
         .stats_csr_rd_en_o  (csr_stats_rd_en),
         .stats_csr_addr_o   (csr_stats_addr),
         .stats_csr_rd_data_i(csr_stats_rd_data),
@@ -894,8 +979,7 @@ module mac_10g_top (
     // 15. Interrupt Controller (via CSR sub-bus)
     //=====================================================================
     // MI-060-B / CRT-202: failsafe_combined (s_axi_aclk 域) 接入中断控制器
-    //   声明提前 (赋值在 wdt_timeout_axi 同步器之后, 第 15b 节)
-    logic failsafe_combined;
+    //   (声明在第 1b 节, 此处只做使用)
 
     logic [7:0] intr_sources;
 
@@ -1001,17 +1085,19 @@ module mac_10g_top (
     //=====================================================================
     // 17. Watchdog Heartbeat Monitor
     //=====================================================================
+    logic wdt_reset_req;   // MI-065-SEC: 看门狗复位请求 (xgmii_clk 域)
     wdt_hb_monitor #(
         .DEFAULT_TIMEOUT  (125000000),
         .DEFAULT_HB_THRESH(100)
     ) u_wdt_hb (
         .clk          (xgmii_clk),
         .rst_n        (xgmii_rst_n),
-        .heartbeat_i  (heartbeat_i),  // MI-060-B / CRT-202: 连接板级心跳 (原硬编码 1'b0 致看门狗永不触发)
+        .heartbeat_i  (heartbeat_sync),  // MI-065-SEC: 3-FF 同步后的板级心跳
         .timeout_i    (32'd125000000),
         .hb_thresh_i  (32'd1000000),
-        .ctrl_i       (2'b11),
+        .ctrl_i       (2'b11),           // S-002.1/2.3: 复位使能 & 心跳监测默认开
         .wdt_timeout_o(wdt_timeout_o),
+        .wdt_reset_o  (wdt_reset_req),   // MI-065-SEC: 看门狗复位请求 (门控数据面)
         .hb_warning_o (hb_warning_o),
         .hb_count_o   ()
     );
@@ -1026,8 +1112,22 @@ module mac_10g_top (
         .signal_out (wdt_timeout_axi)
     );
 
+    // MI-065-SEC: wdt_reset_req (xgmii_clk 域) → s_axi_aclk 域
+    logic wdt_reset_axi;
+    cdc_sync_2ff #(.N(1), .SYNC_STAGES(3)) u_sync_wdt_reset_axi (
+        .clk_dst    (s_axi_aclk),
+        .rst_n_dst  (s_axi_rst_n),
+        .signal_in  (wdt_reset_req),
+        .signal_out (wdt_reset_axi)
+    );
+
     // MI-060-B / CRT-202: failsafe_combined 赋值 (wdt_timeout_axi 同步后)
-    assign failsafe_combined = wdt_timeout_axi | thermal_shutdown_o | clk_lost_o | sec_fault_o;
+    // MI-065-SEC: 增加 wdt_reset_axi (真正的看门狗复位请求) 与 boot_fail_o (启动失败)
+    assign failsafe_combined = wdt_timeout_axi | wdt_reset_axi | thermal_shutdown_o |
+                               clk_lost_o | sec_fault_o | boot_fail_o;
+
+    // MI-065-SEC: 看门狗复位请求对外输出 (s_axi_aclk 域)
+    assign wdt_reset_o = wdt_reset_axi;
 
      //=====================================================================
     // 18. Thermal Protect (MI-050-C: throttle_o 连接至 clk_gate_ctrl)
@@ -1042,10 +1142,10 @@ module mac_10g_top (
     ) u_thermal (
         .clk          (s_axi_aclk),
         .rst_n        (s_axi_rst_n),
-        .temp_i       (temp_sensor_i),  // MI-060-B / CRT-202: 连接真实温度传感器 (原硬编码 16'd250=25°C 致热保护永不触发)
-        .thresh_high_i(16'd850),
-        .thresh_low_i (16'd700),
-        .thresh_crit_i(16'd1000),
+        .temp_i       (temp_stable),  // MI-065-SEC: 16-bit 总线稳定采样 (双拍一致才提交)
+        .thresh_high_i(16'd850),   // MI-065-SEC: 告警 85.0°C (规格)
+        .thresh_low_i (16'd950),   // MI-065-SEC: 严重 95.0°C → 降频 (throttle)
+        .thresh_crit_i(16'd1000),  // MI-065-SEC: 关断 100.0°C (保留)
         .ctrl_i       (4'b0111),
         .alarm_o      (thermal_alarm_o),
         .throttle_o   (thermal_throttle),  // MI-050-C: 连接至时钟门控
@@ -1105,14 +1205,17 @@ module mac_10g_top (
     sec_boot_protect u_sec_boot_protect (
         .clk              (s_axi_aclk),
         .rst_n            (s_axi_rst_n),
-        .cfg_done_i       (cfg_done_i),
-        .sec_boot_ok_i    (sec_boot_ok_i),
-        .tamper_detect_i  (tamper_detect_i),
-        .vccint_alarm_i   (vccint_alarm_i),
-        .vccaux_alarm_i   (vccaux_alarm_i),
+        // MI-065-SEC: 全部改用 3-FF 同步后的输入 (原直接接异步端口)
+        .cfg_done_i       (cfg_done_sync),
+        .sec_boot_ok_i    (sec_boot_ok_sync),
+        .tamper_detect_i  (tamper_detect_sync),
+        .vccint_alarm_i   (vccint_alarm_sync),
+        .vccaux_alarm_i   (vccaux_alarm_sync),
         .sec_unlock_wr_i  (sec_unlock_wr),
         .sec_unlock_data_i(sec_unlock_data),
         .boot_locked_o    (boot_locked_o),
+        .boot_fail_o      (boot_fail_o),        // MI-065-SEC
+        .pcs_lock_o       (pcs_lock_sec),       // MI-065-SEC: 锁 PCS/PMA
         .tamper_alarm_o   (tamper_alarm_o),
         .glitch_alarm_o   (glitch_alarm_o),
         .sec_fault_o      (sec_fault_o),
