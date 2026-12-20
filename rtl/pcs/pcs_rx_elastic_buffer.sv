@@ -18,7 +18,8 @@ module pcs_rx_elastic_buffer #(
 ) (
     input  logic        wr_clk,
     input  logic        rd_clk,
-    input  logic        rst_n,
+    input  logic        rst_n,       // 写侧复位 (pcs_clk 域)
+    input  logic        rd_rst_n,    // MI-065-CR: 读侧复位 (xgmii_clk 域), 不再跨域借用 pcs 复位
     input  logic [73:0] wr_data_i,
     input  logic        wr_valid_i,
     output logic [73:0] rd_data_o,
@@ -58,8 +59,8 @@ module pcs_rx_elastic_buffer #(
     end
 
     // ---- CDC sync (3-FF synchronizer) ----
-    always_ff @(posedge rd_clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always_ff @(posedge rd_clk or negedge rd_rst_n) begin
+        if (!rd_rst_n) begin
             wr_sync_1     <= '0;
             wr_sync_2     <= '0;
             wr_ptr_synced <= '0;
@@ -98,8 +99,8 @@ module pcs_rx_elastic_buffer #(
 
     logic ins_idle_d;   // ins_idle 打一拍, 供 SVA 对齐 rd_valid_o
 
-    always_ff @(posedge rd_clk or negedge rst_n) begin
-        if (!rst_n) begin
+    always_ff @(posedge rd_clk or negedge rd_rst_n) begin
+        if (!rd_rst_n) begin
             rd_ptr_bin <= '0;
             head_r     <= 74'd0;
             rd_data_o  <= 74'd0;
@@ -138,7 +139,7 @@ module pcs_rx_elastic_buffer #(
 `ifdef XSIM
     // SVA-EB-01: overflow_o and underflow_o are mutually exclusive
     property p_overflow_underflow_mutex;
-        @(posedge rd_clk) disable iff(!rst_n)
+        @(posedge rd_clk) disable iff(!rd_rst_n)
         !(overflow_o && underflow_o);
     endproperty
     a_overflow_underflow_mutex: assert property(p_overflow_underflow_mutex)
@@ -147,7 +148,7 @@ module pcs_rx_elastic_buffer #(
     // SVA-EB-02: rd_valid_o 与读指针推进一致
     //   正常读拍: 指针 +1; 插入 IDLE 拍: 指针不变 (不重复/不跳字)
     property p_valid_ptr_consistent;
-        @(posedge rd_clk) disable iff(!rst_n)
+        @(posedge rd_clk) disable iff(!rd_rst_n)
         rd_valid_o |-> (ins_idle_d ? (rd_ptr_bin == $past(rd_ptr_bin))
                                    : (rd_ptr_bin == $past(rd_ptr_bin) + 1'b1));
     endproperty
@@ -155,11 +156,11 @@ module pcs_rx_elastic_buffer #(
         else $error("SVA-EB-02 FAIL: rd_valid_o 与 rd_ptr 推进不一致");
 
     // COVER: overflow detected
-    cover_overflow: cover property(@(posedge rd_clk) disable iff(!rst_n)
+    cover_overflow: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
         overflow_o);
 
     // COVER: 读侧插入 IDLE (时钟差补偿生效)
-    cover_idle_insert: cover property(@(posedge rd_clk) disable iff(!rst_n)
+    cover_idle_insert: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
         ins_idle);
 `endif
 

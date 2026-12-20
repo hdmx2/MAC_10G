@@ -645,17 +645,20 @@ cdc_async_fifo(rx) ──(xgmii_clk→s_axi_aclk)──► axis_if_rx ──► 
 
 ## 4.1 10G 时钟域规划
 
-MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域（不含 GTY 内部恢复时钟）：
+MAC_10G 相比 MAC_1G 新增多个时钟域，用户逻辑可见时钟合计 6 个（不含 GTY 内部 CDR 恢复时钟）：
 
 | 时钟域 | 频率 | 周期 | 来源 | 用途 | 说明 |
 |--------|------|------|------|------|------|
 | **s_axi_aclk** | 100 MHz | 10.0 ns | PS/板载振荡器 | 管理接口（AXI-Lite CSR 读写、MDIO、中断） | 继承 1G 设计，频率不变 |
 | **xgmii_clk** | 156.25 MHz | 6.4 ns | 板载振荡器或 PLL | MAC 核心数据通路（TX/RX Engine、XGMII、VLAN、流控） | 1G 的 gtx_clk (125MHz) 升级，频率 = 10G ÷ 64-bit |
-| **pcs_clk** | 322.265625 MHz | 3.103 ns | GTH 参考时钟经 PLL | PCS/PMA 内部处理（64B/66B、Scrambler、Gearbox） | 10G 新增域，频率 = 10.3125G ÷ 32（Gearbox 32-bit 接口） |
+| **pcs_clk** | 322.265625 MHz | 3.103 ns | GT TXOUTCLK 经 BUFG_GT（DIV=1）派生 | PCS/PMA 内部处理（64B/66B、Scrambler、Gearbox） | 10G 新增域，频率 = 10.3125G ÷ 32（Gearbox 32-bit 接口） |
+| **rxusrclk2** | 322.265625 MHz | 3.103 ns | GT RXOUTCLK 经 BUFG_GT（DIV=1）派生 | GT RX 用户时钟（已引出，当前未作 PCS 工作时钟） | MI-065-CR 新增；RX 侧 ppm 差由 GT 内部 RX buffer 吸收 |
 | **ref_clk** | 156.25 MHz | 6.4 ns | 专用晶振 | GTH Quad 参考时钟输入 | 用于 SerDes PLL 锁定，±100ppm 精度要求 |
 | **gty_cdr_clk** | — | — | GTY CDR 恢复 | GTY RX CDR 从串行数据恢复的时钟 | 内部使用，用户逻辑不可见但 CDC 策略应关注 |
 
-> **注意**：xgmii_clk 和 ref_clk 虽然频率相同（156.25MHz），但来自不同时钟源（xgmii_clk 来自 PLL/振荡器，ref_clk 来自专用晶振），必须视为独立时钟域。此外，GTY CDR 恢复时钟（gty_cdr_clk）虽由 GTY 内部管理，但在 CDC 策略评估中应予以关注。综上，用户逻辑可见时钟域至少 5 个（s_axi_aclk / xgmii_clk / pcs_clk / ref_clk / gty_cdr_clk），CDC 矩阵已覆盖所有域对。
+> **注意**：xgmii_clk 和 ref_clk 虽然频率相同（156.25MHz），但来自不同时钟源（xgmii_clk 来自 PLL/振荡器，ref_clk 来自专用晶振），必须视为独立时钟域。此外，GTY CDR 恢复时钟（gty_cdr_clk）虽由 GTY 内部管理，但在 CDC 策略评估中应予以关注。
+>
+> **MI-065-CR 实际域数**：PCS 域时钟不再取板级 `pcs_clk`，而由 GT `TXOUTCLK`（TXOUTCLKSEL=TXOUTCLKPMA）经 `BUFG_GT`（DIV=1）产生 `txusrclk2` = 322.265625 MHz，并同时作为 PCS 工作时钟；`RXOUTCLK` 经第二个 `BUFG_GT` 产生 `rxusrclk2`（已引出，本批未作为工作时钟）。因此综合/实现阶段真实时钟为：`s_axi_aclk` / `xgmii_clk` / `txusrclk2`(=pcs 域) / `rxusrclk2` / `gt_refclk` / `gty_cdr_clk`（内部）共 6 个；`pcs_clk` 端口仅用于 XSIM 仿真分支。
 
 ## 4.2 时钟域架构图
 
