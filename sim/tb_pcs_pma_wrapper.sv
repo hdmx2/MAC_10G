@@ -68,7 +68,11 @@ module tb_pcs_pma_wrapper;
         .txuserrdy_o(txuserrdy), .rxuserrdy_o(rxuserrdy),
         .pcs_ready_o(pcs_ready), .block_lock_o(block_lock),
         .hi_ber_o(hi_ber), .rx_lol_o(rx_lol),
-        .loopback_i(loopback)
+        .loopback_i(loopback),
+        // 0011: 控制面默认全 0
+        .bypass_scrambler_i(1'b0), .bypass_descrambler_i(1'b0),
+        .force_hi_ber_i(1'b0), .pcs_soft_reset_i(1'b0), .pma_soft_reset_i(1'b0),
+        .tx_disable_i(1'b0), .rx_disable_i(1'b0)
     );
 
     // Clock generation
