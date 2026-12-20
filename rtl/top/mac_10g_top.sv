@@ -299,6 +299,12 @@ module mac_10g_top (
     //   失效保护生效时硬件强制关闭数据面 (不只拉引脚); 跨域用 2-FF 同步。
     //=====================================================================
     logic [31:0] pcs_ctrl_sw;          // CSR PCS_CTRL (0x000)
+    logic [31:0] pma_ctrl_sw;          // CSR PMA_CTRL (0x100)  — 0011
+    // 0011: 自清控制位单拍脉冲 (s_axi 域) → pcs_clk 域
+    logic        pcs_sw_reset_axi, pma_soft_reset_axi;
+    logic        pcs_sw_reset_pcs, pma_soft_reset_pcs;
+    logic [5:0]  pcs_ctrl_lvl, pcs_ctrl_pcs;
+    logic [1:0]  pma_dis_pcs;          // {rx_disable, tx_disable}
     logic        failsafe_combined;    // 综合失效保护 (s_axi_aclk 域, 赋值见第 17 节)
     logic        pcs_lock_sec;         // sec_boot_protect 的 PCS 锁定请求 (s_axi 域)
     logic        pcs_lock_pcs;         // 同步到 pcs_clk 域
@@ -328,6 +334,49 @@ module mac_10g_top (
     );
 
     assign pcs_rst_n_eff = pcs_rst_n & ~pcs_lock_pcs;
+
+    //=====================================================================
+    // 0011: PCS/PMA 控制面 CDC (s_axi_aclk → pcs_clk)
+    //   PCS_CTRL[7:6]=loopback_mode, [4]=force_hi_ber,
+    //   [3]=bypass_gearbox(保留, 无旁路通道), [2]=bypass_descrambler,
+    //   [1]=bypass_scrambler; 自清位 [5] 走单拍脉冲同步
+    //   PMA_CTRL[4:3]={rx_disable,tx_disable} 电平; [0] 走单拍脉冲同步
+    //   准静态电平信号用 3-FF 同步, 脉冲用 cdc_pulse_sync (toggle+边沿)
+    //=====================================================================
+    assign pcs_ctrl_lvl = {pcs_ctrl_sw[7:6], pcs_ctrl_sw[4], pcs_ctrl_sw[3],
+                           pcs_ctrl_sw[2], pcs_ctrl_sw[1]};
+
+    cdc_sync_2ff #(.N(6), .SYNC_STAGES(3)) u_sync_pcs_ctrl_pcs (
+        .clk_dst    (pcs_clk_int),
+        .rst_n_dst  (pcs_rst_n),
+        .signal_in  (pcs_ctrl_lvl),
+        .signal_out (pcs_ctrl_pcs)
+    );
+
+    cdc_sync_2ff #(.N(2), .SYNC_STAGES(3)) u_sync_pma_dis_pcs (
+        .clk_dst    (pcs_clk_int),
+        .rst_n_dst  (pcs_rst_n),
+        .signal_in  (pma_ctrl_sw[4:3]),
+        .signal_out (pma_dis_pcs)
+    );
+
+    cdc_pulse_sync u_sync_pcs_sw_reset (
+        .src_clk   (s_axi_aclk),
+        .src_rst_n (s_axi_rst_n),
+        .pulse_in  (pcs_sw_reset_axi),
+        .dst_clk   (pcs_clk_int),
+        .dst_rst_n (pcs_rst_n),
+        .pulse_out (pcs_sw_reset_pcs)
+    );
+
+    cdc_pulse_sync u_sync_pma_soft_reset (
+        .src_clk   (s_axi_aclk),
+        .src_rst_n (s_axi_rst_n),
+        .pulse_in  (pma_soft_reset_axi),
+        .dst_clk   (pcs_clk_int),
+        .dst_rst_n (pcs_rst_n),
+        .pulse_out (pma_soft_reset_pcs)
+    );
 
     //=====================================================================
     // 2. TX AXI-Stream Interface (s_axi_aclk → xgmii_clk CDC)
@@ -676,7 +725,15 @@ module mac_10g_top (
         .rx_block_invalid_o(pcs_rx_block_invalid),  // MI-056 (P0-019)
         .pcs_ready_o       (pcs_ready),
         .fsm_state_o       (pma_reset_fsm_state),   // MI-065-CR: 真实 FSM 状态 (原取重复实例)
-        .loopback_i        (2'b00),
+        // 0011: 环回与控制面来自 CSR (PCS_CTRL/PMA_CTRL), 复位值 0 → 默认正常模式
+        .loopback_i            (pcs_ctrl_pcs[5:4]),
+        .bypass_scrambler_i    (pcs_ctrl_pcs[1]),
+        .bypass_descrambler_i  (pcs_ctrl_pcs[2]),
+        .force_hi_ber_i        (pcs_ctrl_pcs[0]),
+        .pcs_soft_reset_i      (pcs_sw_reset_pcs),
+        .pma_soft_reset_i      (pma_soft_reset_pcs),
+        .tx_disable_i          (pma_dis_pcs[0]),
+        .rx_disable_i          (pma_dis_pcs[1]),
 
         // MI-052-E: GTY serial 端口连接
         .gty_txp_o         (gty_txp),
@@ -938,6 +995,10 @@ module mac_10g_top (
         .reset_fsm_state_i  (pma_reset_fsm_state_sync),  // MI-058-C4 / P1-033
         // MI-065-SEC: 导出 PCS_CTRL (bit0=tx_enable, bit1=rx_enable, 复位 0)
         .pcs_ctrl_o         (pcs_ctrl_sw),
+        // 0011: PMA_CTRL + 自清脉冲导出 (接通 PCS/PMA 控制面)
+        .pma_ctrl_o         (pma_ctrl_sw),
+        .pcs_sw_reset_o     (pcs_sw_reset_axi),
+        .pma_soft_reset_o   (pma_soft_reset_axi),
         .stats_csr_rd_en_o  (csr_stats_rd_en),
         .stats_csr_addr_o   (csr_stats_addr),
         .stats_csr_rd_data_i(csr_stats_rd_data),
