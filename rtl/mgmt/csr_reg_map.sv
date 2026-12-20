@@ -73,7 +73,10 @@ module csr_reg_map (
     // MI-064: 安全状态可观测输入 (只读, 0x610-0x617)
     input  logic [31:0]  sec_status_i,
     input  logic         sec_access_denied_i,
-    input  logic         mdio_wr_denied_i
+    input  logic         mdio_wr_denied_i,
+    // 0016: 802.1Q VLAN 配置 (0x640/0x644), 供顶层 CDC 同步至 xgmii_clk
+    output logic [2:0]   vlan_ctrl_o,         // {passthru_en, rx_strip_en, tx_insert_en}
+    output logic [15:0]  vlan_tci_o           // {PCP[2:0], DEI, VID[11:0]}
 );
 
     //===================================================================
@@ -243,6 +246,31 @@ module csr_reg_map (
     assign hash_table_o   = {hash_table_high_reg,     hash_table_low_reg};
 
     //===================================================================
+    // 0016: VLAN 配置寄存器 (DD §5.2 / 寄存器图 0x640-0x647)
+    //   0x640 VLAN_CONTROL: bit0=tx_insert_en, bit1=rx_strip_en, bit2=passthru_en
+    //   0x644 VLAN_TCI    : [15:0] = {PCP[2:0], DEI, VID[11:0]}
+    //   复位值 0 → VLAN 功能默认关闭, 收发行为与未启用一致
+    //===================================================================
+    logic [2:0]  vlan_ctrl_reg;
+    logic [15:0] vlan_tci_reg;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            vlan_ctrl_reg <= 3'b000;
+            vlan_tci_reg  <= 16'h0;
+        end else if (in_mac && bus_wr_en) begin
+            case (bus_addr[7:2])
+                6'h10: vlan_ctrl_reg <= bus_wr_data[2:0];    // 0x640
+                6'h11: vlan_tci_reg  <= bus_wr_data[15:0];   // 0x644
+                default: ;
+            endcase
+        end
+    end
+
+    assign vlan_ctrl_o = vlan_ctrl_reg;
+    assign vlan_tci_o  = vlan_tci_reg;
+
+    //===================================================================
     // MI-067: STATS_CTRL (0x660, R/W, 自清)
     //   HLD §7.5.2 已定义该寄存器 (bit0=snapshot, bit1=clear), 本批实现并扩展:
     //     bit0 SNAPSHOT : 触发一次统计快照 (MAC 域 stats_block + 统计库传输)
@@ -380,6 +408,9 @@ module csr_reg_map (
                     6'd3: bus_rd_data = hash_table_high_reg;
                     6'd4: bus_rd_data = sec_status_i;
                     6'd5: bus_rd_data = {30'h0, mdio_wr_denied_i, sec_access_denied_i};
+                    // 0016: VLAN_CONTROL / VLAN_TCI
+                    6'h10: bus_rd_data = {29'h0, vlan_ctrl_reg};
+                    6'h11: bus_rd_data = {16'h0, vlan_tci_reg};
                     // MI-067: 0x660 STATS_CTRL 为自清写寄存器, 读回 0
                     6'h18: bus_rd_data = 32'h0;
                     default: bus_rd_data = 32'h0;
