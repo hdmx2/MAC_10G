@@ -13,6 +13,15 @@ package mac_10g_pkg;
     localparam logic [31:0] CRC32_INIT = 32'hFFFFFFFF;
 
     //=========================================================================
+    // 0015: 数据面公共常量 — 单一来源 (原分散在 top/rx_engine/crc32_chk)
+    //   数值与既有实现保持一致, 不得在此处改变语义
+    //=========================================================================
+    localparam int XGMII_DATA_W      = 64;     // XGMII 数据位宽 (8 字节)
+    localparam int XGMII_CTRL_W      = 8;      // XGMII 控制位宽 (1 bit/lane)
+    localparam int TX_CDC_FIFO_DEPTH = 8192;   // MAC→PCS TX CDC 深度 (73bit 条目)
+    localparam int RX_CDC_FIFO_DEPTH = 16384;  // PCS→MAC RX CDC 深度 (73bit 条目)
+
+    //=========================================================================
     // XGMII 控制码 (IEEE 802.3 Clause 46, txc bit0 = lane0)
     //   txc[i]=1 表示 lane i 为控制字符, 数据字节为 8'h00 时表示纯数据
     //=========================================================================
