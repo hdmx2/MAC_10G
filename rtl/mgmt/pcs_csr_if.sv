@@ -1,5 +1,7 @@
 `timescale 1ns / 1ps
 //==============================================================================
+// OBSOLETE (0015): 顶层未例化（真实 CSR 路径为 csr_reg_map），仅自身 TB 使用；
+//   已从综合/回归清单移除，文件保留仅作参考，勿新增引用。
 // pcs_csr_if — PCS/PMA CSR Register Aggregation (AXI4-Lite Slave)
 // WBS-4-C.1  |  Phase 4 Batch 3  |  GREEN — Full Implementation
 //

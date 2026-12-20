@@ -20,11 +20,11 @@
 import mac_10g_pkg::*;
 
 module rx_engine_10g #(
-    parameter int DATA_WIDTH        = 64,
+    parameter int DATA_WIDTH        = mac_10g_pkg::XGMII_DATA_W,
     parameter int MIN_FRAME_LEN     = 64,
     // MI-061-B3 / CRT-201: 残差魔数修正 0x6904BB59→0xC704DD7B (= pkg CRC32_MAGIC)
     //   独立参考实现证实: M + FCS(大端补码序) 残差恒为 0xC704DD7B
-    parameter int CRC_MAGIC         = 32'hC704DD7B
+    parameter int CRC_MAGIC         = mac_10g_pkg::CRC32_MAGIC  // 0015: 统一取 pkg 魔数
 ) (
     input  logic                     clk,
     input  logic                     rst_n,

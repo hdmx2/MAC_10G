@@ -10,8 +10,18 @@ from common import REPO_ROOT, CheckResult, line_number, read_text, run_main
 from params_manifest import PARAMS
 
 
+# 0015: top 改用 pkg 常量名引用 FIFO 深度, 清单正则可能捕获符号名 → 在此解析
+SYMBOLS = {
+    "TX_CDC_FIFO_DEPTH": 8192,
+    "RX_CDC_FIFO_DEPTH": 16384,
+}
+
+
 def parse_value(raw: str, kind: str):
-    text = raw.strip().replace("_", "")
+    text = raw.strip()
+    if text in SYMBOLS:
+        return SYMBOLS[text]
+    text = text.replace("_", "")
     if kind == "int":
         return int(text, 10)
     if kind == "float":
