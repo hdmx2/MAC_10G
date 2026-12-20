@@ -89,9 +89,12 @@ module axis_if_rx #(
     underflow_check: assert property (no_underflow);
 
     // tkeep连续性: valid 时 tkeep 不全 0
+    // MI-065-DP: 允许 tlast=1 且 tkeep=0 的空尾拍 —
+    //   rx_engine 在 ST_CHECK/ST_DROP 输出空 last beat 标记帧边界/整帧丢弃,
+    //   原断言会把这个合法尾拍误判为协议违例。
     property tkeep_non_zero_on_valid;
         @(posedge clk) disable iff (!rst_n)
-        m_axis_tvalid |-> m_axis_tkeep != '0;
+        (m_axis_tvalid && !m_axis_tlast) |-> m_axis_tkeep != '0;
     endproperty
     tkeep_check: assert property (tkeep_non_zero_on_valid);
 
@@ -101,5 +104,17 @@ module axis_if_rx #(
         fifo_rd_en |-> !fifo_empty;
     endproperty
     pop_check: assert property (pop_only_when_not_empty);
+
+`ifdef XSIM
+    // MI-065-DP: rd_en |=> rd_data == 期望字
+    //   FIFO 已改为真正 show-ahead + post-pop empty, 弹出后一拍输出寄存器
+    //   必须等于弹出时 FIFO 给出的期望字; 违反即为重复字/跳字。
+    property p_pop_data_expected;
+        @(posedge clk) disable iff (!rst_n)
+        fifo_rd_en |=> (data_r == $past(fifo_rd_data));
+    endproperty
+    pop_data_expected_check: assert property (p_pop_data_expected)
+        else $error("[axis_if_rx] rd_en |=> rd_data == 期望字 失配 (重复/跳字)");
+`endif
 
 endmodule
