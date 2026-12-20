@@ -282,7 +282,10 @@ module mac_core_10g #(
 
     // MI-058-C3 / P1-024: addr_filter pass_o 门控 RX AXI-Stream tvalid
     //   地址不匹配帧 (pass=0) 不输出到下游, promiscuous 模式下 addr_pass 恒 1
-    assign axis_tvalid_o = rx_eng_tvalid & addr_pass;
+    // R3: 帧尾空拍 (tlast=1, tkeep=0) 不能被 addr_pass 吞掉 — 帧结束拍
+    //   (rx_engine ST_CHECK / ST_DROP) 的 pass_o 已在最后一拍数据后被清零,
+    //   若仍按 addr_pass 门控会丢失 tlast, 使下游看不到帧边界。
+    assign axis_tvalid_o = rx_eng_tvalid & (addr_pass | axis_tlast_o);
 
     //=====================================================================
     // 5. CRC32 Checker — verifies FCS on RX data stream (parallel)

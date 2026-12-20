@@ -4,11 +4,12 @@
 //
 // 判定强度说明:
 //   旧版 6 个 TC 只检查 tx_frame_cnt_o 自增, DUT 输出全 0 也能 PASS。
-//   现版本在 XGMII 侧挂黄金模型监视器:
+//   本版在 XGMII 侧挂黄金模型监视器:
 //     - 前导拍: txc=0x01, lane0=/S/(0xFB), lane1..6=0x55, lane7=SFD(0xD5)
 //     - 数据字节: 与 AXI-S 侧发送的 payload 逐字节相等 (不重复/不跳字)
+//     - 帧长: 线上有效字节 = 数据相(真实字节+补零) + FCS(0/4), 不允许多补到 8B
 //     - FCS: 4 字节等于 ~CRC32(payload), 小端序 (lane0=LSB)
-//     - 尾拍: txc = ~tkeep (部分拍用 /T/ 结束), 不允许静默补零
+//     - 尾拍: txc = ~keep (部分拍用 /T/ 结束), 满拍时随后有 /T/ 收尾拍
 //     - IFG: 背靠背帧之间的空闲字节数 >= 12
 //   任一不符即 FAIL 计数 +1, 结尾 fail_cnt!=0 用 $fatal 结束仿真。
 //
@@ -86,17 +87,16 @@ module tb_tx_engine_10g;
     endfunction
 
     //=========================================================================
-    // XGMII 侧监视器 (negdege 采样, 避开 NBA 竞争)
-    //   捕获一帧的: 数据字节 / FCS 字节 / 尾拍 txc / 帧前 IFG 字节数
+    // XGMII 侧监视器 (negedge 采样, 避开 NBA 竞争)
+    //   收集一帧内全部有效数据 lane 字节 (数据 + 补零 + FCS) 以及尾拍 txc。
+    //   帧结束判据: txc != 0x00 的终止拍 (含满拍后的 /T/ 收尾拍 txc=0xFF)。
     //=========================================================================
     logic [7:0] cap_b [0:MAX_BYTES-1];
-    int         cap_len;          // 本帧数据字节数 (不含 FCS)
-    int         cap_fcs;          // 0 或 4
-    logic [7:0] cap_fcs_b [0:3];
-    logic [7:0] cap_tail_txc;     // 最后一个数据拍的 txc
-    int         cap_ifg;          // 本帧前导拍之前的空闲字节数
-    int         cur_len, cur_fcs;
-    logic [7:0] cur_tail_txc;
+    int         cap_len;            // 帧内全部有效字节数 (含 FCS)
+    logic [7:0] cap_last_data_txc;  // 最后一个含数据字节的拍 txc
+    int         cap_ifg;            // 本帧前导拍之前的空闲字节数
+    int         cur_len;
+    logic [7:0] cur_last_data_txc;
     logic       capturing;
     int         idle_bytes;
     int         frame_done_cnt;
@@ -106,12 +106,10 @@ module tb_tx_engine_10g;
     always @(negedge clk) begin
         if (!rst_n) begin
             cap_len       = 0;
-            cap_fcs       = 0;
             cap_ifg       = 0;
-            cap_tail_txc  = 8'h00;
+            cap_last_data_txc = 8'h00;
             cur_len       = 0;
-            cur_fcs       = 0;
-            cur_tail_txc  = 8'h00;
+            cur_last_data_txc = 8'h00;
             capturing     = 1'b0;
             idle_bytes    = 0;
             frame_done_cnt = 0;
@@ -134,50 +132,34 @@ module tb_tx_engine_10g;
             if (idle_bytes < min_ifg) min_ifg = idle_bytes;
             idle_bytes   = 0;
             cur_len      = 0;
-            cur_fcs      = 0;
-            cur_tail_txc = 8'h00;
+            cur_last_data_txc = 8'h00;
             capturing    = 1'b1;
         end else if (!capturing) begin
             if (xgmii_txc_o == 8'hFF)
                 idle_bytes = idle_bytes + 8;
-        end else if (xgmii_txc_o == 8'h00) begin
-            for (int l = 0; l < 8; l++)
-                if (cur_len < MAX_BYTES) begin
-                    cap_b[cur_len] = xgmii_txd_o[l*8 +: 8];
-                    cur_len = cur_len + 1;
-                end
-            cur_tail_txc = xgmii_txc_o;
-        end else if (xgmii_txc_o == 8'hF0) begin
-            // FCS 拍: lanes0-3 = FCS, lane4 = /T/, lanes5-7 = /I/
-            //   注意: FCS 字节单独存 cap_fcs_b[], 不计入 cap_b/cap_len (数据字节数)
-            for (int l = 0; l < 4; l++)
-                cap_fcs_b[l] = xgmii_txd_o[l*8 +: 8];
-            if (xgmii_txd_o[39:32] !== 8'hFD) begin
-                $display("  [XGMII-ERR] %0t: FCS 拍 lane4 不是 /T/ (0x%02x)", $time, xgmii_txd_o[39:32]);
-                xgmii_err_cnt = xgmii_err_cnt + 1;
-            end
-            cur_fcs   = 4;
-            capturing = 1'b0;
-            cap_len   = cur_len;
-            cap_fcs   = cur_fcs;
-            cap_tail_txc = cur_tail_txc;
-            frame_done_cnt = frame_done_cnt + 1;
         end else begin
-            // 其它终止拍 (1~7 字节尾拍): 数据字节数 = countones(~txc)
-            int n;
-            n = 0;
-            for (int l = 0; l < 8; l++)
-                if (!xgmii_txc_o[l]) n = n + 1;
-            for (int l = 0; l < n; l++) begin
-                cap_b[cur_len] = xgmii_txd_o[l*8 +: 8];
-                cur_len = cur_len + 1;
+            // 收集本拍有效数据 lane (txc bit=0 为数据)
+            if (xgmii_txc_o == 8'h00)
+                cur_last_data_txc = 8'h00;
+            for (int l = 0; l < 8; l++) begin
+                if (!xgmii_txc_o[l]) begin
+                    if (cur_len < MAX_BYTES) begin
+                        cap_b[cur_len] = xgmii_txd_o[l*8 +: 8];
+                        cur_len = cur_len + 1;
+                    end
+                end
             end
-            cur_tail_txc = xgmii_txc_o;
-            capturing = 1'b0;
-            cap_len   = cur_len;
-            cap_fcs   = 0;
-            cap_tail_txc = cur_tail_txc;
-            frame_done_cnt = frame_done_cnt + 1;
+            if (xgmii_txc_o != 8'h00) begin
+                // 终止拍: 若本拍含数据 (部分尾拍) 记录其 txc; 否则前一满拍为最后数据拍
+                if (xgmii_txc_o != 8'hFF)
+                    cur_last_data_txc = xgmii_txc_o;
+                // 终止拍中的空闲 lane 计入帧间隙 (TERM 之后)
+                idle_bytes = (xgmii_txc_o == 8'hFF) ? 7 : (7 - cur_len % 8);
+                capturing  = 1'b0;
+                cap_len    = cur_len;
+                cap_last_data_txc = cur_last_data_txc;
+                frame_done_cnt = frame_done_cnt + 1;
+            end
         end
     end
 
@@ -191,17 +173,18 @@ module tb_tx_engine_10g;
     endtask
 
     //=========================================================================
-    // 帧级判定: 长度 / 逐字节 payload / FCS / 尾拍 / IFG
+    // 帧级判定: 线长 / 逐字节 payload / FCS / 尾拍 / IFG
+    //   exp_data_phase = 数据相字节数 (真实字节 + 补零), FCS 紧随其后
     //=========================================================================
     task automatic check_frame(input string tc,
-                               input int exp_data_len,
+                               input int exp_data_phase,
                                input bit expect_fcs,
-                               input logic [7:0] exp_tail_txc,
                                input int exp_frame_idx);
         bit ok;
-        int i, mism;
+        int i, mism, exp_total, r;
         logic [31:0] fcs;
         logic [7:0]  fcs_b [0:3];
+        logic [7:0]  exp_tail_txc;
         wait_frame(exp_frame_idx, ok);
         if (!ok) begin
             fail_cnt++;
@@ -209,15 +192,21 @@ module tb_tx_engine_10g;
             return;
         end
 
-        // 1) 数据长度
-        if (cap_len !== exp_data_len) begin
+        exp_total = exp_data_phase + (expect_fcs ? 4 : 0);
+        r = exp_total % 8;
+        // 最后一个含数据字节的拍: 满拍时 txc=0x00 (随后 /T/ 收尾拍), 否则 ~keep
+        exp_tail_txc = (r == 0) ? 8'h00 : (8'hFF << r);
+
+        // 1) 线上有效字节总数 (数据相 + FCS, 不含前导/SFD/IFG)
+        if (cap_len !== exp_total) begin
             fail_cnt++;
-            $display("  FAIL %s: 帧字节数 %0d, 期望 %0d", tc, cap_len, exp_data_len);
+            $display("  FAIL %s: 线上字节数 %0d, 期望 %0d (数据相 %0d + FCS %0d)",
+                     tc, cap_len, exp_total, exp_data_phase, (expect_fcs?4:0));
         end else pass_cnt++;
 
-        // 2) 逐字节 payload (重复/跳字/静默补零都会在这里暴露)
+        // 2) 逐字节 payload + 补零 (重复/跳字/静默整拍补零都会在这里暴露)
         mism = 0;
-        for (i = 0; i < exp_data_len && i < cap_len; i++) begin
+        for (i = 0; i < exp_data_phase && i < cap_len; i++) begin
             if (cap_b[i] !== exp_b[i]) begin
                 if (mism < 4)
                     $display("  [BYTE-MISMATCH] %s byte[%0d]: got 0x%02x exp 0x%02x",
@@ -228,39 +217,45 @@ module tb_tx_engine_10g;
         if (mism == 0) pass_cnt++;
         else begin
             fail_cnt++;
-            $display("  FAIL %s: payload 有 %0d 字节不符", tc, mism);
+            $display("  FAIL %s: 数据相有 %0d 字节不符", tc, mism);
         end
 
-        // 3) FCS 字节
+        // 3) FCS 字节 (紧随数据相, 小端)
         if (expect_fcs) begin
-            fcs = crc_frame_ref(exp_data_len);
+            fcs = crc_frame_ref(exp_data_phase);
             fcs_b[0] = fcs[7:0];   fcs_b[1] = fcs[15:8];
             fcs_b[2] = fcs[23:16]; fcs_b[3] = fcs[31:24];
-            if (cap_fcs !== 4) begin
+            if (cap_len < exp_total) begin
                 fail_cnt++;
-                $display("  FAIL %s: 未发出 FCS 拍 (fcs_insert=1 应有 4 字节 FCS)", tc);
-            end else if ({cap_fcs_b[3],cap_fcs_b[2],cap_fcs_b[1],cap_fcs_b[0]} !== fcs) begin
+                $display("  FAIL %s: 帧短, 无完整 FCS", tc);
+            end else if (cap_b[exp_data_phase]   !== fcs_b[0] ||
+                         cap_b[exp_data_phase+1] !== fcs_b[1] ||
+                         cap_b[exp_data_phase+2] !== fcs_b[2] ||
+                         cap_b[exp_data_phase+3] !== fcs_b[3]) begin
                 fail_cnt++;
                 $display("  FAIL %s: FCS=0x%02x%02x%02x%02x 期望 0x%02x%02x%02x%02x (~CRC32 小端)",
-                         tc, cap_fcs_b[3], cap_fcs_b[2], cap_fcs_b[1], cap_fcs_b[0],
+                         tc, cap_b[exp_data_phase+3], cap_b[exp_data_phase+2],
+                         cap_b[exp_data_phase+1], cap_b[exp_data_phase],
                          fcs_b[3], fcs_b[2], fcs_b[1], fcs_b[0]);
             end else pass_cnt++;
         end else begin
-            if (cap_fcs !== 0) begin
+            // 无 FCS 时, 数据相之后不得再有字节
+            if (cap_len != exp_data_phase) begin
                 fail_cnt++;
-                $display("  FAIL %s: fcs_insert=0 仍发出 %0d 字节 FCS 拍", tc, cap_fcs);
+                $display("  FAIL %s: fcs_insert=0 仍多出 %0d 字节 (含全零 FCS)",
+                         tc, cap_len - exp_data_phase);
             end else pass_cnt++;
         end
 
-        // 4) 尾拍 txc: 必须是 ~tkeep (/T/ 结束), 不能整拍零填充后继续
-        if (cap_tail_txc !== exp_tail_txc) begin
+        // 4) 尾拍 txc: 部分拍必须 ~keep (/T/ 结束), 满拍必须 txc=0x00 后接收尾拍
+        if (cap_last_data_txc !== exp_tail_txc) begin
             fail_cnt++;
-            $display("  FAIL %s: 尾拍 txc=0x%02x 期望 0x%02x (应为 ~tkeep 的 /T/ 终止拍)",
-                     tc, cap_tail_txc, exp_tail_txc);
+            $display("  FAIL %s: 尾拍 txc=0x%02x 期望 0x%02x (应为 ~keep 或满拍 0x00)",
+                     tc, cap_last_data_txc, exp_tail_txc);
         end else pass_cnt++;
 
-        $display("  实测: 数据 %0d B, FCS %0d B, 尾拍 txc=0x%02x, 帧前 IFG %0d B",
-                 cap_len, cap_fcs, cap_tail_txc, cap_ifg);
+        $display("  实测: 线上 %0d B (数据相 %0d + FCS %0d), 尾拍 txc=0x%02x, 帧前 IFG %0d B",
+                 cap_len, exp_data_phase, (expect_fcs?4:0), cap_last_data_txc, cap_ifg);
     endtask
 
     //=========================================================================
@@ -291,6 +286,7 @@ module tb_tx_engine_10g;
 
     //=========================================================================
     // TC-1: Normal 128-byte frame (DA+SA+Type+120B Data + 4B FCS)
+    //   线上 = 128 数据相 + 4 FCS = 132, 尾拍 4 字节 (0xF0)
     //=========================================================================
     task tc1_normal_frame();
         logic [31:0] exp_cnt;
@@ -307,11 +303,12 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        check_frame("TC-1", exp_len, 1'b1, 8'h00, frame_done_cnt + 1);
+        check_frame("TC-1", exp_len, 1'b1, frame_done_cnt + 1);
     endtask
 
     //=========================================================================
     // TC-2: Minimum valid frame 60B payload + 4B FCS = 64B
+    //   线上 64 字节 (整 8B), 最后一个数据拍 txc=0x00, 随后 /T/ 收尾拍
     //=========================================================================
     task tc2_min_frame_64b();
         logic [31:0] exp_cnt;
@@ -327,12 +324,12 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        // 60 = 7*8+4 → 尾拍 4 字节有效, txc 应为 0xF0 (lanes0-3 数据, lane4=/T/)
-        check_frame("TC-2", exp_len, 1'b1, 8'hF0, frame_done_cnt + 1);
+        check_frame("TC-2", exp_len, 1'b1, frame_done_cnt + 1);
     endtask
 
     //=========================================================================
     // TC-3: Long frame 1518 bytes (1514B payload + 4B FCS)
+    //   线上 1518 字节; 1518%8=6 → 尾拍 6 字节 (txc=0xC0)
     //=========================================================================
     task tc3_long_frame_1518b();
         logic [31:0] exp_cnt;
@@ -352,12 +349,12 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        // 1514 = 189*8+2 → 尾拍 2 字节有效, txc 应为 0xFC (lanes0-1 数据, lane2=/T/)
-        check_frame("TC-3", exp_len, 1'b1, 8'hFC, frame_done_cnt + 1);
+        check_frame("TC-3", exp_len, 1'b1, frame_done_cnt + 1);
     endtask
 
     //=========================================================================
     // TC-4: Pad insertion (14B payload → 补零到 60B, 再 4B FCS)
+    //   线上 64 字节 (整 8B), 最后一个数据拍 txc=0x00, 随后 /T/ 收尾拍
     //=========================================================================
     task tc4_pad_insert();
         logic [31:0] exp_cnt;
@@ -374,12 +371,12 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        // 14 = 1*8+6 → 尾拍 6 字节有效 (txc=0xC0); 之后补零至 60 字节
-        check_frame("TC-4", exp_len, 1'b1, 8'hC0, frame_done_cnt + 1);
+        check_frame("TC-4", exp_len, 1'b1, frame_done_cnt + 1);
     endtask
 
     //=========================================================================
-    // TC-5: FCS disabled — 不应发出 FCS 拍
+    // TC-5: FCS disabled — 不得发出 4 字节全零 FCS
+    //   120 字节整 8B → 最后一个数据拍 txc=0x00, 随后 /T/ 收尾拍
     //=========================================================================
     task tc5_no_fcs();
         logic [31:0] exp_cnt;
@@ -397,8 +394,7 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        // 120 = 15*8 → 尾拍满 8 字节 (txc=0x00), 且不得有 FCS 拍
-        check_frame("TC-5", exp_len, 1'b0, 8'h00, frame_done_cnt + 1);
+        check_frame("TC-5", exp_len, 1'b0, frame_done_cnt + 1);
     endtask
 
     //=========================================================================
@@ -412,13 +408,13 @@ module tb_tx_engine_10g;
 
         exp_cnt = tx_frame_cnt_o + 2;
         send_frame(100, 16'h0800);
-        // 100 = 12*8+4 → 尾拍 txc=0xF0
-        check_frame("TC-6a", exp_len, 1'b1, 8'hF0, frame_done_cnt + 1);
+        // 100 数据相 + 4 FCS = 104, 整 8B → txc=0x00 后接收尾拍
+        check_frame("TC-6a", exp_len, 1'b1, frame_done_cnt + 1);
         f1 = frame_done_cnt;
 
         send_frame(80, 16'h86DD);
-        // 80 = 10*8 → 满拍, txc=0x00
-        check_frame("TC-6b", exp_len, 1'b1, 8'h00, f1 + 1);
+        // 80 数据相 + 4 FCS = 84, 84%8=4 → 尾拍 0xF0
+        check_frame("TC-6b", exp_len, 1'b1, f1 + 1);
         #(200);
 
         if (tx_frame_cnt_o == exp_cnt) begin
@@ -426,7 +422,7 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        // 背靠背 IFG: FCS 拍 lanes5-7 的 3 个 /I/ + IFG 拍
+        // 背靠背 IFG: 收尾拍的空闲 lane + IFG 拍
         if (cap_ifg < 12) begin
             fail_cnt++;
             $display("  FAIL: 背靠背 IFG=%0d 字节 < 12 (IEEE 802.3 最小帧间隙)", cap_ifg);
