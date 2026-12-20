@@ -76,7 +76,13 @@ module csr_reg_map (
     input  logic         mdio_wr_denied_i,
     // 0016: 802.1Q VLAN 配置 (0x640/0x644), 供顶层 CDC 同步至 xgmii_clk
     output logic [2:0]   vlan_ctrl_o,         // {passthru_en, rx_strip_en, tx_insert_en}
-    output logic [15:0]  vlan_tci_o           // {PCP[2:0], DEI, VID[11:0]}
+    output logic [15:0]  vlan_tci_o,          // {PCP[2:0], DEI, VID[11:0]}
+    // 0017: VLAN 事件计数 (只读, s_axi_aclk 域, 经 MAC 统计快照握手搬移)
+    //   0x648 VLAN_INS_CNT / 0x64C VLAN_STRIP_CNT / 0x650 VLAN_SHORT_CNT
+    //   清零: STATS_CTRL.CLEAR_ALL (与其它统计计数器一致)
+    input  logic [31:0]  vlan_ins_cnt_i,
+    input  logic [31:0]  vlan_strip_cnt_i,
+    input  logic [31:0]  vlan_short_cnt_i
 );
 
     //===================================================================
@@ -411,6 +417,10 @@ module csr_reg_map (
                     // 0016: VLAN_CONTROL / VLAN_TCI
                     6'h10: bus_rd_data = {29'h0, vlan_ctrl_reg};
                     6'h11: bus_rd_data = {16'h0, vlan_tci_reg};
+                    // 0017: VLAN 事件计数 (只读, 快照值; 写忽略)
+                    6'h12: bus_rd_data = vlan_ins_cnt_i;      // 0x648
+                    6'h13: bus_rd_data = vlan_strip_cnt_i;    // 0x64C
+                    6'h14: bus_rd_data = vlan_short_cnt_i;    // 0x650
                     // MI-067: 0x660 STATS_CTRL 为自清写寄存器, 读回 0
                     6'h18: bus_rd_data = 32'h0;
                     default: bus_rd_data = 32'h0;

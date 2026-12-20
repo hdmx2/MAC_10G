@@ -555,6 +555,7 @@ module tb_mac_10g;
         tc4_back_to_back_5();
         tc5_pause_flow_ctrl();
         tc6_vlan_tagged();
+        tc7_vlan_strip_stats();
 
         // ── Final report ─────────────────────────────────────────────────
         $display("╔══════════════════════════════════════════════╗");
@@ -845,6 +846,99 @@ module tb_mac_10g;
             return;
         end
 
+        tc_pass();
+    endtask
+
+    // ════════════════════════════════════════════════════════════════════
+    // TC-7 (0017): VLAN 剥离 — AXI-S 长度 / 内容 / 统计字节数
+    //   入帧: DA+SA+0x8100(字节 12,13)+payload (共 78B), 线上再加 4B FCS
+    //   出帧: 剥离 4B 标签 → 74B
+    //   统计: rx_frame_len_adj = 78 (82 - 4, 含 FCS) 与 AXI-S 帧长(不含 FCS)一致;
+    //         rx_byte_cnt = 78 (不含标签); rx_frame_cnt = 1
+    // ════════════════════════════════════════════════════════════════════
+    task automatic tc7_vlan_strip_stats();
+        int rlen;
+        int i;
+        int mism;
+        test_name = "TC7-VLAN-STRIP-STATS";
+        test_num  = 7;
+        $display("=== %s ===", test_name);
+
+        vlan_insert_en   = 1'b0;
+        vlan_strip_en    = 1'b1;
+        vlan_passthru_en = 1'b0;
+        vlan_tci         = 16'h0000;
+
+        // 统计清零, 使 rx_frame_cnt / rx_byte_cnt 从 0 起算
+        stats_clear = 1'b1;
+        @(posedge clk);
+        #1ps;
+        stats_clear = 1'b0;
+        @(posedge clk);
+        #1ps;
+
+        // 带 TPID 的帧 (字节 12,13 = 0x81,0x00)
+        build_frame(48'hFFFF_FFFF_FFFF, mac_addr, 16'h8100, 64, 400);
+
+        fork
+            send_frame(tx_buf, tx_len);
+            recv_frame(rlen, 20000);
+        join
+        wait_idle(500);
+
+        if (rlen <= 0) begin
+            tc_fail("no RX frame received");
+            return;
+        end
+
+        // 1) 长度: 剥离后少 4 字节
+        if (rlen != tx_len - 4) begin
+            tc_fail($sformatf("length mismatch: tx=%0d rx=%0d (期望 %0d)",
+                              tx_len, rlen, tx_len - 4));
+            return;
+        end
+
+        // 2) 内容: 字节 12..15 (标签) 被删除, 其余逐字节一致
+        mism = 0;
+        for (i = 0; i < rlen; i++) begin
+            if (rx_buf[i] !== tx_buf[(i < 12) ? i : (i + 4)]) begin
+                if (mism < 4)
+                    $display("[TC7] byte %0d: rx=%02h exp=%02h", i, rx_buf[i],
+                             tx_buf[(i < 12) ? i : (i + 4)]);
+                mism++;
+            end
+        end
+        if (mism != 0) begin
+            tc_fail($sformatf("payload mismatch after strip (%0d bytes)", mism));
+            return;
+        end
+
+        // 3) 统计: 快照后读取帧长修正值与字节计数
+        stats_snapshot = 1'b1;
+        @(posedge clk);
+        #1ps;
+        stats_snapshot = 1'b0;
+        repeat (3) @(posedge clk);
+        #1ps;
+
+        if (dut.rx_frame_len_adj !== 16'(tx_len)) begin
+            tc_fail($sformatf("rx_frame_len_adj=%0d 期望 %0d (含 FCS 82 - 标签 4)",
+                              dut.rx_frame_len_adj, tx_len));
+            return;
+        end
+
+        if (rx_byte_cnt !== 48'(tx_len)) begin
+            tc_fail($sformatf("rx_byte_cnt=%0d 期望 %0d (不含 4B 标签)", rx_byte_cnt, tx_len));
+            return;
+        end
+
+        if (rx_frame_cnt !== 32'd1) begin
+            tc_fail($sformatf("rx_frame_cnt=%0d 期望 1", rx_frame_cnt));
+            return;
+        end
+
+        // 恢复默认 (透传), 避免影响后续用例
+        vlan_strip_en = 1'b0;
         tc_pass();
     endtask
 
