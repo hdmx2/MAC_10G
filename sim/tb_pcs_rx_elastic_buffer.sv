@@ -12,14 +12,19 @@ module tb_pcs_rx_elastic_buffer;
     logic        wr_clk;
     logic        rd_clk;
     logic        rst_n;
-    logic [65:0] wr_data_i;
+    // MI-065-CR: 读侧 (xgmii_clk 域) 复位, 与写侧复位独立
+    logic        xgmii_rst_n;
+    // MI-065-DP: 弹性缓冲条目宽度 74-bit ([73:72]=reserved, [71:64]=rxc, [63:0]=rxd)
+    logic [73:0] wr_data_i;
     logic        wr_valid_i;
-    logic [65:0] rd_data_o;
+    logic [73:0] rd_data_o;
     logic        rd_valid_o;
     logic        half_full_o;
     logic        overflow_o;
     logic        underflow_o;
     logic [5:0]  fifo_level_o;
+
+    localparam logic [73:0] EB_IDLE_ENTRY = {2'b00, 8'hFF, 64'h0707070707070707};
 
     integer tc_pass, tc_fail, tc_total;
 
@@ -32,6 +37,7 @@ module tb_pcs_rx_elastic_buffer;
         .wr_clk      (wr_clk),
         .rd_clk      (rd_clk),
         .rst_n       (rst_n),
+        .rd_rst_n    (xgmii_rst_n),   // MI-065-CR: 读侧 (xgmii) 复位
         .wr_data_i   (wr_data_i),
         .wr_valid_i  (wr_valid_i),
         .rd_data_o   (rd_data_o),
@@ -50,13 +56,15 @@ module tb_pcs_rx_elastic_buffer;
         wr_clk = 1'b0;
         rd_clk = 1'b0;
         rst_n  = 1'b0;
-        wr_data_i  = 66'd0;
+        xgmii_rst_n = 1'b0;
+        wr_data_i  = 74'd0;
         wr_valid_i = 1'b0;
         repeat(20) begin
             @(posedge wr_clk);
             @(posedge rd_clk);
         end
         rst_n = 1'b1;
+        xgmii_rst_n = 1'b1;
         repeat(10) begin
             @(posedge wr_clk);
             @(posedge rd_clk);
@@ -87,7 +95,7 @@ module tb_pcs_rx_elastic_buffer;
 
         // TC1: Reset state check
         @(posedge wr_clk);
-        #1 check_tc(1, "RESET rd_data_o=0", (rd_data_o == 66'd0));
+        #1 check_tc(1, "RESET rd_data_o=0", (rd_data_o == 74'd0));
         @(posedge rd_clk);
         #1 check_tc(2, "RESET rd_valid_o=0", (rd_valid_o == 1'b0));
         @(posedge wr_clk);
@@ -98,7 +106,7 @@ module tb_pcs_rx_elastic_buffer;
         #1 check_tc(5, "RESET half_full=0 fifo_level=0", (half_full_o == 1'b0 && fifo_level_o == 6'd0));
 
         // TC6: Write data — expect readable output
-        wr_data_i  = 66'h05_ABCDEF0123456789;
+        wr_data_i  = 74'h05_ABCDEF0123456789;
         wr_valid_i = 1'b1;
         repeat(10) @(posedge wr_clk);
         wr_valid_i = 1'b0;
@@ -107,11 +115,12 @@ module tb_pcs_rx_elastic_buffer;
         repeat(40) @(posedge rd_clk);
         check_tc(6, "WRITE read valid", (rd_valid_o == 1'b1));
 
-        // TC7: Read data non-zero
-        check_tc(7, "WRITE read data non-zero", (rd_data_o != 66'd0));
+        // TC7: Read data must be the written entry (允许时钟补偿插入的 IDLE 列)
+        check_tc(7, "WRITE read data = 写入条目 (或补偿 IDLE)",
+                 (rd_data_o == wr_data_i) || (rd_data_o == EB_IDLE_ENTRY));
 
         // TC8: FIFO level tracking
-        wr_data_i  = 66'h05_5555555555555555;
+        wr_data_i  = 74'h05_5555555555555555;
         wr_valid_i = 1'b1;
         repeat(20) @(posedge wr_clk);
         wr_valid_i = 1'b0;
@@ -134,20 +143,31 @@ module tb_pcs_rx_elastic_buffer;
         #1 check_tc(11, "Underflow detection after drain", (underflow_o == 1'b1));
 
         // TC12: Normal operation after drain
-        wr_data_i  = 66'h05_123456789ABCDEF0;
+        wr_data_i  = 74'h05_123456789ABCDEF0;
         wr_valid_i = 1'b1;
         repeat(5) @(posedge wr_clk);
         wr_valid_i = 1'b0;
         repeat(20) @(posedge rd_clk);
         check_tc(12, "Post-drain recovered read valid", (rd_valid_o == 1'b1));
 
+        // TC13: 读侧复位 (xgmii_rst_n) 独立清读指针/输出, 不清写侧数据
+        //   MI-065-CR: 读侧复位来自 xgmii_clk 域, 不得与 pcs 域复位混用
+        xgmii_rst_n = 1'b0;
+        repeat(3) @(posedge rd_clk);
+        #1 check_tc(13, "xgmii_rst_n 拉低后 rd_valid_o=0", (rd_valid_o == 1'b0));
+        xgmii_rst_n = 1'b1;
+        repeat(30) @(posedge rd_clk);
+        #1 check_tc(13, "xgmii_rst_n 释放后恢复读有效", (rd_valid_o == 1'b1));
+
         // Summary
         repeat(5) @(posedge wr_clk);
         $display("========================================");
         $display(" RESULT: %0d/%0d PASS, %0d FAIL", tc_pass, tc_total, tc_fail);
         $display("========================================");
-        if (tc_fail > 0)
-            $display(" RED PHASE: Expected FAIL — stub confirmed");
+        if (tc_fail > 0) begin
+            $display(" FAIL: tb_pcs_rx_elastic_buffer 用例失败");
+            $fatal(1, "tb_pcs_rx_elastic_buffer: %0d failure(s)", tc_fail);
+        end
         $finish;
     end
 

@@ -228,14 +228,16 @@ module tb_clk_gate_ctrl_mi050;
         else
             $display("    Result: SOME TESTS FAILED");
         $display("============================================================\n");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_clk_gate_ctrl_mi050: %0d test(s) FAILED", fail_cnt);
         $finish;
     end
 
     // Timeout watchdog
     initial begin
         repeat(100000) @(posedge clk);
-        $display("TIMEOUT");
-        $finish;
+        $display("[FAIL] TIMEOUT");
+        $fatal(1, "tb_clk_gate_ctrl_mi050: TIMEOUT");
     end
 
 endmodule

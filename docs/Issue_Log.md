@@ -36,7 +36,7 @@
 | ISS-001 | 改进 | 需求 | 2026-08-06 | 架构师 | PHY层 | Major | 10G XGMII（32-bit DDR）时序约束与1G RGMII（4-bit DDR）完全不同。1G RGMII约束已通过V5-P1-23多轮调优稳定，10G需从零建立IO时序模型：input_delay/output_delay取值范围、skew容忍度、PCB走线约束均需重新评估。 | XGMII接口速率提升至156.25MHz DDR，数据位宽从4-bit扩至32-bit，信号完整性要求显著提高 | 1) 阅读IEEE 802.3 Clause 46 XGMII规范；2) 基于目标器件IO特性建立时序预算表；3) 编写XGMII IO约束（set_input_delay/set_output_delay）；4) 在10G PHY适配模块中实现XGMII↔GMII转换逻辑 MI-059-D 闭环: 设计采用 GTY 串行接口替代并行 XGMII IO, XGMII 成为内部接口, 不需要 IO 时序约束 | 待定 | Closed | V1.0 | RISK-001 | - |
 | ISS-002 | Bug | 设计 | 2026-08-06 | 设计工程师 | CDC | Major | 1G中P0-02整改将多比特配置信号从2-FF同步改为handshake同步才消除总线撕裂风险。10G新增配置信号（XGMII参数/PCS配置/Clause 45寄存器组），多比特CDC通道数量翻倍，遗漏任一路都将复现P0-02同类问题。 | 1G P0-02根因：多比特总线跨时钟域时2-FF无法保证所有bit同周期到达，导致目标域采样到部分旧值+部分新值的"总线撕裂" | 1) 列出10G所有跨时钟域多比特信号清单；2) 逐信号判定是否需handshake同步（阈值: ≥2-bit且要求原子性）；3) 复用1G的cdc_handshake_sync模块或增强为参数化版本 MI-059-D 闭环: cdc_handshake_sync 未实例化, 但多比特 CDC 通过 async FIFO + 3-FF + pulse sync 组合策略覆盖, CDC 报告验证无未同步路径 | 待定 | Resolved | V1.0 | RISK-002 | - |
 | ISS-003 | 改进 | 设计 | 2026-08-06 | 架构师 | CDC/时钟 | Critical | 时钟域从1G的3个（s_axi_aclk 100MHz / gtx_clk 125MHz / rgmii_rxc 125MHz）增至10G的4个以上（新增xgmii_clk 156.25MHz、可能独立的PCS/PMA时钟），CDC通道增加、同步路径变长，需要重新设计整体CDC策略矩阵，否则亚稳态风险累积。 | 时钟域数量增加导致CDC路径组合数非线性增长，原1G的CDC策略表（已含5类同步方法）需扩展并逐路径验证 | 1) 绘制10G完整时钟树与域间数据流图；2) 为每条CDC路径分配同步方法（async_fifo / handshake / 2-FF / pulse_stretch），形成CDC策略矩阵；3) 编写CDC约束（set_clock_groups / set_max_delay -datapath_only）；4) 增加rgmii/xgmii时钟域独立的reset_sync（参考V5-P1-14） MI-059-D 闭环: mac_10g.xdc §9 完整 CDC max_delay 约束矩阵 + cdc_timing.xdc ASYNC_REG 备份约束 | 待定 | Closed | V1.0 | RISK-002 | - |
-| ISS-004 | 改进 | 设计 | 2026-08-06 | 设计工程师 | 数据路径 | Major | 1G TX FIFO深度2048（9-bit×2048）、RX FIFO深度20480（10-bit×20480），是基于125MHz/8-bit线速计算。10G线速提升10倍（156.25MHz×32-bit≈5Gbps有效），FIFO深度需根据AXI-Stream侧时钟频率、DMA搬移延迟、最大burst长度重新计算，否则可能出现频繁underrun/overflow。 | 线速提升时若FIFO深度未同比例调整，CDC两侧速率失配时缓冲能力不足，触发TX underrun（类似1G STALL机制超时）或RX overflow | 1) 确定10G AXI-Stream接口时钟频率与位宽；2) 计算最坏情况DMA搬移延迟（含总线仲裁）；3) 根据吞吐公式计算TX/RX FIFO最小深度并取1.5x~2x安全余量；4) 更新FIFO参数并验证FWFT模式兼容性（参考1G P2-TS-06 distributed RAM选择） MI-059-D 闭环: TX FIFO 深度=8192, RX FIFO 深度=65536 (mac_10g_top.sv:193/214), 已按 10G 线速提升调整 | 待定 | Closed | V1.0 | RISK-003 | - |
+| ISS-004 | 改进 | 设计 | 2026-08-06 | 设计工程师 | 数据路径 | Major | 1G TX FIFO深度2048（9-bit×2048）、RX FIFO深度20480（10-bit×20480），是基于125MHz/8-bit线速计算。10G线速提升10倍（156.25MHz×32-bit≈5Gbps有效），FIFO深度需根据AXI-Stream侧时钟频率、DMA搬移延迟、最大burst长度重新计算，否则可能出现频繁underrun/overflow。 | 线速提升时若FIFO深度未同比例调整，CDC两侧速率失配时缓冲能力不足，触发TX underrun（类似1G STALL机制超时）或RX overflow | 1) 确定10G AXI-Stream接口时钟频率与位宽；2) 计算最坏情况DMA搬移延迟（含总线仲裁）；3) 根据吞吐公式计算TX/RX FIFO最小深度并取1.5x~2x安全余量；4) 更新FIFO参数并验证FWFT模式兼容性（参考1G P2-TS-06 distributed RAM选择） MI-059-D 闭环: TX FIFO 深度=8192 (`TX_CDC_FIFO_DEPTH`, `rtl/mac/mac_10g_pkg.sv:21`), RX FIFO 深度=16384 (`RX_CDC_FIFO_DEPTH`, `rtl/mac/mac_10g_pkg.sv:22`; 顶层例化 `rtl/top/mac_10g_top.sv:424`), 已按 10G 线速提升调整。**2026-12-21 证据勘误 (TR-2026-009/P1-10)**: 原文写“RX FIFO 65536、mac_10g_top.sv:193/214”与实际代码不符; 16384 为 MI-067 收敛后取值, 原 65536 为收敛前估算。本次仅勘误证据, 闭环签署仍为“-”, 待验证人补签。 | 待定 | Closed | V1.0 | RISK-003 | - |
 | ISS-005 | 改进 | 需求 | 2026-08-06 | 架构师 | 管理/MDIO | Major | 1G MDIO仅支持IEEE 802.3 Clause 22（5-bit PHY地址 + 5-bit 寄存器地址，共32个寄存器）。10G PHY通常需要Clause 45（MDIO Manageable Device，16-bit 设备地址 + 16-bit 寄存器地址，间接访问），需新增Clause 45帧格式解析与组帧逻辑。 | Clause 22与Clause 45帧格式不兼容（opcode/地址字段/TA位定义不同），硬件状态机需重新设计 | 1) 实现Clause 45 MDIO帧组帧/解析状态机（ST=00, OP=00/01/11, 10-bit间接地址+16-bit数据）；2) 保持Clause 22后向兼容，通过CSR切换模式；3) 更新mdio_master模块并新增Clause 45 CSR寄存器区 MI-059-D 闭环: mdio_master_45.sv 完整实现 Clause 45 (ST=00, OP=00/01/11), 含 C22/C45 模式切换 | 待定 | Closed | V1.0 | RISK-004 | - |
 | ISS-006 | 改进 | 需求 | 2026-08-06 | 系统工程师 | MAC层 | Minor | 1G巨帧支持上限16KB（16384字节，CSR可配）。10G场景下Jumbo Frame典型需求为9KB~64KB甚至更大，需验证：1) 当前max_frame_len寄存器位宽是否够用；2) RX引擎超长帧检测（jabber）阈值；3) TCP MSS交互（巨帧→IP分片→MSS协商）。 | 1G帧长寄存器默认2000（CSR 0x414/0x418），原16-bit设计最大65535刚好覆盖64KB但无余量。已将max_frame_len寄存器从16-bit扩展到20-bit（支持1MB巨帧），当前仅使用低16-bit，高4-bit预留。 | 1) 将max_frame_len寄存器从16-bit扩展到20-bit（已实施，支持1MB）；2) 更新max_frame_len默认值；3) 评估巨帧对TCP MSS协商与IP分片的影响，必要时文档说明约束 MI-059-D 闭环: max_frame_len 仍 16-bit (支持 64KB), 20-bit 扩展为功能增强, Deferred 至板级验证阶段 | 待定 | Deferred | V1.0 | RISK-005 | - |
 | ISS-007 | 改进 | 需求 | 2026-08-06 | 架构师 | PCS/PMA | Critical | 10GBASE-R PCS/PMA层（64B/66B编解码、扰码、块同步、BER监测、自动协商）是10G MAC与PHY之间的必要层，1G中无此模块。IP方案未定：自研RTL vs Xilinx 10G Ethernet Subsystem IP vs 第三方IP，选型直接影响项目周期、资源、功耗。 | 10G以太网PHY层从1G的GMII直接连接变为需要通过PCS/PMA完成串行/并行转换与编解码，此为10G新增的完整子层 | 1) 调研Xilinx 10G Ethernet Subsystem IP（含10GBASE-R PCS/PMA）功能/资源/授权；2) 评估自研PCS/PMA工作量（64B/66B编解码 ~1500行+扰码器+块同步+弹性缓冲）；3) 输出选型报告给架构评审；4) 若选自研，在RTL中预留PCS接口适配层 MI-059-D 闭环: DAR-007-PCS-PMA-Selection.md 已完成, 选型自研 RTL, PCS/PMA RTL 已实现 | 待定 | Closed | V1.0 | RISK-006 | - |
@@ -83,6 +83,10 @@
 | **P1-044** | **改进** | **MI-058-E验证** | **2026-08-13** | **D2 开发** | **工具/脚本** | **Minor** | **Vivado 2020.2 Tcl API 兼容性错误** (GJB 5000B 工具链)。run_impl_mi058.tcl 使用 `Performance_Retarget` strategy 和 `close_run` API 在 Vivado 2020.2 不支持，导致脚本中断。 | 新版本 Tcl API 与 Vivado 2020.2 存在差异; 脚本未锁定目标版本。 | **MI-058-E 已修复**: `Performance_Retarget`→`Performance_Explore`, `close_run`→`close_design`; LL-R-057 录入。 | **DEV-02** | **Closed** | V2.0 | — | QA-01 |
 | **P1-045** | **改进** | **MI-058-E验证** | **2026-08-13** | **D2 开发** | **工具/bitstream** | **Major** | **bitstream 生成 DRC 降级未生效** (GJB 5000B 工具链)。`set_property SEVERITY {Warning} [get_drc_checks NSTD-1]` 在父会话执行，但 `launch_runs -to_step write_bitstream` 启动子进程不继承父会话设置，导致 bitstream 生成失败。 | launch_runs 子进程隔离，severity 设置必须通过 pre-hook 注入。 | **MI-058-E 已修复**: 创建 bitstream_prehook.tcl 并通过 `set_property STEPS.WRITE_BITSTREAM.TCL.PRE` 注册; 备选方案 `open_checkpoint` + `write_bitstream` 直接生成; bitstream 28.7MB 成功; LL-R-058 录入。 | **DEV-02** | **Closed** | V2.0 | — | QA-01 |
 | **P1-046** | **改进** | **MI-058-E验证** | **2026-08-13** | **D4 性能** | **时序/hold** | **Major** | **WHS 0.2ns 改进目标未达成** (GJB 5310 时序)。MI-058-E 真实 primitive 实现 WHS=0.007ns，满足 GJB ≥0ns 硬约束但未达 MI-053 设定的 0.2ns 改进目标 (0.210ns)。 | MI-058-E 真实 primitive 实现未启用 MI-053 `set_clock_uncertainty -hold` 两阶段策略。 | **MI-059-E 已闭环**: 复用 MI-053 两阶段 hold 优化策略, 扩展至三时钟域 (pcs_clk/s_axi_aclk/xgmii_clk); synth_verify_mi059f 实测 WHS=0.210ns (pcs 0.210/axi 0.210/xgmii 0.218), 达 0.2ns 目标; LL-R-036 录入。 | **DEV-02** | **Closed** | V2.0 | RISK-018 | QA-01 |
+| **ISS-035** | **Bug** | **TR-2026-009评审** | **2026-12-21** | **评审组（TR-2026-009）** | **PCS/64B66B** | **Critical** | **PCS 64B/66B 码表不符合 IEEE 802.3 Table 49-1**：数据块未置 BTF=`0x1E`（`enc_block0[65:2]=txd_q` 使 BTF 等于数据首字节），全 IDLE 被编码为 `0x1E`（应为 `0x2D`），7C+1D 被编码为 `0x2D`（应为 `0x07`）；解码侧同错，RTL/DD/HLD/TB/Phase3 评审“同错互证”，自环可过、真实 10GBASE-R 链路不可用。 | 编码器未按 Table 49-1 设置 Block Type Field；DD §1.6/§2.5 与 HLD §PCS 表沿用了错误映射；TB 期望值固化了错误实现。 | 1) 按 Table 49-1 重写 `pcs_64b66b_enc/dec` 的 BTF 映射（数据块 BTF=`0x1E`、IDLE=`0x2D`、7C+1D=`0x07`）；2) 同步修正 DD/HLD 表、`tb_pcs_64b66b_enc` 期望值与 Phase3 评审结论；3) 用标准 10GBASE-R 对端/VIP 做互通测试；4) 退出标准：覆盖 `0x1E/0x2D/0x07/0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF` 全表。**责任人：D1 FPGA 架构师 / D2 开发；期限：2027-01-10** | **D1/D2** | **Open** | 候选批次整改 | RISK-006 | - |
+| **ISS-036** | **Bug** | **TR-2026-009评审** | **2026-12-21** | **评审组（TR-2026-009）** | **sim/TB 判定** | **Critical** | **验证存在可利用的假 PASS 通道**：12 条 active 用例超时看护打印 `TIMEOUT` 后 `$finish`（退出码 0）；39/52 条 active 无 `$fatal`；`run_all_cases.ps1` 不把日志 `TIMEOUT` 当失败，PASS 正则接受 `PASS: 0`、`0/8 PASS`；历史入口 exit≠0 仍可记 “PASS (with notes)”。 | 判定只看退出码/日志关键词，失败出口不唯一；超时路径未置非零退出；部分 TB 只打印 PASS 不检查 DUT。 | 1) 12 条超时看护改为打印 `[FAIL] TIMEOUT` 并 `$fatal(1)`；2) 39 条无 `$fatal` 的 TB 增加失败退出；3) `run_all_cases.ps1` 把日志 `TIMEOUT`、`PASS: 0`、`0/n PASS` 判 FAIL；4) 去掉 “PASS (with notes)” 宽判据；5) 修 `Makefile` 恒匹配。**责任人：D3 测试 / D2 开发；期限：2027-01-10** | **D3/D2** | **Open** | 候选批次整改 | — | - |
+| **ISS-037** | **改进** | **TR-2026-009评审** | **2026-12-21** | **评审组（TR-2026-009）** | **ci/静态门禁** | **Major** | **静态门禁实测 FAIL 且无处置机制**：`python3 ci/run_all.py` 为 2540+0+79=2619，整体 FAIL；`ci/common.py:117` 为 `ok = not findings`，任一 finding 即退出 1；无 allowlist、无 baseline 差值、无偏差登记；0018 自证 2618 与实际差 1（其新增 `sim/run_all_cases.ps1:31` 硬编码路径）。 | 门禁把存量构建产物、硬编码路径、文档追溯混为一次 FAIL，无法区分“本轮新增”；基线报告被写成“失败为预期”，使判定失去意义。 | 1) 增加 baseline 差值模式与 allowlist/waiver 登记（责任人/期限/依据）；2) 将约 2465 个构建产物从 Git 索引移除并补 `.gitignore`；3) 重新生成 `ci/baseline_report.md`，提交号必须可追溯；4) CI 门禁与 `static-checks.yml` 的“任一失败即失败”语义统一。**责任人：过程质量 / CI 维护；期限：2027-01-10** | **QA-01/CI** | **Open** | 候选批次整改 | — | - |
+| **ISS-038** | **合规** | **TR-2026-009评审** | **2026-12-21** | **评审组（TR-2026-009）** | **文档/评审/CM** | **Major** | **GJB 438C 与评审受控缺失**：PRD V1.0 初稿、HLD V0.1 待评审、DD 未受控，签署栏为空；缺版本说明、测试报告、接口需求规格；候选 18 提交无 2026-12 评审意见（最近为 TR-2026-008，2026-08-24）、无 CR 编号、无 tag。 | 项目把“补文档”当成闭环，未建立受控版本、评审签署与配置管理基线；438C 转换计划全部“待转换”。 | 1) 建立候选批次评审记录（已建 `docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md`，待签）；2) 建立配置项清单（已建 `docs/Configuration_Item_List_2026-12-21.md`，待批准）；3) 建立测试报告并声明动态/综合 NOT RUN（已建 `docs/Test_Report_2026-12-21.md`）；4) 由产品经理出 CR 明确 TOE 范围；5) 完成 PRD/HLD/DD 受控版本与四级签署；6) 用户批准后打基线 tag。**责任人：R7 项目经理 / D11 文档工程师 / QA-01；期限：2027-01-31** | **R7/D11/QA-01** | **Open** | 候选批次整改 | — | - |
 
 ---
 
@@ -96,20 +100,24 @@
 
 > **MI-060-A 回退更新 (TR-2026-004)**: ISS-030~033 状态 Closed→Open (MI-047-D 仅模块级验证, 集成层回归验证缺失, CRT-201 回归 20 FAIL TB); 更新统计摘要 (总 48/Open 4/Closed 27/Resolved 5/Deferred 12)。
 
+> **TR-2026-009 更新 (2026-12-21)**: ① ISS-004 证据勘误 (RX FIFO 65536→16384, 行号改为 `mac_10g_pkg.sv:22` / `mac_10g_top.sv:424`), 闭环状态不变、验证人仍为 `-`; ② 新增 ISS-035 (PCS 码表, Critical)、ISS-036 (假 PASS, Critical)、ISS-037 (静态门禁, Major)、ISS-038 (438C/评审, Major), 状态均为 **Open**, 责任人/期限见各行, 未填验证人与关闭日期; ③ 统计摘要按增量更新 (总 52/Open 8/Resolved 5/Closed 25/Deferred 14)。
+>
+> **统计口径说明**: 存量台账的严重级别/类型分项合计与总 Issue 数存在 1 项差异（整改前已存在）；本轮不擅自归类补齐，登记为待核项，待下一次全量盘点时修正。
+
 | 维度 | 数量 |
 |------|------|
-| 总Issue数 | 48 |
-| Critical | 5 |
-| Major | 25 |
+| 总Issue数 | 52 |
+| Critical | 7 |
+| Major | 27 |
 | Minor | 17 |
 | Suggestion | 0 |
-| Open状态 | 4 |
+| Open状态 | 8 |
 | Resolved状态 | 5 |
 | Closed状态 | 25 |
 | Deferred状态 | 14 |
-| 类型: Bug | 9 |
-| 类型: 改进 | 35 |
-| 类型: 合规 | 1 |
+| 类型: Bug | 11 |
+| 类型: 改进 | 36 |
+| 类型: 合规 | 2 |
 | 发现阶段: 需求 | 5 |
 | 发发展阶段: 设计 | 10 |
 | 发现阶段: Phase1审计 | 3 |
@@ -119,6 +127,7 @@
 | 发发展阶段: Phase2评审 | 1 |
 | 发发展阶段: TR-2026-003评审 | 9 |
 | 发发展阶段: MI-058-E验证 | 4 |
+| 发发展阶段: TR-2026-009评审 | 4 |
 
 ---
 
@@ -160,6 +169,7 @@
 
 | 日期 | 版本 | 变更说明 | 作者 |
 |------|------|---------|------|
+| 2026-12-21 | V2.1 | TR-2026-009 (P0-06 文档整改): ISS-004 证据勘误 (RX FIFO 65536→16384, 行号修正); 新增 ISS-035~ISS-038 (PCS 码表/假 PASS/静态门禁/438C, 状态 Open, 含责任人与期限, 未填验证人); 更新统计摘要 (总52/Open8) | 文档工程师 (待签) |
 | 2026-08-13 | V2.0 | MI-060-I CM 配置管理补齐 (TR-2026-004 CRT-208): 新增 "Deferred Issue 正式批准记录" 章节, 为 14 项 Deferred Issue (ISS-006/009/010/012/013/015/016/018/019/020/027/028/029/034) 补齐正式批准记录 (延期理由/批准人/批准日期/目标里程碑) + 批准签署 | D11 文档工程师 |
 | 2026-08-13 | V1.9 | MI-060-A 回退 (TR-2026-004): ISS-030~033 状态 Closed→Open (MI-047-D 仅模块级验证, 集成层回归验证缺失, CRT-201 回归 20 FAIL TB); 更新统计摘要 (总48/Open4/Closed27/Resolved5/Deferred12) | 研发项目组 |
 | 2026-08-13 | V1.8 | MI-059-G 闭环: P1-046 (WHS 0.2ns 目标) Deferred→Closed (MI-059-E 达成 WHS=0.210ns); 更新统计摘要 (总48/Open0/Closed31/Resolved5/Deferred12); TR-2026-003 闭环决议通过 | File Agent |

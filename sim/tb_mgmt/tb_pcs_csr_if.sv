@@ -1,5 +1,5 @@
 //==============================================================================
-// tb_pcs_csr_if — Testbench for pcs_csr_if (AXI4-Lite CSR Register Aggregation)
+// OBSOLETE (0015): 仅测死模块 pcs_csr_if（顶层未例化），已从回归清单移除。
 // WBS-4-C.1  |  Phase 4 Batch 3  |  RED — Expect all TC FAIL (stub outputs=0)
 //==============================================================================
 `timescale 1ns / 1ps
@@ -287,33 +287,35 @@ module tb_pcs_csr_if;
     endtask
 
     //--------------------------------------------------------------------------
-    // Check Task
-    //--------------------------------------------------------------------------
-    function automatic void check(logic condition, string msg);
-        if (condition) begin
-            $display("  [TC PASS] %s", msg);
-        end else begin
-            $display("  [TC FAIL] %s", msg);
-        end
-    endfunction
-
-    //--------------------------------------------------------------------------
     // Test Cases
     //--------------------------------------------------------------------------
     logic [31:0] rd_data;
     integer      tc_pass, tc_fail;
     integer      i;
 
+    //--------------------------------------------------------------------------
+    // Check Task
+    //--------------------------------------------------------------------------
+    function automatic void check(logic condition, string msg);
+        if (condition) begin
+            tc_pass++;
+            $display("  [TC PASS] %s", msg);
+        end else begin
+            tc_fail++;
+            $display("  [TC FAIL] %s", msg);
+        end
+    endfunction
+
     function automatic void tc_header(string name);
         $display("\n========================================");
         $display("  %s", name);
         $display("========================================");
-        tc_pass = 0;
-        tc_fail = 0;
+        // 0013: 不再按 TC 清零 tc_pass/tc_fail, 累计值供末尾统一 RESULT 汇总使用
     endfunction
 
     initial begin
         // Initialize
+        tc_pass  = 0; tc_fail  = 0;
         awvalid  = 0; wvalid   = 0; bready  = 0;
         arvalid  = 0; rready   = 0;
         block_lock = 1; hi_ber  = 0; pcs_ready = 1; rx_valid = 1;
@@ -410,12 +412,17 @@ module tb_pcs_csr_if;
         check(rd_data == 32'd0, "Unmapped read should return 0");
 
         //----------------------------------------------------------------------
-        // Final Report
+        // Final Report — 统一汇总 (0013: RESULT: PASS / RESULT: FAIL + 非零退出)
         //----------------------------------------------------------------------
         $display("\n========================================");
-        $display("  RED PHASE COMPLETE — Expect ALL FAIL");
-        $display("  Stub outputs all 0; AXI handshake stuck");
-        $display("========================================\n");
+        $display("  SUMMARY: PASS=%0d / FAIL=%0d / TOTAL=%0d", tc_pass, tc_fail, tc_pass + tc_fail);
+        $display("========================================");
+        if (tc_fail == 0 && tc_pass > 0) begin
+            $display("RESULT: PASS");
+        end else begin
+            $display("RESULT: FAIL");
+            $fatal(1, "tb_pcs_csr_if failed");
+        end
         $finish;
     end
 

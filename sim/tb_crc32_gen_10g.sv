@@ -194,6 +194,8 @@ module tb_crc32_gen_10g;
         else
             $display("RESULT: FAIL");
 
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_count != 0 || test_count == 0) $fatal(1, "tb_crc32_gen_10g: %0d/%0d test(s) FAILED", fail_count, test_count);
         $finish;
     end
 

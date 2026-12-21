@@ -184,6 +184,8 @@ module tb_pcs_descrambler;
         if (fail_cnt == 0) $display(" TB RESULT: PASS");
         else               $display(" TB RESULT: FAIL");
         $display("==============================");
+        // P0-03: $stop 同样不带非零退出码, 失败先以 $fatal 上报, 再保留原 $stop 调试语义
+        if (fail_cnt != 0) $fatal(1, "tb_pcs_descrambler: %0d/%0d check(s) FAILED", fail_cnt, pass_cnt + fail_cnt);
         $stop;
     end
 
