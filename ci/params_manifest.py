@@ -82,7 +82,7 @@ PARAMS = [
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"TX:\s*(?P<value>\d+)-bit\s*×\s*8192"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
-             "regex": r"(?P<value>\d+)-bit \(64 data \+ 8 meta\)"},
+             "regex": r"(?P<value>\d+)-bit \(64 data \+ 8-bit keep \+ 1-bit tlast\)"},
         ],
     },
     {
