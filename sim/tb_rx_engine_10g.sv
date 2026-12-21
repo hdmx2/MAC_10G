@@ -58,12 +58,17 @@ module tb_rx_engine_10g;
     endfunction
 
     integer errors, tn, bi, j;
+    // P0-03: 逐用例错误基线 (err0) 与帧计数快照 (cnt0) —— 原实现 errors 为全局累计,
+    //   后续用例的 "... PASS" 受前面用例失败影响, 且既有失败会把后面的 PASS 全掩盖。
+    integer err0, cnt0;
     reg [31:0] crc_calc;
     reg [63:0] td [0:7];
 
     integer tcnt;
+    // P0-03: 超时看护必须产生非零退出码, 否则 $finish 以 exit 0 结束, 被回归脚本误判 PASS
     initial begin tcnt=0; repeat(20000) begin @(posedge clk); tcnt=tcnt+1; end
-        $display("TIMEOUT"); $finish; end
+        $display("[FAIL] TIMEOUT after %0d cycles", tcnt);
+        $fatal(1, "tb_rx_engine_10g: TIMEOUT after %0d cycles", tcnt); end
 
     initial begin
         errors=0; tn=0;
@@ -79,6 +84,7 @@ module tb_rx_engine_10g;
         // TC-1: Normal 64B frame, CORRECT FCS → expect NO error
         //===========================================================
         tn=1; $display("TC-%0d: Normal 64B, correct FCS", tn);
+        err0 = errors;   // P0-03: 本用例错误基线
         xb(64'hD5555555555555FB, 8'h01);
         td[0]=64'hAAAA000000000001; td[1]=64'hAAAA000000000009;
         td[2]=64'hAAAA000000000011; td[3]=64'hAAAA000000000019;
@@ -94,12 +100,13 @@ module tb_rx_engine_10g;
         if (rx_fcs_err_o)   begin $error("TC-1 FAIL: unexpected fcs_err");   errors=errors+1; end
         if (rx_frame_err_o) begin $error("TC-1 FAIL: unexpected frame_err"); errors=errors+1; end
         if (rx_frame_cnt_o!=1) begin $error("TC-1 FAIL: frame_cnt=%0d",rx_frame_cnt_o); errors=errors+1; end
-        if (errors==0) $display("TC-1 PASS");
+        if (errors==err0) $display("TC-%0d PASS", tn);
 
         //===========================================================
         // TC-2: 48B frame, CORRECT FCS → expect frame_err (short)
         //===========================================================
         tn=2; $display("TC-%0d: 48B frame, expect frame_err", tn);
+        err0 = errors;   // P0-03: 本用例错误基线
         xb(64'hD5555555555555FB, 8'h01);
         td[0]=64'hFEED000000000001; td[1]=64'hFEED000000000009;
         td[2]=64'hFEED000000000011; td[3]=64'hFEED000000000019;
@@ -111,12 +118,13 @@ module tb_rx_engine_10g;
         repeat(20) @(posedge clk);
         if (!rx_frame_err_o) begin $error("TC-2 FAIL: expected frame_err for short frame"); errors=errors+1; end
         if (rx_fcs_err_o)   begin $error("TC-2 FAIL: unexpected fcs_err"); errors=errors+1; end
-        if (errors==0) $display("TC-2 PASS");
+        if (errors==err0) $display("TC-%0d PASS", tn);
 
         //===========================================================
         // TC-3: 64B frame, WRONG FCS → expect fcs_err
         //===========================================================
         tn=3; $display("TC-%0d: 64B frame, wrong FCS", tn);
+        err0 = errors;   // P0-03: 本用例错误基线
         xb(64'hD5555555555555FB, 8'h01);
         td[0]=64'hDEAD000000000001; td[1]=64'hDEAD000000000009;
         td[2]=64'hDEAD000000000011; td[3]=64'hDEAD000000000019;
@@ -128,12 +136,13 @@ module tb_rx_engine_10g;
         repeat(3) xi();
         repeat(20) @(posedge clk);
         if (!rx_fcs_err_o) begin $error("TC-3 FAIL: expected fcs_err for wrong FCS"); errors=errors+1; end
-        if (errors==0) $display("TC-3 PASS");
+        if (errors==err0) $display("TC-%0d PASS", tn);
 
         //===========================================================
         // TC-4: Back-to-back x2, correct FCS
         //===========================================================
         tn=4; $display("TC-%0d: Back-to-back x2", tn);
+        err0 = errors;   // P0-03: 本用例错误基线
         // Frame 1
         xb(64'hD5555555555555FB, 8'h01);
         td[0]=64'h1000100010001001; td[1]=64'h1000100010001009;
@@ -157,12 +166,13 @@ module tb_rx_engine_10g;
         repeat(20) @(posedge clk);
         if (rx_fcs_err_o) begin $error("TC-4 FAIL: fcs_err"); errors=errors+1; end
         if (rx_frame_cnt_o<2) begin $error("TC-4 FAIL: frame_cnt=%0d",rx_frame_cnt_o); errors=errors+1; end
-        if (errors==0) $display("TC-4 PASS");
+        if (errors==err0) $display("TC-%0d PASS", tn);
 
         //===========================================================
         // TC-5: RX disable/re-enable (frame after re-enable)
         //===========================================================
         tn=5; $display("TC-%0d: RX disable/re-enable", tn);
+        err0 = errors;   // P0-03: 本用例错误基线
         rx_enable_i=0; repeat(20) @(posedge clk); rx_enable_i=1;
         xb(64'hD5555555555555FB, 8'h01);
         td[0]=64'hBEEF000000000001; td[1]=64'hBEEF000000000009;
@@ -175,13 +185,19 @@ module tb_rx_engine_10g;
         repeat(3) xi();
         repeat(20) @(posedge clk);
         if (rx_fcs_err_o) begin $error("TC-5 FAIL: fcs_err"); errors=errors+1; end
-        if (errors==0) $display("TC-5 PASS");
+        if (errors==err0) $display("TC-%0d PASS", tn);
 
         //===========================================================
-        // TC-6: Preamble SFD at wrong lane (SFD=0xD5 at lane 3 not lane 0)
-        //   → should still detect via ST_PREAMBLE path
+        // TC-6: SFD 不在 lane0 的畸形拍 (SFD=0xD5 落在 lane3)
+        //   P0-03: 原实现此处无条件打印 "TC-6 PASS (alignment not checked)", 属假 PASS。
+        //   XGMII 规定前导/SFD 必须自 lane0 起; rx_engine 仅在 rxc==8'h01 (lane0 控制)
+        //   起帧, 故该畸形帧的唯一正确行为是"丢弃不计帧"。
+        //   这里改为严格校验: 帧计数不得变化, 且不得产生 fcs/frame 错误。
+        //   注意: RX 块对齐本身仍未闭环 (评审 P1-02), 不在本用例判定范围内。
         //===========================================================
-        tn=6; $display("TC-%0d: Preamble with SFD at lane 3", tn);
+        tn=6; $display("TC-%0d: malformed SFD lane (must be dropped)", tn);
+        err0 = errors;   // P0-03: 本用例错误基线
+        cnt0 = rx_frame_cnt_o;
         xb(64'h55555555D5555555, 8'h01);
         td[0]=64'hCCCC000000000001; td[1]=64'hCCCC000000000009;
         td[2]=64'hCCCC000000000011; td[3]=64'hCCCC000000000019;
@@ -192,15 +208,26 @@ module tb_rx_engine_10g;
         xb({32'h07070707, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]}, 8'hF0); // MI-061-B1: FCS 拍 lanes4-7=0x07 idle (真实线格式, 覆盖 FCS 剥离路径) // MI-061-B3
         repeat(3) xi();
         repeat(20) @(posedge clk);
-        // SFD at wrong lane: data alignment will be offset, but CRC should still work
-        // Just verify no simulation crash
-        $display("TC-6 PASS (alignment not checked)");
+        if (rx_frame_cnt_o != cnt0) begin
+            $error("TC-6 FAIL: 畸形帧被计入帧数 (frame_cnt %0d -> %0d)", cnt0, rx_frame_cnt_o);
+            errors=errors+1;
+        end
+        if (rx_fcs_err_o)   begin $error("TC-6 FAIL: unexpected fcs_err");   errors=errors+1; end
+        if (rx_frame_err_o) begin $error("TC-6 FAIL: unexpected frame_err"); errors=errors+1; end
+        if (errors==err0) $display("TC-%0d PASS", tn);
 
         $display("\n========================================");
-        if (errors==0) $display("  ALL %0d TESTS PASSED", tn);
-        else           $display("  %0d/%0d FAILED", errors, tn);
-        $display("========================================\n");
-        $finish;
+        if (errors==0) begin
+            $display("  ALL %0d TESTS PASSED", tn);
+            $display("RESULT: PASS");
+            $display("========================================\n");
+            $finish;
+        end else begin
+            $display("  %0d/%0d FAILED", errors, tn);
+            $display("RESULT: FAIL");
+            $display("========================================\n");
+            $fatal(1, "tb_rx_engine_10g: %0d/%0d tests failed", errors, tn);
+        end
     end
 
 endmodule

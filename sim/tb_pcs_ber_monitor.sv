@@ -144,6 +144,8 @@ module tb_pcs_ber_monitor;
         $display("========================================");
         if (tc_fail > 0)
             $display(" RED PHASE: Expected FAIL — stub confirmed");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_pcs_ber_monitor: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 

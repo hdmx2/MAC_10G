@@ -59,30 +59,30 @@
 
 | 检查项 | 标准参考 | 结果 | 证据 |
 |--------|---------|------|------|
-| Sync Header 生成 | Clause 49.2.4 Table 49-4 | **PASS** | RTL L46-80: `txc==0→SH=01`，`txc≠0→SH=10` |
-| Block Type Field LUT | Table 49-4 编码表 | **PASS** | RTL L48-76: casez 覆盖 0x00/0x80/0xFF/0x01/0x03/0x07/0x0F/0x1F/0x3F/0x7F/0xC0/0xE0/0xF0/0xF8/0xFC/0xFE |
-| 控制字符透传 | Clause 49.2.4 | **PASS** | RTL: payload 字节原样输出，控制字符值不编码 |
-| 无效 txc 处理 | Clause 49.2.4 | **PASS** | RTL L72: default→BTF=0xFF（Error 块传播） |
-| /S/ 起始块 (/0xFB) | Clause 49.2.4 | **PASS** | txc=0x80 且 txd[7:0]=0xFB→BTF=0x78 |
-| /T/ 终止块 (/0xFD) | Clause 49.2.4 | **PASS** | txc 最小非零位→对应 Lane 为 /T/ |
-| /I/ IDLE (/0x07) | Clause 49.2.4 | **PASS** | txc=0xFF→BTF=0x1E，全 IDLE 帧间隙 |
-| /O/ Ordered Set (/0x9C) | Clause 49.2.4 | **PASS** | txc=0x80 且 txd[7:0]=0x9C→BTF=0x4B |
-| /E/ Error (/0xFE) | Clause 49.2.4 | **PASS** | BTF=0xFF 全 /E/ 传播 |
+| Sync Header 生成 | Clause 49.2.4 Table 49-4 | **PASS** | RTL: `txc==0→SH=01`，`txc≠0→SH=10` |
+| Block Type Field LUT | Table 49-1 / Figure 49-7 | **整改后待复评** | P0-02（64B/66B）：原实现终止块 BTF 按 lane 镜像（0x80→0x87 … 0xFE→0xE1），已按 T lane0-7 → 0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF 修正 |
+| 控制字符透传 | Clause 49.2.4 | **整改后待复评** | P0-02（64B/66B）：C…C D…D 数据位置原为低位，已改为高 lane（0x66=4C+4D、0x55=2C+6D、0x33=6C+2D、0x2D=7C+1D；无 5C+3D/3C+5D） |
+| 无效 txc 处理 | Clause 49.2.4 | **整改后待复评** | P0-02（64B/66B）：原 default→BTF=0xFF（0xFF 是合法 T lane7），已改为 BTF=0x00 错误块 |
+| /S/ 起始块 (/0xFB) | Clause 49.2.4 | **整改后待复评** | P0-02（64B/66B）：原证据写成 txc=0x80；正确入口为 txc=0x01 且 txd[7:0]=0xFB→BTF=0x78 |
+| /T/ 终止块 (/0xFD) | Clause 49.2.4 | **整改后待复评** | P0-02（64B/66B）：BTF 由 /T/ lane 决定（lane0-7→0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF） |
+| /I/ IDLE (/0x07) | Clause 49.2.4 | **整改后待复评** | BTF=0x1E 正确；但原评审未做标准对照，需随全表复评 |
+| /O/ Ordered Set (/0x9C) | Clause 49.2.4 | **整改后待复评** | 0x4B 为标准有序集 BTF；本设计 XGMII 入口 0x01+/O/ 属简化扩展，需复评 |
+| /E/ Error (/0xFE) | Clause 49.2.4 | **整改后待复评** | P0-02（64B/66B）：错误块 BTF 改为 0x00，不再用合法的 0xFF |
 
-**结论**: PASS。DD §1.4 编码表全部 16 种有效 txc 模式均已实现。
+**结论**: **整改后待复评**。P0-02（64B/66B）已按 IEEE 802.3 Table 49-1 修正编码器（终止块 BTF、C…C D…D 数据位置、非法 txc 错误块），但尚未在 Windows + Vivado 2020.2 上完成 XSim 回归与实链互通，不能判 PASS。
 
 #### 2.1.2 WBS-3.2 pcs_64b66b_dec（64B/66B 解码器）
 
 | 检查项 | 标准参考 | 结果 | 证据 |
 |--------|---------|------|------|
-| SH=01 → 数据块 | Clause 49.2.5 | **PASS** | RTL L42-44: rxc=0x00，rxd=payload |
-| SH=10 → 控制块 | Clause 49.2.5 | **PASS** | RTL L45-73: 解析 BTF 恢复 txc/rxd |
-| SH=00/11 → 同步头错误 | Clause 49.2.5 | **PASS** | RTL L76-78: sh_err_o=1 |
-| BTF 反向映射表 | DD §2.5 | **PASS** | RTL L49-68: casez 覆盖 0x1E/0x2D/0x33/0x4B/0x55/0x66/0x78/0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF |
-| Error BTF → ctrl_err | Clause 49.2.5 | **PASS** | RTL L69-71: BTF=0xFF→ctrl_err_o=1, txc=0xFF |
+| SH=01 → 数据块 | Clause 49.2.5 | **PASS** | RTL: rxc=0x00，rxd=payload |
+| SH=10 → 控制块 | Clause 49.2.5 | **整改后待复评** | P0-02（64B/66B）：BTF 反向映射已按 Table 49-1 重写 |
+| SH=00/11 → 同步头错误 | Clause 49.2.5 | **PASS** | RTL: sh_err_o=1 |
+| BTF 反向映射表 | Table 49-1 / Figure 49-7 | **整改后待复评** | P0-02（64B/66B）：0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF → T lane0-7；0x2D/0x33/0x66/0x55 数据源位段已修正 |
+| Error BTF → ctrl_err | Clause 49.2.5 | **整改后待复评** | P0-02（64B/66B）：0xFF 是合法 T lane7；未定义 BTF（如 0x00）→ ctrl_err_o=1, txc=0xFF |
 | 同步头错误统计 (BER) | Clause 49.2.11 | **PASS** | sh_err_o 脉冲输出给 BER 监测器 |
 
-**结论**: PASS。DD §2.5 反向映射表完整覆盖。
+**结论**: **整改后待复评**。反向映射表已按 Table 49-1 重写，待 XSim 回归（tb_pcs_64b66b_dec）与实链互通后复评。
 
 #### 2.1.3 WBS-3.4 pcs_scrambler（扰码器）
 
