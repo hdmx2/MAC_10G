@@ -54,7 +54,7 @@ TR-2026-005 评审意见书确认的未闭环/有条件闭环项 + 新发现问�
 | tb_mac_10g_fullchain | ① | 同上 | 18/18 PASS |
 | tb_mac_10g | 层级引用过时 (dut.u_tx/u_rx → mac_core 内为 u_tx_engine/u_rx_engine) | TB 层级名修正 | 6/6 PASS |
 
-**脚本修复** (符合 Detailed_Design §4303 约定 "综合脚本不加 BEHAVIORAL 宏, TB 编译时加"):
+**脚本修复** (符合 Detailed_Design §9.2.6 约定 "综合脚本不加 BEHAVIORAL 宏, TB 编译时加"; 2026-12-21 勘误: 原引 §4303 实为 DD 文件行号, DD 无该编号章节):
 - `sim/run_regression_mi059b.ps1`: RTL 编译行加 `-d BEHAVIORAL`
 - `sim/run_tb_mi061.ps1`: 同上
 

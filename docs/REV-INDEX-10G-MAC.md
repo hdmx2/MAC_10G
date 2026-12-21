@@ -102,6 +102,7 @@ GJB_Review_TR-2026-002/ (TR-002, MI-040~053 整改)
 | CSR_Register_Map.md | 寄存器映射 | 接口设计文档 |
 | User_Manual_10G_MAC_IP.md | 用户手册 | SUM |
 | Integration_Guide_10G_MAC_IP.md | 集成指南 | 接口需求规格 |
+| Version_Description.md | 软件版本说明（VDD 草案，2026-12-21 新增，待签） | VDD |
 
 ### 3.2 过程管理文档
 
@@ -125,6 +126,7 @@ GJB_Review_TR-2026-002/ (TR-002, MI-040~053 整改)
 | PCS_Verification_Plan.md | PCS 验证计划 |
 | coverage_report_phase5.md | 覆盖率报告（2026-08 历史数据，非候选批次证据） |
 | Test_Report_2026-12-21.md | 候选批次静态评审/门禁结果；动态与综合 NOT RUN |
+| Manual_Signoff_Checklist_2026-12-21.md | 人工签批清单与待验证关闭项汇总（姓名/日期/结论一律待签/待填/待验证；2026-12-21 新增） |
 | evidence/README.md | 归档证据路径与命名规范、`.gitignore` 白名单、Windows 采集命令（P0-04；本轮 NOT RUN） |
 | MTBF_Analysis_Report.md | MTBF 分析报告 |
 | Retrospective_Report.md | 回顾报告 |

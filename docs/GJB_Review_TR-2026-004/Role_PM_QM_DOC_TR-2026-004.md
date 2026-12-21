@@ -129,7 +129,7 @@
 ### 重点 11：CSR 寄存器映射 — **多套方案冲突 + RTL bug（P0）**
 - **两套地址方案并存冲突**：
   - 方案 A（RTL csr_reg_map.sv 第 66–72 行 + CSR_Register_Map.md）：PCS 0x000 / PMA 0x100 / MDIO 0x200 / INTR 0x300 / STATS 0x400 / MAC 0x600。
-  - 方案 B（User_Manual §4 + Detailed_Design §2681/§2724）：MAC_CONTROL 0x400 / CAM 0x420 / MDIO 0x520 / PCS_STATUS 0x6A0 / STATS 0x6E0 / IRQ 0xA00 / WDT 0xA40。
+  - 方案 B（User_Manual §4 + Detailed_Design §5.5.3/§5.5.4；2026-12-21 勘误：原引 §2681/§2724 实为 DD 文件行号，DD 无该编号章节，改按实际章节引用）：MAC_CONTROL 0x400 / CAM 0x420 / MDIO 0x520 / PCS_STATUS 0x6A0 / STATS 0x6E0 / IRQ 0xA00 / WDT 0xA40。
   - 两套方案 MDIO 地址（0x200 vs 0x520）、MAC 地址（0x600 vs 0x410）完全不同，文档与 RTL 无法对齐。
 - **MDIO_CTRL 位定义三处矛盾**：
   - RTL csr_reg_map.sv 第 235 行：bit31=start, bit30=clause45_en, bits[29:28]=op, bits[20:16]=phy_addr, bits[4:0]=devad。
@@ -182,7 +182,7 @@
 #### P0-5 CSR 地址方案冲突 + MDIO_CTRL 位定义三处矛盾
 - **描述**：RTL/CSR_Register_Map 与 User_Manual/Detailed_Design 两套地址方案冲突；MDIO_CTRL 位定义 RTL/CSR_Register_Map/User_Manual 三处互不兼容。
 - **GJB 依据**：GJB 438C 接口设计文档一致性、GJB 5000B-2021 RDM 配置项基线。
-- **证据**：csr_reg_map.sv 第 66–72/235 行；CSR_Register_Map.md §2.3；User_Manual §4.4；Detailed_Design §2681。
+- **证据**：csr_reg_map.sv 第 66–72/235 行；CSR_Register_Map.md §2.3；User_Manual §4.4；Detailed_Design §5.5.3（2026-12-21 勘误：原引 §2681 实为 DD 文件行号，DD 无该编号章节）。
 - **整改建议**：① 确定唯一权威 CSR 地址方案并全文档统一；② 生成 CSR 映射的 RTL↔文档自动化比对脚本；③ MDIO_CTRL 位定义以 RTL 为准回灌文档。
 
 #### P0-6 RTL CSR 地址别名 bug（TC14 失败）
@@ -208,7 +208,7 @@
 #### P1-2 过温关断阈值跨文档四值矛盾
 - **描述**：关断阈值 PRD/HLD(line482/1999)/DD/UserManual/Security=95°C，HLD §9.4.5=105°C，Thermal_Margin §4.1=100°C；降频阈值 Thermal=70°C vs HLD §9.4.5=95°C vs PRD=持续告警N秒。
 - **GJB 依据**：GJB 546A-2020 failsafe 一致性、GJB 438C 设计文档一致性。
-- **证据**：PRD §6.2；HLD §9.4.5（105°C）与 line 482/1999（95°C）自相矛盾；Detailed_Design §2726（950=95°C）；User_Manual §4.10；Thermal_Margin §4.1（100°C）。
+- **证据**：PRD §6.2；HLD §9.4.5（105°C）与 line 482/1999（95°C）自相矛盾；Detailed_Design §5.5.3（0xA58 `TEMP_THRESH_CRIT` 默认 0x0000_03B6 = 950，即 95.0°C；2026-12-21 勘误：原引 §2726 实为 DD 文件行号，DD 无该编号章节）；User_Manual §4.10；Thermal_Margin §4.1（100°C）。
 - **整改建议**：① 确定唯一三级阈值表（告警/降频/关断）；② 全文档统一；③ HLD §9.4.5 关断 105°C 超工业级 100°C，必须下修。
 
 #### P1-3 RTM 需求 F 编号错位（追溯链断裂）
