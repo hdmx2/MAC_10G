@@ -268,22 +268,21 @@ foreach ($tb in $allTbs) {
         Log-Msg "TB $tbName : PASS"
         $results += [PSCustomObject]@{TB=$tbName; Result="PASS"}
         $passCount++
-    } elseif ($hasPass -and -not $explicitResultFail) {
-        $tbResult = "PASS"
-        Log-Msg "TB $tbName : PASS (with notes)"
-        $results += [PSCustomObject]@{TB=$tbName; Result="PASS (notes)"}
-        $passCount++
     } else {
-        # No explicit PASS/FAIL marker - check sim exit code
-        if ($simExit -eq 0) {
+        # P0-03: 删除旧 "PASS (with notes)" 宽判据 —— 该分支在 exit≠0 且日志出现任意
+        #   PASS 字样时仍记 PASS, 是可利用的假 PASS 通道。现在退出码非 0 一律判 FAIL。
+        # 保留旧行为: 退出码 0 且无显式标记 (无自检 TB) → "PASS (no marker)",
+        #   结果串本身标注判定强度弱, 不作为强判定证据。
+        if ($simExit -eq 0 -and -not $explicitResultFail) {
             $tbResult = "PASS"
             Log-Msg "TB $tbName : PASS (no explicit marker, exit 0)"
             $results += [PSCustomObject]@{TB=$tbName; Result="PASS (no marker)"}
             $passCount++
         } else {
             $tbResult = "FAIL"
-            Log-Msg "TB $tbName : FAIL (sim exit $simExit)"
-            $results += [PSCustomObject]@{TB=$tbName; Result="FAIL (exit $simExit)"}
+            $reason = if ($simExit -ne 0) { "sim exit $simExit" } else { "RESULT: FAIL" }
+            Log-Msg "TB $tbName : FAIL ($reason)"
+            $results += [PSCustomObject]@{TB=$tbName; Result="FAIL ($reason)"}
             $failCount++
         }
     }

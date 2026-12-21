@@ -179,8 +179,8 @@ module tb_stats_cdc_bridge_mi058c5;
     // 超时保护
     initial begin
         #(AXI_CLK_PERIOD*500);
-        $display("TIMEOUT");
-        $finish;
+        $display("[FAIL] TIMEOUT");
+        $fatal(1, "tb_stats_cdc_bridge_mi058c5: TIMEOUT");
     end
 
 endmodule

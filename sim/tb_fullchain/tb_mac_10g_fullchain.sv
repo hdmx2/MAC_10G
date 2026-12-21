@@ -411,6 +411,8 @@ module tb_mac_10g_fullchain;
 
         $display("=== FULLCHAIN RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
         $display("WBS-4-C.6: PCS+PMA Fullchain Integration");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_mac_10g_fullchain: %0d check(s) FAILED", fail_cnt);
         $finish;
     end
 

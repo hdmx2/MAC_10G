@@ -183,6 +183,8 @@ module tb_mdio_master_45;
         //----------------------------------------------------------------------
         $display("\n=== RESULT: %0d PASS, %0d FAIL ===", tc_pass, tc_fail);
         $display("GREEN PHASE: Expect ALL PASS\n");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_mdio_master_45: %0d check(s) FAILED", tc_fail);
         $finish;
     end
 

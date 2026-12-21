@@ -75,8 +75,8 @@ module tb_pma_reset_controller;
     //--------------------------------------------------------------------------
     initial begin
         #(500_000); // 500 µs max
-        $display("[GLOBAL] TIMEOUT — simulation aborted after 500 µs");
-        $finish;
+        $display("[FAIL] TIMEOUT — simulation aborted after 500 µs");
+        $fatal(1, "tb_pma_reset_controller: TIMEOUT (500us)");
     end
 
     //--------------------------------------------------------------------------
@@ -183,6 +183,8 @@ module tb_pma_reset_controller;
         else
             $display("SOME TESTS FAILED");
 
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_tc != 0) $fatal(1, "tb_pma_reset_controller: %0d test(s) FAILED", fail_tc);
         $finish;
     end
 

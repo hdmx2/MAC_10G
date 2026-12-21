@@ -129,8 +129,8 @@ module tb_wdt_hb_monitor_mi062;
 
     initial begin
         #100000;
-        $display("[FAIL] TB timeout");
-        $finish;
+        $display("[FAIL] TIMEOUT: TB timeout");
+        $fatal(1, "tb_wdt_hb_monitor_mi062: TIMEOUT");
     end
 
 endmodule

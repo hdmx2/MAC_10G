@@ -206,6 +206,11 @@ module pcs_pma_wrapper_tb;
         $display("pcs_pma_wrapper_tb Summary: %0d PASS / %0d FAIL", tc_pass, tc_fail);
         if (tc_fail > 0) $display("SOME TESTS FAILED");
         else             $display("ALL TESTS PASSED");
+        // 判定证据格式对齐: run_all_cases.ps1 的 strict 判定只认 RESULT:[PASS|FAIL] / [PASS] / n/m PASS
+        if (tc_fail > 0) $display("RESULT: FAIL");
+        else             $display("RESULT: PASS");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "pcs_pma_wrapper_tb: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 endmodule

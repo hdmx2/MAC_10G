@@ -250,6 +250,8 @@ module tb_pma_cdc_mi058c2;
         else
             $display("结果: 有 FAIL (RED)");
         $display("============================================");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_pma_cdc_mi058c2: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 

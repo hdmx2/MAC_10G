@@ -196,6 +196,8 @@ module tb_intr_ctrl;
 
         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
         $display("GREEN PHASE: Expect ALL PASS");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_intr_ctrl: %0d check(s) FAILED", fail_cnt);
         $finish;
     end
 

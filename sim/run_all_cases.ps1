@@ -28,7 +28,9 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$RepoRoot = $(if ($env:MAC_10G_ROOT) { $env:MAC_10G_ROOT } else { "C:\work\MAC_10G" }),
+    # P0-05: 默认根目录由脚本位置推导 (sim/ 的上一级), 不再硬编码绝对路径;
+    #   $env:MAC_10G_ROOT 仍优先, 也可用 -RepoRoot 显式指定。
+    [string]$RepoRoot = $(if ($env:MAC_10G_ROOT) { $env:MAC_10G_ROOT } else { Split-Path -Parent $PSScriptRoot }),
     [string]$VivadoHome = $(if ($env:XILINX_VIVADO) { $env:XILINX_VIVADO } else { "C:\Xilinx\Vivado\2020.2" }),
     [int]$DefaultTimeoutSec = 600,
     [string[]]$Case = @(),
@@ -87,8 +89,12 @@ function Save-LogText {
 
 # ---------- 判定 ----------
 # PASS 判定强度:
-#   strict → 必须出现显式 PASS 证据 (RESULT: PASS / [PASS] / [TC PASS] / "n/m PASS, 0 FAIL")
+#   strict → 必须出现显式 PASS 证据 (RESULT: PASS / [PASS] / [TC PASS] / "n/m PASS" 且 n>=1)
 #   exit   → TB 无自检, 仅凭 xsim 退出码 (清单里已标注, 不掩盖问题)
+# P0-03: 假 PASS 通道封堵 —
+#   - PASS 计数必须为正: "PASS: 0" / "0/8 PASS" 不作为 PASS 证据 (否则 0 条通过也判 PASS);
+#   - 超时看护文本 (TIMEOUT 句式) 一律计失败证据, 不再只依赖外部 kill 的 TimedOut;
+#   - 12 条看护 TB 已改为 `[FAIL] TIMEOUT` + $fatal(1), 39 条无 $fatal 的 TB 已补失败退出。
 function Get-CaseVerdict {
     param(
         [string]$Text,
@@ -121,7 +127,11 @@ function Get-CaseVerdict {
             }
         }
         if ($ln -match '(?i)^\s*(ERROR|FATAL)\s*:') { $failEvidence += $ln; continue }
-        if ($ln -match 'RESULT:\s*PASS|\[PASS\]|\[TC\s*PASS\]|(?i)\d+/\d+\s+PASS|(?i)PASS:\s*\d+') { $passEvidence += $ln }
+        # P0-03: 超时看护文本判失败。只认“看护句式”, 不用裸 TIMEOUT 子串,
+        #   否则 wdt_timeout_o / TIMEOUT_CYCLES / "TC-002: WAIT_PLL timeout" 这类正常输出会误判。
+        if ($ln -match '\[\s*FAIL\s*\]\s*TIMEOUT|^\s*TIMEOUT\b|\[TIMEOUT\]|GLOBAL\s+TIMEOUT|Simulation\s+timeout|仿真超时') { $failEvidence += $ln; continue }
+        # P0-03: PASS 证据必须 > 0 条用例; 拒绝 "PASS: 0" 与 "0/8 PASS"
+        if ($ln -match 'RESULT:\s*PASS|\[PASS\]|\[TC\s*PASS\]|(?i)[1-9]\d*/\d+\s+PASS|(?i)PASS\s*[:=]\s*[1-9]') { $passEvidence += $ln }
     }
 
     if ($failEvidence.Count -gt 0) {

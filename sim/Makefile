@@ -55,6 +55,12 @@ VLAN_SRCS := $(RTL_PKG) $(RTL_MAC)/vlan_tag_10g.sv tb_vlan_tag_10g.sv
 XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM -d BEHAVIORAL
 XELAB_OPTS := -L $(WORK_LIB) --debug typical
 
+# ========== 判定用 FAIL 证据正则 ==========
+# P0-03: 旧写法 `! grep -q "FAIL"` 会被汇总行 "FAIL: 0" 恒匹配, 导致恒报 FAIL (假失败)。
+#   这里改为只匹配"非零失败"的证据: RESULT: FAIL / [FAIL] / [TC FAIL] / SOME TESTS FAILED /
+#   FAIL:n(n>0) / n FAIL / ERROR:, 不再匹配计数为 0 的汇总行。
+FAIL_PAT := RESULT: FAIL|\[FAIL\]|\[TC[[:space:]]*FAIL\]|SOME TESTS FAILED|FAIL[[:space:]]*[=:][[:space:]]*[1-9][0-9]*|[1-9][0-9]*[[:space:]]+FAIL([^=:0-9A-Za-z_]|$)|ERROR:
+
 # ========== Targets ==========
 .PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac test_cdc_handshake_sync test_pma_qpll_wrapper test_vlan clean
 
@@ -66,7 +72,7 @@ test_tx:
 	@echo "=== XSim test_tx: xsim ==="
 	@xsim tb_tx_engine_10g --runall > xsim_tx.log 2>&1; \
 	rc=$$?; cat xsim_tx.log; \
-	if grep -q "RESULT: PASS" xsim_tx.log && ! grep -q "FAIL" xsim_tx.log; then \
+	if grep -q "RESULT: PASS" xsim_tx.log && ! grep -Eq "$(FAIL_PAT)" xsim_tx.log; then \
 		echo "[test_tx] RESULT: PASS"; \
 	else \
 		echo "[test_tx] RESULT: FAIL"; rc=1; \
@@ -81,7 +87,7 @@ test_rx:
 	@echo "=== XSim test_rx: xsim ==="
 	@xsim tb_rx_engine_10g --runall > xsim_rx.log 2>&1; \
 	rc=$$?; cat xsim_rx.log; \
-	if grep -q "RESULT: PASS" xsim_rx.log && ! grep -q "FAIL" xsim_rx.log; then \
+	if grep -q "RESULT: PASS" xsim_rx.log && ! grep -Eq "$(FAIL_PAT)" xsim_rx.log; then \
 		echo "[test_rx] RESULT: PASS"; \
 	else \
 		echo "[test_rx] RESULT: FAIL"; rc=1; \
@@ -96,7 +102,7 @@ test_crc32_gen:
 	@echo "=== XSim test_crc32_gen: xsim ==="
 	@xsim tb_crc32_gen_10g --runall > xsim_gen.log 2>&1; \
 	rc=$$?; cat xsim_gen.log; \
-	if grep -q "RESULT: PASS" xsim_gen.log && ! grep -q "FAIL" xsim_gen.log; then \
+	if grep -q "RESULT: PASS" xsim_gen.log && ! grep -Eq "$(FAIL_PAT)" xsim_gen.log; then \
 		echo "[test_crc32_gen] RESULT: PASS"; \
 	else \
 		echo "[test_crc32_gen] RESULT: FAIL"; rc=1; \
@@ -111,7 +117,7 @@ test_crc32_chk:
 	@echo "=== XSim test_crc32_chk: xsim ==="
 	@xsim tb_crc32_chk_10g --runall > xsim_chk.log 2>&1; \
 	rc=$$?; cat xsim_chk.log; \
-	if grep -q "RESULT: PASS" xsim_chk.log && ! grep -q "FAIL" xsim_chk.log; then \
+	if grep -q "RESULT: PASS" xsim_chk.log && ! grep -Eq "$(FAIL_PAT)" xsim_chk.log; then \
 		echo "[test_crc32_chk] RESULT: PASS"; \
 	else \
 		echo "[test_crc32_chk] RESULT: FAIL"; rc=1; \
@@ -126,7 +132,7 @@ test_addr_filter:
 	@echo "=== XSim test_addr_filter: xsim ==="
 	@xsim tb_addr_filter_10g --runall > xsim_af.log 2>&1; \
 	rc=$$?; cat xsim_af.log; \
-	if grep -q "RESULT: PASS" xsim_af.log && ! grep -q "FAIL" xsim_af.log; then \
+	if grep -q "RESULT: PASS" xsim_af.log && ! grep -Eq "$(FAIL_PAT)" xsim_af.log; then \
 		echo "[test_addr_filter] RESULT: PASS"; \
 	else \
 		echo "[test_addr_filter] RESULT: FAIL"; rc=1; \
@@ -141,7 +147,7 @@ test_flow_ctrl:
 	@echo "=== XSim test_flow_ctrl: xsim ==="
 	@xsim tb_flow_ctrl_10g --runall > xsim_fc.log 2>&1; \
 	rc=$$?; cat xsim_fc.log; \
-	if grep -q "RESULT: PASS" xsim_fc.log && ! grep -q "FAIL" xsim_fc.log; then \
+	if grep -q "RESULT: PASS" xsim_fc.log && ! grep -Eq "$(FAIL_PAT)" xsim_fc.log; then \
 		echo "[test_flow_ctrl] RESULT: PASS"; \
 	else \
 		echo "[test_flow_ctrl] RESULT: FAIL"; rc=1; \
@@ -156,7 +162,7 @@ test_stats_block:
 	@echo "=== XSim test_stats_block: xsim ==="
 	@xsim tb_stats_block_10g --runall > xsim_sb.log 2>&1; \
 	rc=$$?; cat xsim_sb.log; \
-	if grep -q "RESULT: PASS" xsim_sb.log && ! grep -q "FAIL" xsim_sb.log; then \
+	if grep -q "RESULT: PASS" xsim_sb.log && ! grep -Eq "$(FAIL_PAT)" xsim_sb.log; then \
 		echo "[test_stats_block] RESULT: PASS"; \
 	else \
 		echo "[test_stats_block] RESULT: FAIL"; rc=1; \
@@ -171,7 +177,7 @@ test_cdc_handshake_sync:
 	@echo "=== XSim test_cdc_handshake_sync: xsim ==="
 	@xsim tb_cdc_handshake_sync --runall > xsim_cdc_hs.log 2>&1; \
 	rc=$$?; cat xsim_cdc_hs.log; \
-	if grep -q "RESULT: PASS" xsim_cdc_hs.log && ! grep -q "FAIL" xsim_cdc_hs.log; then \
+	if grep -q "RESULT: PASS" xsim_cdc_hs.log && ! grep -Eq "$(FAIL_PAT)" xsim_cdc_hs.log; then \
 		echo "[test_cdc_handshake_sync] RESULT: PASS"; \
 	else \
 		echo "[test_cdc_handshake_sync] RESULT: FAIL"; rc=1; \
@@ -186,7 +192,7 @@ test_pma_qpll_wrapper:
 	@echo "=== XSim test_pma_qpll_wrapper: xsim ==="
 	@xsim tb_pma_qpll_wrapper --runall > xsim_qpll.log 2>&1; \
 	rc=$$?; cat xsim_qpll.log; \
-	if grep -q "RESULT: PASS" xsim_qpll.log && ! grep -q "FAIL" xsim_qpll.log; then \
+	if grep -q "RESULT: PASS" xsim_qpll.log && ! grep -Eq "$(FAIL_PAT)" xsim_qpll.log; then \
 		echo "[test_pma_qpll_wrapper] RESULT: PASS"; \
 	else \
 		echo "[test_pma_qpll_wrapper] RESULT: FAIL"; rc=1; \
@@ -201,7 +207,7 @@ test_vlan:
 	@echo "=== XSim test_vlan: xsim ==="
 	@xsim tb_vlan_tag_10g --runall > xsim_vlan.log 2>&1; \
 	rc=$$?; cat xsim_vlan.log; \
-	if grep -q "RESULT: PASS" xsim_vlan.log && ! grep -q "FAIL" xsim_vlan.log; then \
+	if grep -q "RESULT: PASS" xsim_vlan.log && ! grep -Eq "$(FAIL_PAT)" xsim_vlan.log; then \
 		echo "[test_vlan] RESULT: PASS"; \
 	else \
 		echo "[test_vlan] RESULT: FAIL"; rc=1; \
@@ -216,7 +222,7 @@ test_mac:
 	@echo "=== XSim test_mac: xsim ==="
 	@xsim tb_mac_10g --runall > xsim_mac.log 2>&1; \
 	rc=$$?; cat xsim_mac.log; \
-	if grep -q "RESULT: PASS" xsim_mac.log && ! grep -q "FAIL" xsim_mac.log; then \
+	if grep -q "RESULT: PASS" xsim_mac.log && ! grep -Eq "$(FAIL_PAT)" xsim_mac.log; then \
 		echo "[test_mac] RESULT: PASS"; \
 	else \
 		echo "[test_mac] RESULT: FAIL"; rc=1; \

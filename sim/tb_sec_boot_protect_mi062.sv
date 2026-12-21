@@ -211,8 +211,8 @@ module tb_sec_boot_protect_mi062;
 
     initial begin
         #100000;
-        $display("[FAIL] TB timeout");
-        $finish;
+        $display("[FAIL] TIMEOUT: TB timeout");
+        $fatal(1, "tb_sec_boot_protect_mi062: TIMEOUT");
     end
 
 endmodule
