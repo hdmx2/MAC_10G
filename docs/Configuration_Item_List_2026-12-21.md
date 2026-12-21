@@ -1,0 +1,182 @@
+# 10G MAC IP 候选批次配置项清单
+
+| 项目 | 内容 |
+|------|------|
+| 文档编号 | CIL-10G-MAC-2026-12-21 |
+| 文档版本 | V0.1（草案，待批准） |
+| 编制日期 | 2026-12-21 |
+| 编制角色 | 配置管理员 / 文档工程师（D11） |
+| 适用基线 | `64b02cc7e663c5385253dc5486fcc15072dc49f9`（`origin/master`） |
+| 候选批次 | 补丁 `0001`–`0018` |
+| 候选树 | `a98f2b070e551c699b482e59117f6c3bd2df1c64` |
+| 候选包 | `fullcase-bundle.zip` |
+| 候选包 SHA-256 | `7867943da63dd58e937b881425f83268c3dcc957046fc9d0179e48e269619599` |
+| 基线 tag | **未打（待用户批准）** |
+| 推送状态 | **未推送**（仅本地独立分支） |
+| 文档状态 | 草案；签署栏为空，未经批准 |
+
+> 本清单只登记候选批次的配置项标识与校验值，不表示该批次已通过评审、已验证或已获准归档。评审结论见 [TR-2026-009 评审记录](GJB_Review_TR-2026-009/Review_Record_2026-12-21.md)。
+
+---
+
+## 1. 基线标识
+
+| 项 | 值 | 校验方式 |
+|----|----|---------|
+| 基线分支 | `origin/master` | `git rev-parse origin/master` |
+| 基线提交 | `64b02cc7e663c5385253dc5486fcc15072dc49f9` | 完整 SHA-1，短号 `64b02cc` |
+| 基线提交说明 | `TR-2026-008 整改批次全量一致性门禁` | `git log -1` |
+| 候选树对象 | `a98f2b070e551c699b482e59117f6c3bd2df1c64` | `git rev-parse HEAD^{tree}` |
+| 候选提交数 | 18 | `git rev-list --count 64b02cc..HEAD` |
+| 变更规模 | 87 files changed, 11613 insertions(+), 2418 deletions(-) | `git diff --shortstat 64b02cc..HEAD` |
+| 工作区 | 干净（`git status --short` 无输出） | 复现时实测 |
+
+> 交接包 `README-apply.md` 曾声称 18 补丁树为 `9eb3399a4dcd9ecb7d9dc5dfdf307b2300c38d88`，与实测 `a98f2b0…` 不一致，已登记为 P2-02。本清单以实测 `a98f2b0…` 为准。
+
+---
+
+## 2. 补丁配置项（18 项）
+
+| 序号 | 补丁文件 | 提交 | 提交说明 |
+|------|---------|------|---------|
+| 0001 | `patches/0001-ci-Vivado.patch` | `d19d7880c4763ef8054b300d1de8793ee9fcf562` | ci: 增加静态门禁与 Vivado 自托管回归入口 |
+| 0002 | `patches/0002-fix-rtl-XGMII-FCS-CDC-GT.patch` | `9aac862f71c71055a5501ea3be8c0f0a7924cbe4` | fix(rtl): 统一 XGMII/FCS 契约并修复 CDC、GT 复位、中断与安全门控 |
+| 0003 | `patches/0003-docs-sim.patch` | `2378e371c7c14abdeb7a5ee35c8523503e622cb2` | docs+sim: 回灌参数与接口描述，加固回归入口失败出口 |
+| 0004 | `patches/0004-fix-datapath-p1.patch` | `8bb3afec30317b7a96fd7bb2a365b4c9ddec273e` | fix(rtl): 修复数据通路 P1 |
+| 0005 | `patches/0005-fix-clock-reset.patch` | `cb08063688152657d12b75ba68cea0df03ec5857` | fix(rtl): 修正 GT 用户时钟、复位域与中断同步 |
+| 0006 | `patches/0006-fix-security-safety.patch` | `52a4cea7957698d6facff55db7bbcb5db6e8c2ce` | fix(rtl): 加固安全启动、失效保护与监控 |
+| 0007 | `patches/0007-fix-stats-resource.patch` | `8a9ed582d381015b33c0dc6350221b6ebf7a1ef1` | fix(rtl): 补齐统计清零/溢出并收敛 RX FIFO 与时钟门控 |
+| 0008 | `patches/0008-verify-datapath.patch` | `663744668a60016d592b0ba8bcbfeacd6b74774e` | test: 修复无效判定并补 MAC-PCS 回环 |
+| 0009 | `patches/0009-fix-tail-fcs-rxlast.patch` | `819b78665eb8c6499bf2db36975d32dc6a24781a` | fix(rtl): 修正 TX 尾拍/FCS 选项与 RX 空尾拍 |
+| 0010 | `patches/0010-fix-term-crc.patch` | `1574a630adca0454cf9f3cd858b3aafdead90a62` | fix(rtl): 支持 RX 多 TERM 组合并统一 CRC 生成器 |
+| 0011 | `patches/0011-fix-csr-vlan.patch` | `3d86aff5299bc7785d88cb98dde15c784a9e6ff9` | fix(rtl): 接通 PCS/PMA CSR 与 VLAN 路径 |
+| 0012 | `patches/0012-fix-pcs-tx-block.patch` | `945eece600abaa1c5f642bc2896fc7292187b3bc` | fix(pcs): 移除 TX 双块注入并补 gearbox 溢出 |
+| 0013 | `patches/0013-test-hardening.patch` | `4cc31489a3743477b8dacceb55c80f9b48df3473` | test: 加固 PCS/PMA 与 CDC 验证判定 |
+| 0014 | `patches/0014-fix-cdc-handshake.patch` | `1b9dfcb97ca80ed3d8eaceae8b9537727fc0167c` | fix(cdc): 握手 ack 保持到 req 撤销 |
+| 0015 | `patches/0015-rtl-cleanup.patch` | `b8569fe2c1c865a79b874a825be35930dee88c57` | refactor(rtl): 清理死模块并修正顶层断言 |
+| 0016 | `patches/0016-vlan.patch` | `753e1b2ac5b467dd8a06dfcea0b117f6023f541f` | feat(mac): 实现 VLAN 标签插入与剥离 |
+| 0017 | `patches/0017-vlan-stats.patch` | `5eee5b9898da0154f9fcb13e50f9b49edf4bca2c` | fix(mac): 修正 VLAN 剥离后的统计长度并暴露计数器 |
+| 0018 | `patches/0018-fullcase-regression.patch` | `a770ec4c1452c62a40d8c8fea526db96e79ad38f` | test: 全 case 回归清单与入口 (MI-064) |
+
+> 补丁日期均为 2026-12-20（提交作者日期）。`patches/0000-all-fullcase.patch` **未使用**：使用它会额外在仓库根写入 `fullcase-report.md` 与 `0018-fullcase-regression.patch`，与 18 补丁树不一致。
+
+### 2.1 复现命令
+
+```bash
+git clone https://github.com/hdmx2/MAC_10G.git MAC_10G
+cd MAC_10G
+git checkout 64b02cc
+git config user.name "GJB Review"
+git config user.email review@local
+for p in patches/000[1-9]-*.patch patches/001[0-8]-*.patch; do
+  git -c am.keepcr=true am "$p" || exit 1
+done
+git rev-list --count 64b02cc..HEAD   # 期望 18
+git status --short                  # 期望为空
+git rev-parse HEAD^{tree}           # 期望 a98f2b070e551c699b482e59117f6c3bd2df1c64
+sha256sum fullcase-bundle.zip       # 期望 7867943d…619599
+```
+
+> 不要使用 `patches/000*.patch`：该通配只匹配 `0001`–`0009`，会漏掉 `0010`–`0018`。
+
+---
+
+## 3. 配置项划分
+
+| 配置项类别 | 目录 | 内容与数量 | 受控状态 |
+|-----------|------|-----------|---------|
+| RTL 源码 | `rtl/` | 49 个 `.sv`，按 `top/mac/pcs/pma/mgmt/cdc/interface` 划分；顶层 `rtl/top/mac_10g_top.sv` | 纳入候选树（Git 跟踪） |
+| 文档 | `docs/` | 候选树原有 84 个 `.md`；本轮新增 3 份，合计 87 个 `.md`（另有 3 个 `.txt` 证据）；评审记录子目录 `GJB_Review_TR-2026-002`~`009` | 纳入候选树；新增文档为草案 |
+| 仿真资产 | `sim/` | 57 个 `.sv`（含 39 个 `tb_*.sv` 与目录式 TB）、11 个 `.py`（cocotb/脚本）、`cases_manifest.json`、`run_all_cases.ps1` | 纳入候选树；`sim/fullcase_results/` 排除 |
+| CI / 门禁 | `ci/`、`.github/workflows/` | 6 个 `.py`、`README.md`、`baseline_report.md`；2 个 workflow（`static-checks.yml`、`vivado-regression.yml`） | 纳入候选树；门禁当前 FAIL |
+| 约束 | `constraints/`、`rtl/pma/` | `constraints/mac_10g.xdc`、`constraints/cdc_timing.xdc`、`rtl/pma/pma_gtys_wrapper.xdc` | 纳入候选树；存在 P1-04 错域问题 |
+| 综合/实现脚本与历史报告 | `synth/` | 35 个 `.tcl`（含 `run_vivado.tcl`、`run_impl_*.tcl`、`run_bitstream_*.tcl`）与 `reports/`、`impl_mi0*` 历史目录 | 脚本纳入；历史报告仅作佐证，不代表候选批次 |
+
+> 数量统计口径：候选树工作区文件计数（`find`），不含 `.git/`。文档数量随本轮新增文件变化，以最终提交后的 `git ls-files docs` 为准。
+
+### 3.1 本轮新增文档配置项
+
+| 文件 | 类型 | 状态 |
+|------|------|------|
+| `docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md` | 候选批次评审记录 | 草案，待签 |
+| `docs/Configuration_Item_List_2026-12-21.md` | 配置项清单 | 草案，待批准 |
+| `docs/Test_Report_2026-12-21.md` | 测试报告（静态） | 草案，待签 |
+
+### 3.2 本轮修改文档配置项
+
+| 文件 | 修改范围 |
+|------|---------|
+| `docs/REV-INDEX-10G-MAC.md` | 增加 TR-2026-009 索引与 MI-064；更新“最新有效”指针与版本 |
+| `docs/Micro_Improvement_Log.md` | 补登 MI-064 / MI-065 / MI-067（2026-12-21 补登） |
+| `docs/Issue_Log.md` | ISS-004 证据勘误；新增 ISS-035~ISS-038（Open） |
+| `docs/RTM_10G_MAC_2026-002.md` | DD 章节引用、15 个需求来源说明、26 条 AC 覆盖状态表 |
+
+---
+
+## 4. 构建产物与排除说明
+
+候选树沿用了基线仓库的构建残留。静态门禁 `repo_hygiene` 实测 2540 项发现，其中构建产物相关约 2465 项，主要包括：
+
+| 类别 | 示例 | 处理 |
+|------|------|------|
+| Vivado 波形/日志 | `*.wdb`、`*.log`、`*.jou`、`*.pb`、`*.str` | 已列入 `.gitignore`，但多数仍被 Git 跟踪（`artifact-tracked-ignored`） |
+| 综合/实现工程 | `*.xpr`、`*.dcp`、`*.rpt`、`*.rpx`、`xsim.dir/`、`.Xil/`、`.cache/`、`.hw/` | 不纳入配置项，不得作为候选批次证据 |
+| 临时源码/脚本 | `temp_*.sv`、`temp_*`、`run_*.tcl`（仓库根） | 不纳入配置项 |
+| 回归运行产物 | `sim/fullcase_results/`（CSV/Markdown/逐 case 日志） | `.gitignore` 排除，本轮不存在 |
+| 例外 | `sim/logs/*.log` | `.gitignore` 显式保留（N-06），仍属历史证据 |
+
+**排除原则**：
+
+1. 构建产物、波形、Vivado 工程与运行日志不作为配置项，不进入基线 tag。
+2. 本轮**没有**产生任何新的仿真/综合产物；`sim/fullcase_results/` 为空且被忽略，不能作为验证证据。
+3. 历史 `synth/reports/` 数值只作佐证，不得回灌为本轮 WNS/WHS/功耗结论。
+4. `patches/`、`dist/`、`fullcase-bundle.zip` 不入树；候选树内已核对无这些目录。
+5. 仓库根仍有约 2465 个被跟踪的构建产物，属于 P0-05/P1-09 存量问题，需在门禁整改时 `git rm --cached` 并补 `.gitignore`。
+
+---
+
+## 5. 变更控制与基线状态
+
+| 项 | 状态 | 说明 |
+|----|------|------|
+| CR 编号 | **缺失** | 18 个补丁无“变更申请—影响分析—批准”记录，仅有 MI 编号线索；属 P0-06/P1-09 |
+| 变更范围 | 未受控 | PRD 宣称 TOE/双子系统，候选 RTL 仅 MAC + PCS/PMA；范围裁剪需用户 CR（P0-01） |
+| 配置项清单 | 本文件（草案） | 待项目经理/配置管理员批准 |
+| 基线 tag | **未打（待用户批准）** | 未创建轻量/附注 tag，未推送 |
+| 基线归档 | 未执行 | 报告/日志/评审记录未归档为受控基线 |
+| 评审记录 | TR-2026-009（本批） | 结论“不通过，整改中”，签署待办 |
+| 门禁结论 | FAIL | `python3 ci/run_all.py` 2619 项；无 allowlist/偏差登记 |
+
+### 5.1 基线批准前置条件
+
+1. 用户明确批准候选树 `a98f2b0…` 作为基线，并指定 tag 名称与类型（轻量/附注）。
+2. P0-01~P0-06 关闭或有用户批准的 waiver；至少完成一次 Vivado 2020.2 仿真/综合复跑并回灌日志。
+3. 本清单与 TR-2026-009 评审记录完成签署。
+4. 构建产物从 Git 索引移除或提供可解释的 allowlist。
+
+---
+
+## 6. 校验记录
+
+| 校验 | 命令 | 结果 |
+|------|------|------|
+| 补丁数量 | `git rev-list --count 64b02cc..HEAD` | 18 |
+| 工作区 | `git status --short` | 空 |
+| 树对象 | `git rev-parse HEAD^{tree}` | `a98f2b070e551c699b482e59117f6c3bd2df1c64` |
+| bundle 摘要 | `sha256sum fullcase-bundle.zip` | `7867943da63dd58e937b881425f83268c3dcc957046fc9d0179e48e269619599` |
+| 变更规模 | `git diff --shortstat 64b02cc..HEAD` | 87 files, +11613/−2418 |
+| 静态门禁 | `python3 ci/run_all.py` | FAIL：repo_hygiene 2540 / param_consistency 0 / doc_traceability 79 |
+| tag | `git tag` | 空（未打 tag） |
+
+---
+
+## 7. 签署
+
+| 角色 | 姓名/代号 | 签署 | 日期 |
+|------|----------|------|------|
+| 配置管理员（编制） | 待签 | ________ | ____-__-__ |
+| 文档工程师（D11，核对） | 待签 | ________ | ____-__-__ |
+| 项目经理（R7，批准） | 待签 | ________ | ____-__-__ |
+| 质量工程师（QA-01，备案） | 待签 | ________ | ____-__-__ |
+
+> 本清单为草案，未经签署不得作为基线归档依据；不得代填姓名、签名或日期。
