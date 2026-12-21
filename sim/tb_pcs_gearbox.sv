@@ -35,8 +35,6 @@ module tb_pcs_gearbox;
     logic        rx_valid_i;
     logic [65:0] rx_block_o;
     logic        rx_valid_o;
-    logic [6:0]  block_sync_offset_i;  // MI-058-C6/P1-017: 6-bit→7-bit
-    logic        block_lock_i;
 
     // Test control
     integer tc_pass, tc_fail, tc_total;
@@ -137,9 +135,7 @@ module tb_pcs_gearbox;
         .rx_data_i           (rx_data_i),
         .rx_valid_i          (rx_valid_i),
         .rx_block_o          (rx_block_o),
-        .rx_valid_o          (rx_valid_o),
-        .block_sync_offset_i (block_sync_offset_i),
-        .block_lock_i        (block_lock_i)
+        .rx_valid_o          (rx_valid_o)
     );
 
     // Clock generation
@@ -153,8 +149,6 @@ module tb_pcs_gearbox;
         tx_valid_i = 1'b0;
         rx_data_i  = 32'd0;
         rx_valid_i = 1'b0;
-        block_sync_offset_i = 6'd0;
-        block_lock_i = 1'b0;
         repeat(10) @(posedge clk);
         rst_n = 1'b1;
         repeat(5) @(posedge clk);
@@ -221,8 +215,6 @@ module tb_pcs_gearbox;
         // TC8: RX drive — feed 32-bit word, expect block output
         rx_data_i  = 32'hABCD1234;
         rx_valid_i = 1'b1;
-        block_lock_i = 1'b1;
-        block_sync_offset_i = 6'd0;
         repeat(10) @(posedge clk);
         // 用采集计数判定 (>=1 个 rx_valid_o 脉冲), 不依赖瞬时采样
         check_tc(8, "RX drive block output valid", (rx_block_cnt >= 1));
@@ -230,16 +222,14 @@ module tb_pcs_gearbox;
         // TC9: RX block output non-zero
         check_tc(9, "RX block output non-zero", (rx_block_o != 66'd0));
 
-        // TC10: RX without block_lock — should still function
-        block_lock_i = 1'b0;
+        // TC10: P1-02(b): 无 block_lock 输入, RX 通路应与锁定无关
         sticky_rst = 1; @(posedge clk); sticky_rst = 0;
         rx_data_i = 32'h5555AAAA;
         rx_valid_i = 1'b1;
         repeat(40) @(posedge clk);
-        check_tc(10, "RX unlocked explore mode", (rx_valid_o_sticky == 1'b1));
+        check_tc(10, "RX continuous (no lock input)", (rx_valid_o_sticky == 1'b1));
 
         // TC11: TX continuous stream
-        block_lock_i = 1'b1;
         sticky_rst = 1; @(posedge clk); sticky_rst = 0;
         repeat(33) begin
             @(posedge clk);
@@ -265,14 +255,12 @@ module tb_pcs_gearbox;
         check_tc(12, "RX burst 68 words output", (rx_valid_o_sticky == 1'b1));
 
         // =====================================================================
-        // TC13: TX with block_lock change — 严格逐字比对 tx_data_o 序列
+        // TC13: TX 严格逐字比对 tx_data_o 序列
         //   1 个 66B 块从空 (reset) 状态进入 → 恰好 2 个 32b 字, 余 2 bit 残留:
         //     word0 = blk[31:0] = 0x7654_3210, word1 = blk[63:32] = 0xFEDC_BA98
-        //   且 block_lock=0 不影响 TX 通路 (无溢出/ready 常高)。
+        //   P1-02(b): gearbox 无 block_lock 输入, TX 通路与锁定无关。
         // =====================================================================
         do_reset();
-        block_lock_i = 1'b0;
-        block_sync_offset_i = 7'd0;
         @(negedge clk);
         tx_block_i = BLK_T13;
         tx_valid_i = 1'b1;
@@ -280,7 +268,7 @@ module tb_pcs_gearbox;
         tx_valid_i = 1'b0;
         repeat(10) @(posedge clk);
         #1;
-        check_tc(13, "TX block_lock=0 exact tx_data_o seq",
+        check_tc(13, "TX exact tx_data_o seq",
                  (tx_word_cnt == 2)                        &&
                  (tx_word_q[0] == 32'h7654_3210)            &&
                  (tx_word_q[1] == 32'hFEDC_BA98)            &&
@@ -290,13 +278,12 @@ module tb_pcs_gearbox;
                  (tx_ovf_cnt_o == 16'd0));
 
         // =====================================================================
-        // TC14: RX with offset=33 — 严格逐字比对 rx_block_o
+        // TC14: RX 严格逐字比对 rx_block_o (P1-02(b): 原 offset=33 已删除)
         //   3 个 32b 字 (96 bit) → 恰好 1 个 66B 块, 余 30 bit 残留:
         //     blk = {RX_W2[1:0], RX_W1, RX_W0} = {2'b01, 0x1234_5678, 0xDEAD_BEEF}
+        //   说明: 抽取与块同步偏移无关 (位连续重组), 对齐在 pcs_block_sync。
         // =====================================================================
         do_reset();
-        block_sync_offset_i = 7'd33;
-        block_lock_i = 1'b1;
         @(negedge clk);
         rx_data_i  = RX_W0;
         rx_valid_i = 1'b1;
@@ -308,7 +295,7 @@ module tb_pcs_gearbox;
         rx_valid_i = 1'b0;
         repeat(10) @(posedge clk);
         #1;
-        check_tc(14, "RX offset=33 exact 66B block",
+        check_tc(14, "RX exact 66B block (offset-independent)",
                  (rx_block_cnt == 1)                                        &&
                  (rx_block_q[0] == {RX_W2[1:0], RX_W1, RX_W0})              &&
                  (rx_valid_o == 1'b0));
@@ -320,7 +307,6 @@ module tb_pcs_gearbox;
         //   期望: 无溢出脉冲, tx_ovf_cnt_o 保持 0, 输出 66 个字。
         // =====================================================================
         do_reset();
-        block_lock_i = 1'b1;
         for (i = 0; i < 32; i = i + 1) begin
             @(negedge clk);
             tx_block_i = BLK_RATE;
@@ -346,7 +332,6 @@ module tb_pcs_gearbox;
         //   输入被丢弃 → tx_overflow_o 出现单拍脉冲, tx_ovf_cnt_o 递增。
         // =====================================================================
         do_reset();
-        block_lock_i = 1'b1;
         for (i = 0; i < 16; i = i + 1) begin
             @(negedge clk);
             tx_block_i = BLK_RATE;

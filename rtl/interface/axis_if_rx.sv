@@ -2,19 +2,20 @@
 //=============================================================================
 // axis_if_rx.sv — AXI4-Stream 64-bit RX接口适配
 // 项目: MAC_10G Phase 1
-// 功能: FIFO侧 73-bit → 用户侧 64-bit + tkeep[7:0] + tlast
+// 功能: FIFO侧 74-bit → 用户侧 64-bit + tkeep[7:0] + tlast + tuser
 // MI-055 (CRT-106): 扩展到 73 位, 修正解包顺序, 传播 tlast
+// P1-05: 扩展到 74 位, [73]=tuser 错误位 — 区分 0 字节正常帧尾拍 与 整帧丢弃界标
 //=============================================================================
 
 module axis_if_rx #(
     parameter int DATA_WIDTH = 64,
     parameter int KEEP_WIDTH = 8,
-    parameter int FIFO_WIDTH = 73   // DATA_WIDTH + KEEP_WIDTH + 1 (tlast)
+    parameter int FIFO_WIDTH = 74   // DATA_WIDTH + KEEP_WIDTH + 1 (tlast) + 1 (tuser)
 ) (
     input  logic                     clk,
     input  logic                     rst_n,
 
-    // FIFO侧 (73-bit输入)
+    // FIFO侧 (74-bit输入)
     input  logic [FIFO_WIDTH-1:0]    fifo_rd_data,
     input  logic                     fifo_empty,
     output logic                     fifo_rd_en,
@@ -24,6 +25,7 @@ module axis_if_rx #(
     output logic [KEEP_WIDTH-1:0]    m_axis_tkeep,
     output logic                     m_axis_tvalid,
     output logic                     m_axis_tlast,
+    output logic                     m_axis_tuser,
     input  logic                     m_axis_tready
 );
 
@@ -38,6 +40,7 @@ module axis_if_rx #(
     logic [KEEP_WIDTH-1:0] keep_r;
     logic                  valid_r;
     logic                  last_r;   // MI-055: tlast 寄存器
+    logic                  user_r;   // P1-05: tuser 寄存器
 
     // 预取条件: 输出寄存器空闲, 或当前数据被消费
     wire pop_fifo = !fifo_empty && (!valid_r || (valid_r && m_axis_tready));
@@ -50,18 +53,21 @@ module axis_if_rx #(
             data_r  <= '0;
             keep_r  <= '0;
             last_r  <= 1'b0;
+            user_r  <= 1'b0;
         end else if (pop_fifo) begin
             // FWFT: fifo_rd_data 已是头部数据, 直接打入寄存器
             // MI-055 (CRT-106 P0-024): 修正解包顺序
-            //   [72]=tlast, [71:64]=tkeep, [63:0]=tdata
+            //   [73]=tuser, [72]=tlast, [71:64]=tkeep, [63:0]=tdata
             valid_r <= 1'b1;
             data_r  <= fifo_rd_data[63:0];
             keep_r  <= fifo_rd_data[71:64];
             last_r  <= fifo_rd_data[72];
+            user_r  <= fifo_rd_data[73];   // P1-05
         end else if (valid_r && m_axis_tready) begin
             // 已消费但 FIFO 空, 无新数据
             valid_r <= 1'b0;
             last_r  <= 1'b0;
+            user_r  <= 1'b0;
         end
     end
 
@@ -70,6 +76,8 @@ module axis_if_rx #(
     assign m_axis_tvalid = valid_r;
     // MI-055 (CRT-106 P0-022): 从 FIFO 传播 tlast (原硬编码 1'b0)
     assign m_axis_tlast  = last_r;
+    // P1-05: tuser=1 表示本帧在 MAC RX 边界被整帧丢弃
+    assign m_axis_tuser  = user_r;
 
     //=========================================================================
     // SVA 断言 (MI-051-D: 适配寄存器化输出)

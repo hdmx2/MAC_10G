@@ -20,8 +20,6 @@ module pcs_gearbox_tb;
     logic        rx_valid_i;
     logic [65:0] rx_block_o;
     logic        rx_valid_o;
-    logic [6:0]  block_sync_offset_i;  // MI-058-C6/P1-017: 6-bit→7-bit
-    logic        block_lock_i;
 
     //--------------------------------------------------------------------------
     // Clock generation
@@ -46,9 +44,7 @@ module pcs_gearbox_tb;
         .rx_data_i           (rx_data_i),
         .rx_valid_i          (rx_valid_i),
         .rx_block_o          (rx_block_o),
-        .rx_valid_o          (rx_valid_o),
-        .block_sync_offset_i (block_sync_offset_i),
-        .block_lock_i        (block_lock_i)
+        .rx_valid_o          (rx_valid_o)
     );
 
     //--------------------------------------------------------------------------
@@ -116,8 +112,6 @@ module pcs_gearbox_tb;
         tx_valid_i = 1'b0;
         rx_data_i  = '0;
         rx_valid_i = 1'b0;
-        block_sync_offset_i = '0;
-        block_lock_i = 1'b0;
 
         // Reset
         rst_n = 1'b0;
@@ -179,7 +173,6 @@ module pcs_gearbox_tb;
         // TC05: RX words → block extraction (need 66 bits = 3 words)
         //======================================================================
         tc_start(5, "RX feed → block extract");
-        block_lock_i = 1'b1;
         repeat(5) @(posedge clk);
         // RX needs at least 66 bits = 3*32-bit words (96 bits)
         for (j = 0; j < 4; j++) begin
@@ -227,10 +220,10 @@ module pcs_gearbox_tb;
         tc_done();
 
         //======================================================================
-        // TC08: block_lock=0 → RX offset scanning
+        // TC08: P1-02(b) 后 gearbox 无 block_lock 输入 → RX 仍逐字重组
+        //   (块对齐由 pcs_block_sync 独立完成)
         //======================================================================
-        tc_start(8, "block_lock=0: offset scanning");
-        block_lock_i = 1'b0;
+        tc_start(8, "RX word regrouping (no lock input)");
         repeat(10) @(posedge clk);
         // Feed consecutive words, rx_valid_o may not assert without lock
         for (j = 0; j < 12; j++) begin
@@ -240,14 +233,13 @@ module pcs_gearbox_tb;
         end
         rx_valid_i = 1'b0;
         repeat(20) @(posedge clk);
-        // block_lock=0 should cause offset scanning
+        // P1-02(b): 无锁定输入, 连续 32b 字应稳定重组为 66b 块
         tc_done();
 
         //======================================================================
-        // TC09: block_lock=1 → lock stable, data passes through
+        // TC09: 连续数据透传 (无锁定状态机)
         //======================================================================
-        tc_start(9, "block_lock=1: data through");
-        block_lock_i = 1'b1;
+        tc_start(9, "continuous data through");
         repeat(10) @(posedge clk);
         // Feed enough words for several blocks
         for (j = 0; j < 12; j++) begin

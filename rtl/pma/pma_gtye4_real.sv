@@ -85,11 +85,12 @@ module pma_gthe4_real #(
     output logic                  rx_byte_realign_o,    // RX 字节重对齐脉冲
     output logic                  rx_commadet_o,        // RX comma 检测
     output logic                  rx_data_valid_o,      // RX 数据有效 (GTY 内部 PCS 锁定后)
-    // MI-065-CR: GT 用户时钟源引出 (顶层经 BUFG_GT 生成 txusrclk2/rxusrclk2)
+    // MI-065-CR: GT 用户时钟源引出 (顶层经 BUFG_GT 生成统一用户时钟 txusrclk2)
+    //   P1-02: TXUSRCLK2 = RXUSRCLK2 = txusrclk2 (RXBUF_EN=TRUE, ppm 差由 RX 缓冲吸收)
     //   TXOUTCLKSEL=RXOUTCLKSEL=TXOUTCLKPMA: 用户时钟 = 线速 ÷ DATA_WIDTH
-    //   DATA_WIDTH=32 → 322.265625 MHz (与 pcs 域 322.266 MHz 一致, BUFG_GT DIV=1)
+    //   DATA_WIDTH=32 → 322.265625 MHz (BUFG_GT DIV=1); RXOUTCLK 不参与时钟树
     output logic                  txoutclk_o,          // GTHE4 TXOUTCLK (PMA 并行时钟)
-    output logic                  rxoutclk_o           // GTHE4 RXOUTCLK (PMA 并行时钟)
+    output logic                  rxoutclk_o           // GTHE4 RXOUTCLK (未使用, 供观测)
 );
 
     //==========================================================================
@@ -373,8 +374,9 @@ module pma_gthe4_real #(
     //    MI-059-C2 / P2-008: DONT_TOUCH 已直接标注在信号声明处 (行 93-94),
     //      不再用 logic 变量模拟 keep wire。
     //    MI-065-CR: 原顶层直接用板级 pcs_clk 作 TXUSRCLK2/RXUSRCLK2, 与 GT 实际
-    //      用户时钟无关 (时钟由 GT 内部 PMA 产生)。现将 TXOUTCLK/RXOUTCLK 引出到
-    //      顶层, 由 BUFG_GT 生成 txusrclk2/rxusrclk2 后再回灌本模块与 PCS 逻辑。
+    //      用户时钟无关。现将 TXOUTCLK 引出到顶层, 由 BUFG_GT 生成统一用户时钟
+    //      txusrclk2 后回灌本模块 TXUSRCLK2/RXUSRCLK2 与 PCS 逻辑 (P1-02)。
+    //      RXOUTCLK 一并引出仅供观测, 不参与时钟树。
     //==========================================================================
     assign txoutclk_o = txoutclk_int;
     assign rxoutclk_o = rxoutclk_int;

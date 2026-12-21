@@ -55,6 +55,10 @@ module mac_10g_top (
     output logic [7:0]  m_axis_rx_tkeep,
     output logic        m_axis_rx_tvalid,
     output logic        m_axis_rx_tlast,
+    // P1-05: AXI-Stream 用户错误位 (HLD §6.3.1 已定义, RTL 原缺失)
+    //   tuser=1: 本帧在 MAC RX 边界被整帧丢弃 (FIFO 将满) → 下游必须丢弃该帧
+    //   tuser=0: 正常帧 (含 tkeep=0 的空帧尾拍, CDC 链路上的"0 字节正常帧")
+    output logic        m_axis_rx_tuser,
     input  logic        m_axis_rx_tready,
 
     //=====================================================================
@@ -155,30 +159,31 @@ module mac_10g_top (
     //=====================================================================
 
     //=====================================================================
-    // 0. PCS 域用户时钟: GT TXOUTCLK/RXOUTCLK → BUFG_GT (MI-065-CR)
-    //   原实现把板级 pcs_clk 直接接 TXUSRCLK2/RXUSRCLK2, 与 GT 实际用户时钟
-    //   不同源, 上板会失步。现改为:
-    //     TXOUTCLK (TXOUTCLKSEL=TXOUTCLKPMA) --BUFG_GT(DIV=1)--> txusrclk2
-    //     → 既作 pcs 域工作时钟 (pcs_clk_int), 也回灌 GT 的 TXUSRCLK2/RXUSRCLK2
-    //     RXOUTCLK --BUFG_GT(DIV=1)--> rxusrclk2 (引出, 供下一批拆分 RX 用户域)
-    //   分频关系: GTHE4 内部数据宽度 DATA_WIDTH=32 → 用户时钟 = 10.3125G/32
-    //   = 322.265625 MHz, 与 pcs 域标称频率一致, 故 BUFG_GT DIV=1。
-    //   仿真 (XSIM): 无 GT/BUFG_GT 原语, pcs 域沿用板级 pcs_clk 输入。
+    // 0. GT 用户时钟 (MI-065-CR / P1-02)
+    //   P1-02 结论: 采用"统一用户时钟"配置 — TXUSRCLK2 = RXUSRCLK2 = txusrclk2。
+    //     txoutclk (TXOUTCLKSEL=TXOUTCLKPMA) --BUFG_GT(DIV=1)--> txusrclk2
+    //     → TXUSRCLK2 / RXUSRCLK2 / PCS 域全部由该时钟驱动
+    //   依据: rtl/pma/pma_gtye4_real.sv:133 RXBUF_EN="TRUE" — RX 弹性缓冲在 GT 内部
+    //     完成"恢复时钟域 → RXUSRCLK2 域"的转移并吸收收发 ppm 差, 因此 RXUSRCLK2
+    //     可与 TXUSRCLK2 同源; RXOUTCLK 不参与本设计时钟树。
+    //   原实现同时引出 RXOUTCLK→BUFG_GT→rxusrclk2 但无任何逻辑使用 (死时钟树),
+    //     现删除, 避免"双用户时钟"歧义; gty_rxusrclk2_o 改接统一用户时钟上报实际值。
+    //   待 Vivado 复核 (未在本沙箱执行): GT 用户时钟参数 (TXOUT_DIV/RXOUT_DIV) 与
+    //     DRC 频率一致性、report_cdc 域划分 — 见整改报告 P1-02 验证项。
+    //   仿真 (XSIM): 无 GT/BUFG_GT 原语, 用户时钟沿用板级 pcs_clk 输入。
     //=====================================================================
-    logic pcs_clk_int;      // PCS 域工作时钟 (由 GT 用户时钟派生)
+    logic pcs_clk_int;      // PCS 域工作时钟 (= txusrclk2, GT TX 用户时钟)
     logic gty_txoutclk;     // GT TXOUTCLK (BUFG_GT 输入)
-    logic gty_rxoutclk;     // GT RXOUTCLK (BUFG_GT 输入)
-    logic gty_txusrclk2;    // GT TX 用户时钟 (BUFG_GT 输出)
-    logic gty_rxusrclk2;    // GT RX 用户时钟 (BUFG_GT 输出, 当前未作 PCS 工作时钟)
+    logic gty_txusrclk2;    // GT 用户时钟 (BUFG_GT 输出) = TXUSRCLK2 = RXUSRCLK2
+    logic gty_rxusrclk2;    // RX 用户时钟 (统一时钟, 仅用于状态上报)
 
 `ifdef XSIM
     // 仿真: 无 GT 原语与 BUFG_GT, 直接使用板级 pcs_clk
     assign gty_txusrclk2 = pcs_clk;
-    assign gty_rxusrclk2 = pcs_clk;
+    assign gty_rxusrclk2 = gty_txusrclk2;
     assign pcs_clk_int   = pcs_clk;
 `else
     logic bufg_gt_ce_tx, bufg_gt_clr_tx;
-    logic bufg_gt_ce_rx, bufg_gt_clr_rx;
 
     // BUFG_GT_SYNC: 把 CE/CLR 同步到 GT 用户时钟域 (UG576 推荐模板)
     BUFG_GT_SYNC u_bufg_gt_sync_tx (
@@ -198,25 +203,9 @@ module mac_10g_top (
         .I       (gty_txoutclk)
     );
 
-    BUFG_GT_SYNC u_bufg_gt_sync_rx (
-        .CE      (1'b1),
-        .CLK     (gty_rxoutclk),
-        .CLR     (~rst_n),
-        .CESYNC  (bufg_gt_ce_rx),
-        .CLRSYNC (bufg_gt_clr_rx)
-    );
-    BUFG_GT u_bufg_gt_rxusrclk2 (
-        .O       (gty_rxusrclk2),
-        .CE      (bufg_gt_ce_rx),
-        .CEMASK  (1'b0),
-        .CLR     (bufg_gt_clr_rx),
-        .CLRMASK (1'b0),
-        .DIV     (3'b000),        // DIV=1: 322.265625 MHz
-        .I       (gty_rxoutclk)
-    );
-
-    // PCS 域工作时钟 = TX 用户时钟 (单一用户时钟域, RX 侧由 GT 内部 RX buffer 吸收 ppm 差)
-    assign pcs_clk_int = gty_txusrclk2;
+    // 统一用户时钟: RX 侧直接使用 TX 用户时钟 (RXBUF_EN=TRUE 吸收 ppm 差)
+    assign gty_rxusrclk2 = gty_txusrclk2;
+    assign pcs_clk_int   = gty_txusrclk2;
 `endif
 
     //=====================================================================
@@ -410,18 +399,21 @@ module mac_10g_top (
     //=====================================================================
     // 3. RX AXI-Stream Interface (xgmii_clk → s_axi_aclk CDC)
     // MI-055 (CRT-106): FIFO 扩展到 73 位 (data + keep + tlast)
+    // P1-05: 再扩展到 74 位, [73]=tuser 错误位 — 下游据此区分
+    //   "0 字节正常帧尾拍 (tuser=0)" 与 "MAC RX 整帧丢弃界标 (tuser=1)"
     //=====================================================================
-    logic [72:0] rx_fifo_wr_data, rx_fifo_rd_data;
+    logic [73:0] rx_fifo_wr_data, rx_fifo_rd_data;
     logic        rx_fifo_wr_en, rx_fifo_full;
     logic        rx_fifo_rd_en, rx_fifo_empty;
-    // MI-065-DP: RX 背压水位 (写侧 xgmii_clk 域, 与 mac_core 同域)
+    // 写侧水位 (xgmii_clk 域, 与 mac_core 同域): full 用于实际丢弃, almost_full 用于丢弃门限
     logic        rx_fifo_almost_full;
 
     // MI-067: RX FIFO 深度 65536 → 16384 条目 (资源收敛)
     //   容量核算 (HLD §5.4.2): 16384 × 8 B = 131072 B, 10 Gb/s 线速可缓冲 104.9 µs,
     //   满足"最大帧 + 100 µs 背压窗口"; 原 65536 为 4× 过度设计 (~131 个 RAMB36)。
-    //   ALMOST_FULL_THRESH=64: 提前 64 条目 (512 B) 拉背压, 给 rx_engine 在途拍留余量。
-    cdc_async_fifo #(.DATA_WIDTH(73), .FIFO_DEPTH(RX_CDC_FIFO_DEPTH),
+    //   ALMOST_FULL_THRESH=64: 提前 64 条目 (512 B) 置 almost_full, 作为丢弃门限,
+    //   给"整帧丢弃界标"留出确定的空间 (界标写入时 FIFO 必未满)。
+    cdc_async_fifo #(.DATA_WIDTH(74), .FIFO_DEPTH(RX_CDC_FIFO_DEPTH),
                      .ALMOST_FULL_THRESH(64)) u_rx_cdc (
         .wr_clk      (xgmii_clk),
         .wr_rst_n    (xgmii_rst_n),
@@ -446,6 +438,7 @@ module mac_10g_top (
         .m_axis_tkeep   (m_axis_rx_tkeep),
         .m_axis_tvalid  (m_axis_rx_tvalid),
         .m_axis_tlast   (m_axis_rx_tlast),
+        .m_axis_tuser   (m_axis_rx_tuser),   // P1-05: 74-bit 条目 [73]
         .m_axis_tready  (m_axis_rx_tready)
     );
 
@@ -476,7 +469,7 @@ module mac_10g_top (
     logic        mac_stats_snapshot; // MAC 统计快照脉冲 (周期 | 软件触发)
 
     //=====================================================================
-    // 5. MAC Core RX AXI-Stream packing + 背压/整帧丢弃保护 (MI-065-DP)
+    // 5. MAC Core RX AXI-Stream packing + 整帧丢弃保护 (MI-065-DP / P1-05)
     // MI-055 (CRT-106 P0-024): 修正打包顺序, 携带 tlast
     //=====================================================================
     logic [63:0]  mac_rx_axis_tdata;
@@ -484,22 +477,23 @@ module mac_10g_top (
     logic         mac_rx_axis_tvalid, mac_rx_axis_tlast;
     logic         mac_rx_axis_tready;   // MI-065-DP: MAC RX 背压
 
-    // 背压: u_rx_cdc.almost_full 在写侧 (xgmii_clk) 生成, 与 mac_core 同域,
-    //   直接回接 axis_tready_i (无需同步器)。MAC RX 在 FIFO 接近满时停止接收。
-    assign mac_rx_axis_tready = !rx_fifo_almost_full;
+    // P1-05: MAC RX 数据面按 XGMII 线速运行 (PCS 弹性缓冲无 ready), 无法真正停顿,
+    //   因此本层不做上游背压 —— mac_core/axis_tready 恒 1, vlan_tag/rx_engine 不会
+    //   在"还有余量"时被停住而造成静默丢拍。唯一的丢弃点是本 CDC 写级:
+    //     - 门限用 almost_full (提前 64 条目), 保证"整帧丢弃界标"一定有空间写入;
+    //     - 帧内任一拍被丢 → 本帧余下拍全部丢弃, 帧尾后补一个界标
+    //       (tuser=1, tlast=1, tkeep=0, tdata=0), 下游据此整帧丢弃。
+    //   原实现把 almost_full 回接 axis_tready_i, 而丢弃判据只认 full: 门限生效到
+    //   真正写满之间, rx_engine 仍按线速输出却被 vlan_tag 停住 → 拍被静默覆盖。
+    assign mac_rx_axis_tready = 1'b1;
 
-    // rx_engine 当前无逐拍保持能力 (tready 仅被采样), almost_full 生效前仍可能
-    // 出现"满拍"。为保证不静默丢拍:
-    //   1) 丢拍后本级不再把该帧残余拍写入 FIFO (避免下游收到半帧);
-    //   2) 帧尾之后补一个空尾拍界标 (tlast=1, tkeep=0, tdata=0), 明确告知下游
-    //      本帧被整帧丢弃 (等价 tuser 错误位语义; 73-bit 条目无独立 tuser 位)。
-    logic rx_beat_drop;        // 本拍无法写入 FIFO (满/本帧已残/本拍是界标)
+    logic rx_beat_drop;        // 本拍无法写入 FIFO (将满/本帧已残/本拍是界标)
     logic rx_frame_drop_r;     // 本帧已发生丢拍
     logic rx_abort_pending_r;  // 待补"整帧丢弃"界标
     logic rx_abort_beat_r;     // 本拍写入界标
 
     assign rx_beat_drop = mac_rx_axis_tvalid &&
-                          (rx_fifo_full || rx_frame_drop_r || rx_abort_beat_r);
+                          (rx_fifo_almost_full || rx_frame_drop_r || rx_abort_beat_r);
 
     always_ff @(posedge xgmii_clk or negedge xgmii_rst_n) begin
         if (!xgmii_rst_n) begin
@@ -527,20 +521,24 @@ module mac_10g_top (
         end
     end
 
-    // MI-055: {tlast, tkeep, tdata} → [72]=tlast, [71:64]=tkeep, [63:0]=tdata
+    // MI-055 / P1-05: {tuser, tlast, tkeep, tdata} → [73]=tuser, [72]=tlast,
+    //   [71:64]=tkeep, [63:0]=tdata
     assign rx_fifo_wr_en   = rx_abort_beat_r | (mac_rx_axis_tvalid && !rx_beat_drop);
     assign rx_fifo_wr_data = rx_abort_beat_r
-                             ? {1'b1, 8'h00, 64'h0}   // 整帧丢弃界标: tlast=1, tkeep=0
-                             : {mac_rx_axis_tlast, mac_rx_axis_tkeep, mac_rx_axis_tdata};
+                             // 整帧丢弃界标: tuser=1, tlast=1, tkeep=0
+                             ? {1'b1, 1'b1, 8'h00, 64'h0}
+                             // 正常拍: tuser=0 (含 rx_engine 的 0 字节帧尾空拍)
+                             : {1'b0, mac_rx_axis_tlast, mac_rx_axis_tkeep, mac_rx_axis_tdata};
 
     //=====================================================================
-    // 5b. MI-067: RX 整帧丢弃计数 (FIFO 满导致丢拍 → 整帧丢弃)
+    // 5b. MI-067 / P1-05: RX 整帧丢弃计数 (FIFO 将满导致丢拍 → 整帧丢弃)
     //   每丢弃一帧计 1 次 (按帧首丢拍计, 不按拍计), 溢出置 rx_drop_ovf.
+    //   丢弃门限与写法一致 (almost_full), 保证计数与界标一一对应。
     //   由 STATS_CTRL.CLEAR_ALL 清零, 经 MAC 统计库回读 (0x470 / 0x46C[11])
     //=====================================================================
     logic [31:0] rx_drop_cnt;
     logic        rx_drop_ovf;
-    wire         rx_frame_drop_event = mac_rx_axis_tvalid && rx_fifo_full && !rx_frame_drop_r;
+    wire         rx_frame_drop_event = mac_rx_axis_tvalid && rx_fifo_almost_full && !rx_frame_drop_r;
 
     always_ff @(posedge xgmii_clk or negedge xgmii_rst_n) begin
         if (!xgmii_rst_n) begin
@@ -654,7 +652,7 @@ module mac_10g_top (
         .axis_tvalid_o     (mac_rx_axis_tvalid),
         .axis_tlast_o      (mac_rx_axis_tlast),
         .axis_tuser_o      (),
-        .axis_tready_i     (mac_rx_axis_tready),   // MI-065-DP: RX FIFO 背压 (原恒 1'b1)
+        .axis_tready_i     (mac_rx_axis_tready),   // P1-05: 恒 1 (丢弃点在本层 CDC 写级)
         .xgmii_txd_o       (mac_xgmii_txd),
         .xgmii_txc_o       (mac_xgmii_txc),
         .xgmii_tx_valid_o  (mac_xgmii_tx_valid),
@@ -783,15 +781,15 @@ module mac_10g_top (
         .gty_rxn_i         (gty_rxn),
         .gt_refclk_p_i     (gt_refclk_p),
         .gt_refclk_n_i     (gt_refclk_n),
-        // MI-065-CR: GT 用户时钟由 TXOUTCLK/RXOUTCLK 经 BUFG_GT 派生 (不再用板级 pcs_clk)
+        // P1-02: 统一用户时钟 — TXUSRCLK2/RXUSRCLK2 同源 (TXOUTCLK→BUFG_GT)
         .txusrclk2_i       (pcs_clk_int),   // = BUFG_GT(TXOUTCLK), 322.265625 MHz
-        .rxusrclk2_i       (pcs_clk_int),   // 统一用户时钟: RX 侧 ppm 差由 GT 内部 RX buffer 吸收
+        .rxusrclk2_i       (gty_rxusrclk2), // = 同一 BUFG_GT 输出, RXBUF_EN=TRUE 吸收 ppm
 `ifdef XSIM
         .txoutclk_o        (),              // 仿真无 GT, 时钟由 TB 提供
         .rxoutclk_o        ()
 `else
         .txoutclk_o        (gty_txoutclk),  // GT TXOUTCLK → 顶层 BUFG_GT
-        .rxoutclk_o        (gty_rxoutclk)   // GT RXOUTCLK → 顶层 BUFG_GT
+        .rxoutclk_o        ()               // P1-02: RXOUTCLK 不参与时钟树 (RXBUF 模式)
 `endif
     );
 

@@ -15,6 +15,10 @@
 // - SEC-XGMII-02: ST_DROP rx_busy_o=0; send empty beat with tuser=1 on DROP exit
 // - QA-SVA-02: Fix as_05 disable iff (!$past(rst_n)) to avoid post-reset false fail
 // - PM-ISS-02: Add ports axis_tready_i, rx_runt_cnt_o, rx_jabber_cnt_o, rx_fcs_err_cnt_o, rx_good_cnt_o
+// P1-05 (2026-12-21): axis_tready_i 不再是悬空输入 — 本帧任一输出拍未被下游接收
+//   (tvalid=1 && tready=0) 即置 bp_err, 帧尾空拍强制 tuser=1, 下游按"整帧丢弃"处理。
+//   MAC RX 数据面由 XGMII 线速驱动 (PCS 弹性缓冲无 ready), 本模块不做停顿保持,
+//   丢拍语义因此必须显式上报, 而不是静默覆盖输出寄存器。
 //=============================================================================
 
 import mac_10g_pkg::*;
@@ -78,6 +82,8 @@ module rx_engine_10g #(
     logic [63:0] pre_data;
     logic [7:0]  pre_keep;
     logic        pre_valid;
+    // P1-05: 本帧已发生"输出拍未被接收"(tready=0) → 帧尾强制 tuser 错误位
+    logic        bp_err;
 
     //=========================================================================
     // 第九批 R-FCS: 多 TERM 尾拍 FCS 拼齐与剥离
@@ -211,8 +217,13 @@ module rx_engine_10g #(
             rx_frame_len_o <= 16'h0;
             fcs_buf        <= 32'h0;
             fcs_buf_cnt    <= 3'd0;
+            bp_err         <= 1'b0;
         end else begin
             state <= next_state;
+
+            // P1-05: 输出拍 (含帧尾空拍) 未被下游接收 → 本帧已丢拍, 置错误标记
+            if (axis_tvalid_o && !axis_tready_i)
+                bp_err <= 1'b1;
 
             if (next_state != state) begin
                 // === Transition: first cycle in new state ===
@@ -222,11 +233,13 @@ module rx_engine_10g #(
                         rx_busy_o <= 0; byte_cnt <= 0; crc_reg <= 32'hFFFFFFFF;
                         // 帧间清空 FCS 尾缓冲 (上一帧最后 4 字节已作为 FCS 丢弃)
                         fcs_buf <= 32'h0; fcs_buf_cnt <= 3'd0;
+                        bp_err  <= 1'b0;
                     end
 
                     ST_PREAMBLE: begin
                         axis_tvalid_o <= 0;
                         rx_busy_o <= 1;
+                        bp_err <= 1'b0;
                     end
 
                     ST_DATA: begin
@@ -295,7 +308,8 @@ module rx_engine_10g #(
                         //   保证 tlast 不因地址过滤结论提前清零而丢失。
                         axis_tvalid_o  <= 1;
                         axis_tlast_o   <= 1;
-                        axis_tuser_o   <= (crc32_reverse(crc_reg) != CRC_MAGIC) ? 1'b1 : 1'b0;
+                        // P1-05: tuser = FCS 错误 或 本帧发生过丢拍 (下游据此整帧丢弃)
+                        axis_tuser_o   <= ((crc32_reverse(crc_reg) != CRC_MAGIC) | bp_err) ? 1'b1 : 1'b0;
                         axis_tdata_o   <= '0;
                         axis_tkeep_o   <= '0;
                         rx_busy_o      <= 0;
@@ -334,6 +348,7 @@ module rx_engine_10g #(
                     ST_IDLE: begin
                         axis_tvalid_o <= 0; axis_tlast_o <= 0; axis_tuser_o <= 0;
                         rx_busy_o <= 0;
+                        bp_err <= 1'b0;
                     end
 
                     ST_PREAMBLE: begin

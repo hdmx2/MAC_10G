@@ -193,9 +193,8 @@ module pcs_pma_wrapper #(
     wire                        mux_rx_valid;
     wire [GTY_DATA_WIDTH-1:0]   gty_rx_data_int;
     wire                        gty_rx_valid_int;
-    // MI-059-B: 前置声明 (gearbox 使用, block_sync 驱动)
+    // MI-059-B: 前置声明 (block_sync 驱动)
     wire                       bs_block_lock;
-    wire [6:0]                 bs_sync_offset;
 
     pcs_gearbox u_gearbox (
         .clk                 (pcs_clk),
@@ -210,9 +209,8 @@ module pcs_pma_wrapper #(
         .rx_data_i           (mux_rx_data),
         .rx_valid_i          (mux_rx_valid),
         .rx_block_o          (gb_rx_block),
-        .rx_valid_o          (gb_rx_valid),
-        .block_sync_offset_i (bs_sync_offset),  // MI-059-C3/P2-011: 原硬连 7'd0, 现连接 block_sync 输出
-        .block_lock_i        (bs_block_lock)    // MI-059-C3/P2-011: 原硬连 1'b0, 现连接 block_sync 锁定信号
+        .rx_valid_o          (gb_rx_valid)
+        // P1-02(b): gearbox 不参与块对齐, 原 block_sync_offset_i/block_lock_i 端口已删除
     );
 
     // ===================================================================
@@ -345,7 +343,8 @@ module pcs_pma_wrapper #(
         .aligned_block_o (bs_aligned_block),
         .aligned_valid_o (bs_block_valid),     // MI-055: CRT-104 修复 — 原悬空, RX 通路切断
         .sh_invalid_o    (bs_sh_invalid),
-        .sync_offset_o   (bs_sync_offset)  // MI-059-C3/P2-011: 原悬空, 现连接 gearbox
+        // P1-02(b): 块对齐由本模块独立完成 (0..65 偏移搜索), gearbox 不再消费该偏移
+        .sync_offset_o   ()
     );
 
     assign block_lock_o = bs_block_lock;

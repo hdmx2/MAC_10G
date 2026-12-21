@@ -72,17 +72,31 @@ PARAMS = [
     },
     {
         "id": "CDC_FIFO_WIDTH",
-        "title": "CDC FIFO 位宽（data + keep + tlast）",
+        "title": "TX CDC FIFO 位宽（data + keep + tlast）",
         "expected": 73,
         "kind": "int",
         "unit": "bit",
         "sources": [
             {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
-             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\("},
+             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\(TX_CDC_FIFO_DEPTH\)"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"TX:\s*(?P<value>\d+)-bit\s*×\s*8192"},
             {"kind": "doc", "path": "docs/High_Level_Design.md",
              "regex": r"(?P<value>\d+)-bit \(64 data \+ 8 meta\)"},
+        ],
+    },
+    {
+        # P1-05: RX CDC FIFO 增加 tuser 错误位后 73→74 bit (与 TX 位宽解耦, 分别核对)
+        "id": "RX_CDC_FIFO_WIDTH",
+        "title": "RX CDC FIFO 位宽（data + keep + tlast + tuser）",
+        "expected": 74,
+        "kind": "int",
+        "unit": "bit",
+        "sources": [
+            {"kind": "rtl", "path": "rtl/top/mac_10g_top.sv",
+             "regex": r"cdc_async_fifo\s*#\(\.DATA_WIDTH\((?P<value>\d+)\),\s*\.FIFO_DEPTH\(RX_CDC_FIFO_DEPTH\)"},
+            {"kind": "doc", "path": "docs/High_Level_Design.md",
+             "regex": r"RX:\s*(?P<value>\d+)-bit\s*×\s*16384"},
         ],
     },
     {

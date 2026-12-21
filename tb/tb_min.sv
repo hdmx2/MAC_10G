@@ -13,6 +13,7 @@ module tb_min;
     logic [63:0] m_axis_rx_tdata;
     logic [7:0]  m_axis_rx_tkeep;
     logic        m_axis_rx_tvalid, m_axis_rx_tlast, m_axis_rx_tready;
+    logic        m_axis_rx_tuser;   // P1-05: 通配实例 (.*) 需要同名信号
     logic [11:0] s_axi_awaddr, s_axi_araddr;
     logic        s_axi_awvalid, s_axi_awready;
     logic        s_axi_wvalid, s_axi_wready;
