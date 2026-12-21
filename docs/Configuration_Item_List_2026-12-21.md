@@ -15,6 +15,10 @@
 | 候选包 SHA-256 | `7867943da63dd58e937b881425f83268c3dcc957046fc9d0179e48e269619599` |
 | 基线 tag | **未打（待用户批准）** |
 | 推送状态 | **未推送**（仅本地独立分支） |
+| 本轮整改分支 | `fix/p0-06-quality`（本地分支；未推送、未打 tag、未动 master） |
+| 基线补丁树 | `ba7ce8f03f69ad18d613766a13d15ecb35cbc00b`（`64b02cc` + `remediation-base.patch`，补丁 sha256 `2f9d245b1a1f25a1c41eb975b752271d1756109062b705b7cd960b8c7d8d9557`；本批整改在此树上叠加） |
+| 本轮整改补丁 | `p0-06-quality.patch`（P0-06 / P1-09 / P1-10 / P0-04 证据与配置管理整改） |
+| 归档证据规范 | `evidence/README.md`（仅 CSV/日志/报告；bit/xsa/dcp/wdb 禁用；本轮 **NOT RUN**） |
 | 文档状态 | 草案；签署栏为空，未经批准 |
 
 > 本清单只登记候选批次的配置项标识与校验值，不表示该批次已通过评审、已验证或已获准归档。评审结论见 [TR-2026-009 评审记录](GJB_Review_TR-2026-009/Review_Record_2026-12-21.md)。
@@ -113,6 +117,9 @@ sha256sum fullcase-bundle.zip       # 期望 7867943d…619599
 | `docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md` | 候选批次评审记录 | 草案，待签 |
 | `docs/Configuration_Item_List_2026-12-21.md` | 配置项清单 | 草案，待批准 |
 | `docs/Test_Report_2026-12-21.md` | 测试报告（静态） | 草案，待签 |
+| `docs/Issue_Closure_Todo_2026-12-21.md` | Issue 人工验证关闭台账（15 条） | 草案，待人工逐条关闭（P1-10） |
+| `evidence/README.md` | 归档证据路径/命名规范与 `.gitignore` 白名单说明 | 草案（P0-04；本轮 NOT RUN） |
+| `ci/gjb_evidence.py` | GJB 证据完备性检查脚本（独立于门禁，不参与 `run_all.py` 计数） | 已加入（P0-06） |
 
 ### 3.2 本轮修改文档配置项
 
@@ -167,6 +174,42 @@ sha256sum fullcase-bundle.zip       # 期望 7867943d…619599
 3. 本清单与 TR-2026-009 评审记录完成签署。
 4. 构建产物从 Git 索引移除或提供可解释的 allowlist。
 
+### 5.2 基线 tag 计划（已准备，未执行）
+
+| 项 | 计划值 |
+|----|--------|
+| 建议 tag 名 | `baseline-10g-mac-2026-12-21` |
+| 类型 | 附注 tag（annotated），附基线说明、评审编号与门禁口径 |
+| 目标对象 | 待批准树 `ba7ce8f03f69ad18d613766a13d15ecb35cbc00b`（`64b02cc` + `remediation-base.patch` + 本批整改） |
+| 允许执行的前置条件 | ① 用户明确批准 tag 名与类型；② P0-01~P0-06 关闭或出具 waiver；③ 评审记录与本清单完成签署；④ 证据目录至少有一批真实复跑结果（P0-04） |
+| 执行命令（**本轮未执行**，批准后由配置管理员执行） | 见下方代码块 |
+| 当前状态 | **未执行**：`git tag` 输出为空；本轮不打 tag、不推送、不改 `master` |
+
+```bash
+# 仅在用户批准后执行；本轮禁止执行
+git tag -a baseline-10g-mac-2026-12-21 -m "10G MAC IP 基线：TR-2026-009 整改批次（含 p0-06-quality）"
+git show --stat baseline-10g-mac-2026-12-21
+git rev-parse baseline-10g-mac-2026-12-21^{tree}   # 期望 ba7ce8f03f69ad18d613766a13d15ecb35cbc00b
+# 推送需另获授权：
+# git push origin baseline-10g-mac-2026-12-21
+```
+
+### 5.3 本轮整改配置项（P0-06 / P1-09 / P1-10 / P0-04）
+
+| 文件 | 整改内容 | 证据位置 |
+|------|---------|---------|
+| `ci/gjb_evidence.py` | 新增独立证据检查（GJB 438C 文档、评审记录、配置项清单、RTM 链接、签署栏、Issue 关闭、MI 索引、证据目录、交叉指针） | 脚本头部说明 + `--json/--markdown` 报告 |
+| `ci/README.md` | 纠正“FAIL 是期望基线”的表述；登记新脚本与实测计数 | §1、§5、§6 |
+| `ci/baseline_report.md` | 修正不可追溯提交 `524ad7a`；标注基线来源与生成口径 | 报告头部与结论 |
+| `docs/Micro_Improvement_Log.md` | 索引目录补入 MI-064/065/067；更新“最后更新” | 索引与文末补登章节 |
+| `docs/REV-INDEX-10G-MAC.md` | 登记人工关闭台账与证据规范；V1.2 版本记录（待签） | §3、§5 |
+| `docs/Issue_Log.md` | 增加指向人工关闭台账的说明（不改原表状态） | 统计摘要更新段 |
+| `docs/Issue_Closure_Todo_2026-12-21.md` | 15 条“已终结无验证人”条目的人工关闭台账 | §1 明细 |
+| `evidence/README.md` + `.gitignore` | 归档证据路径/命名、白名单例外、二进制排除 | README §3/§4；`.gitignore` P0-04 段落 |
+
+> 上述改动均为文档、脚本与忽略规则；**未修改 `rtl/`、`sim/`、`constraints/`**，未改变 `ci/run_all.py` 的判定与计数。
+
+
 ---
 
 ## 6. 校验记录
@@ -180,6 +223,11 @@ sha256sum fullcase-bundle.zip       # 期望 7867943d…619599
 | 变更规模 | `git diff --shortstat 64b02cc..HEAD` | 87 files, +11613/−2418 |
 | 静态门禁 | `python3 ci/run_all.py` | FAIL：干净候选树 2618（2539 / 0 / 79）；含文档整改 2596（2539 / 0 / 57） |
 | 整改分支 | `remediation/p0-2026-12-21` | 补丁文件存在；未提交、未推送、未打 tag |
+| 本轮整改分支 | `fix/p0-06-quality`（本地） | 已提交本地变更；未推送、未打 tag、未动 `master` |
+| 本轮整改树 | `git rev-parse HEAD^{tree}`（`fix/p0-06-quality`） | `ba7ce8f03f69ad18d613766a13d15ecb35cbc00b` |
+| 基线补丁摘要 | `sha256sum remediation-base.patch` | `2f9d245b…7d8d9557`（与任务给定值一致） |
+| 证据检查 | `python3 ci/gjb_evidence.py` | FAIL（证据待补，见下）；不参与 `ci/run_all.py` 计数 |
+| 静态门禁（本轮树） | `python3 ci/run_all.py` | FAIL：2539 / 0 / 57 = 2596（未放宽判定） |
 | tag | `git tag` | 空（未打 tag） |
 
 ---

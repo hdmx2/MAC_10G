@@ -8,7 +8,8 @@
   - `0`：检查通过；
   - `1`：检查发现失败项；
   - `2`：脚本自身异常（文件缺失、正则崩溃等）。
-- 当前基线失败是预期结果，详见 [baseline_report.md](baseline_report.md)。
+- 当前门禁实测为 **FAIL（未通过）**，不是可接受的“期望基线”；失败项与统计见 [baseline_report.md](baseline_report.md)，
+  该结果不得作为放行依据，也不得以“预期失败”表述豁免。
 
 ## 1. 目录与文件
 
@@ -20,7 +21,8 @@
 | `params_manifest.py` | 参数单一清单（期望值 + 每个来源的文件、正则、单位换算） |
 | `doc_traceability.py` | RTM 需求 ID、DD 章节引用、TOE 声明与 RTL 一致性 |
 | `run_all.py` | 汇总运行、GitHub Step Summary、基线报告生成 |
-| `baseline_report.md` | 当前仓库的基线失败报告（自动生成） |
+| `gjb_evidence.py` | GJB 证据完备性检查（P0-06；**独立于门禁，不参与 `run_all.py` 判定与计数**） |
+| `baseline_report.md` | 当前仓库的门禁实测报告（自动生成 + 人工追溯标注） |
 
 GitHub Actions：
 
@@ -85,6 +87,30 @@ RTL 漂移还是清单过期）；文档不一致记为 `param-doc-mismatch`（�
 - TOE 扫描范围为 PRD 与 HLD；`User_Manual` / `Integration_Guide` 当前未声明 TOE，
   故未纳入。`rtl/` 中一旦出现 TCP/UDP/L3 模块，本项自动放行。
 
+### 2.4 gjb_evidence（独立证据检查，P0-06）
+
+`gjb_evidence.py` **不属于 `run_all.py` 的门禁集合**，其失败不影响 `repo_hygiene` /
+`param_consistency` / `doc_traceability` 的判定与计数（`CHECK_MODULES` 未改动）。
+它把“能否作为 GJB 证据”拆成 9 个可自动化的检查项：
+
+| 检查 | 内容 |
+|---|---|
+| `doc` | GJB 438C 必需文档是否存在、文档头是否含编号/版本/日期 |
+| `rev` | TR-2026-009 评审记录是否存在，结论/签署栏/复评条件是否齐全 |
+| `cil` | 配置项清单字段，基线提交与候选树能否用 `git cat-file` 追溯，tag 状态是否自洽 |
+| `rtm` | RTM 需求 ID、§8.1 衍生需求清单与实际缺口是否一致，链接是否可解析 |
+| `sig` | 各受控文档签署栏是否存在、是否仍为“待签”，并生成“需人工签批清单” |
+| `iss` | Issue_Log 中“已终结但验证人为 `-`”的条目与人工关闭台账是否一致 |
+| `mi` | Micro_Improvement_Log 索引与 MI-064/065/067 条目是否一致 |
+| `pack` | P0-04 证据目录的 `.gitignore` 白名单/二进制黑名单是否按预期生效 |
+| `link` | REV-INDEX / CIL / 测试报告 / Issue_Log 的交叉指针是否存在 |
+
+约定：退出码 `0` 通过、`1` 存在待补证/待人工项、`2` 脚本异常；脚本**只读**，不填姓名/日期/结论。
+
+```bash
+python3 ci/gjb_evidence.py --json ci/gjb_evidence_report.json --markdown ci/gjb_evidence_report.md
+```
+
 ## 3. 本地复跑
 
 在仓库根目录执行（Windows PowerShell / Linux 均可）：
@@ -95,6 +121,7 @@ python3 ci/repo_hygiene.py                # 单项检查
 python3 ci/param_consistency.py
 python3 ci/doc_traceability.py
 python3 ci/run_all.py --write-baseline    # 重新生成 ci/baseline_report.md
+python3 ci/gjb_evidence.py                # GJB 证据检查（独立，不影响上面的门禁）
 ```
 
 常用参数：
@@ -132,7 +159,8 @@ python3 -c "import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['.
 - 推送仓库到 GitHub 后自动生效，无需 secret、无需自托管 runner。
 - 建议在分支保护中把 `static-checks / Static checks (hygiene / params / traceability)`
   设为 required status check。
-- 当前基线未清零，首次运行会失败；这是预期的存量问题，不是 workflow 故障。
+- 当前门禁未清零，运行结果为 **FAIL**，属真实阻断（不是 workflow 故障，也不得以“预期失败”豁免）；
+  需按 baseline 差值逐项整改后再判定通过。
 
 ### 4.2 vivado-regression
 
@@ -159,17 +187,20 @@ python3 -c "import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['.
 可选定时回归：取消 `vivado-regression.yml` 中 `schedule` 注释即可。没有自托管
 runner 时，该 workflow 只会停在排队状态，**不影响 `static-checks`**。
 
-## 5. 当前基线（2026-12-20）
+## 5. 当前门禁实测结果（2026-12-21，FAIL 未通过）
 
 | 检查 | 结果 | 失败发现 |
 |---|---|---|
 | `repo_hygiene` | FAIL | 2539（产物 2466、硬编码路径 73） |
 | `param_consistency` | PASS | 0（第二批已把 DD/HLD 参数回灌到与 RTL 一致） |
-| `doc_traceability` | FAIL | 79（RTM 15、DD 章节 28、TOE 36） |
+| `doc_traceability` | FAIL | 57（RTM 15、DD 章节 6、TOE 36） |
 
-合计 2618 项，完整类别与样例见 [baseline_report.md](baseline_report.md)。这些失败对应
-仓库既有问题（2466 个被跟踪构建产物、Windows 硬编码路径、PRD/HLD/DD/RTM 追溯链不一致、
-TOE 声明无 RTL 实现），按本阶段要求**不做修复**。
+合计 **2596** 项，完整类别与样例见 [baseline_report.md](baseline_report.md)。历史“干净候选树”口径为
+2618（2539 / 0 / 79），差额 22 项全部来自 DD 章节引用修正，`repo_hygiene` 未通过删除产物或改规则变绿。
+
+这些失败对应仓库既有问题（2466 个被跟踪构建产物、Windows 硬编码路径、PRD/HLD/DD/RTM 追溯链不一致、
+TOE 声明无 RTL 实现），**属真实门禁失败，不作为放行依据**；整改须逐类消除 finding 并重跑，不得改判定放行。
+GJB 证据侧的待补项（438C 文档、签署栏、Issue 关闭）另由 `ci/gjb_evidence.py` 单列，不并入上述计数。
 
 ## 6. 已知限制
 
@@ -184,3 +215,7 @@ TOE 声明无 RTL 实现），按本阶段要求**不做修复**。
   `sim/run_regression_mi059b.ps1`（本 README 原先未引用该脚本，无需删除调用）。
 - 仓库脚本中的 `C:\work\MAC_10G` 仍是根因；workflow 的 junction 只是让现有脚本在
   自托管 runner 上可运行，路径参数化留待后续整改。
+- `gjb_evidence.py` 的失败项多为“证据未补 / 待人工签署 / 台账未同步”，不等于 RTL 缺陷；
+  补齐证据后重跑即可消除，不得以改判定方式转绿。
+- `evidence/` 首次入库时，被跟踪的 `*.log`/`*.rpt` 仍会被 `repo_hygiene` 计为构建产物 finding
+  （规则未改）；对应 allowlist 由 P0-05 的 CI/QA 责任方决定，本目录不擅自放宽。

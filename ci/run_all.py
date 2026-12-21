@@ -221,8 +221,9 @@ def write_baseline(results: List[CheckResult], path: Path) -> None:
         f"> 运行环境: Python {platform.python_version()} / {platform.system()}  ",
         "> 生成命令: `python3 ci/run_all.py --write-baseline`",
         "",
-        "本报告只做只读检查，不修改 `rtl/`、`docs/`。**基线失败为预期结果**，"
-        "用于量化当前仓库卫生、参数一致性与文档追溯的存量问题。",
+        "本报告只做只读检查，检查过程不修改 `rtl/`、`docs/`。**FAIL 表示门禁未通过，是阻断项，"
+        "不是可接受的“期望基线”**；本报告用于量化当前仓库卫生、参数一致性与文档追溯的存量问题，"
+        "并作为整改前后差值的比较基准。",
         "",
         "## 1. 总览",
         "",
@@ -318,9 +319,12 @@ def write_baseline(results: List[CheckResult], path: Path) -> None:
     lines += [
         f"## {len(results) + 2}. 结论",
         "",
-        f"- 基线失败共 **{total}** 项，均为存量问题，本阶段不修改 `rtl/`、`docs/`。",
-        "- `static-checks` 在 GitHub 上会显示为失败（红色），这是预期的基线状态；"
-        "待后续批次整改后应逐步转绿。",
+        f"- 门禁实测失败共 **{total}** 项：该结果是**未通过**，不得作为放行依据，"
+        "也不得以“预期基线”表述豁免。",
+        "- `static-checks` 在 GitHub 上显示失败（红色）属真实门禁失败；在 finding 清零或经批准的"
+        "allowlist/偏差登记前，不得判定通过。",
+        "- 整改应逐类消除 finding（构建产物 `git rm --cached`、硬编码路径参数化、文档追溯补齐），"
+        "每次整改后重跑本报告并保留差值。",
         "- `vivado-regression` 依赖自托管 runner，不影响 `static-checks` 的触发与结果。",
         "",
         "## 复跑方式",

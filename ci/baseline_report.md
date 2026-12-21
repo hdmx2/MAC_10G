@@ -1,21 +1,21 @@
 # MAC_10G CI 基线报告（Baseline）
 
-> 生成时间: 2026-12-20 01:03:42 CST  
-> 仓库状态: `trae/agent-fba689a2c6824375` @ `524ad7a`  
+> 生成时间: 2026-12-21 19:07:36 CST  
+> 仓库状态: `fix/p0-06-quality` @ `aadd23e`  
 > 运行环境: Python 3.13.5 / Linux  
 > 生成命令: `python3 ci/run_all.py --write-baseline`
 
-本报告只做只读检查，不修改 `rtl/`、`docs/`。**基线失败为预期结果**，用于量化当前仓库卫生、参数一致性与文档追溯的存量问题。
+本报告只做只读检查，检查过程不修改 `rtl/`、`docs/`。**FAIL 表示门禁未通过，是阻断项，不是可接受的“期望基线”**；本报告用于量化当前仓库卫生、参数一致性与文档追溯的存量问题，并作为整改前后差值的比较基准。
 
 ## 1. 总览
 
 | 检查 | 结果 | 发现数 | 关键统计 |
 |---|---|---|---|
-| repo_hygiene | FAIL | 2539 | allowed_log_exceptions=2, artifacts_ignored_but_tracked=351, artifacts_not_ignored=2115, build_artifacts_tracked=2466, hardcoded_doc_files=35, hardcoded_other_files=0, hardcoded_script_files=38, tracked_files=2782, untracked_artifacts=0 |
-| param_consistency | PASS | 0 | params=17, params_failed=0, sources=45, sources_matched=45, sources_missing=0, value_mismatches=0 |
-| doc_traceability | FAIL | 79 | dd_headings=193, dd_refs=189, dd_refs_missing=28, rtl_toe_modules=0, rtm_ids=40, rtm_ids_missing_in_prd=15, toe_claims=36 |
+| repo_hygiene | FAIL | 2539 | allowed_log_exceptions=2, artifacts_ignored_but_tracked=351, artifacts_not_ignored=2115, build_artifacts_tracked=2466, hardcoded_doc_files=35, hardcoded_other_files=0, hardcoded_script_files=38, tracked_files=2791, untracked_artifacts=0 |
+| param_consistency | PASS | 0 | params=19, params_failed=0, sources=52, sources_matched=52, sources_missing=0, value_mismatches=0 |
+| doc_traceability | FAIL | 57 | dd_headings=196, dd_refs=186, dd_refs_missing=6, rtl_toe_modules=0, rtm_ids=40, rtm_ids_missing_in_prd=15, toe_claims=36 |
 
-合计 **2618** 项失败发现，覆盖 **7** 个失败类别。
+合计 **2596** 项失败发现，覆盖 **7** 个失败类别。
 
 ### Workflow YAML 校验
 
@@ -35,7 +35,7 @@
 | hardcoded_doc_files | 35 |
 | hardcoded_other_files | 0 |
 | hardcoded_script_files | 38 |
-| tracked_files | 2782 |
+| tracked_files | 2791 |
 | untracked_artifacts | 0 |
 
 ### 失败类别
@@ -90,10 +90,10 @@
 
 | 统计项 | 值 |
 |---|---|
-| params | 17 |
+| params | 19 |
 | params_failed | 0 |
-| sources | 45 |
-| sources_matched | 45 |
+| sources | 52 |
+| sources_matched | 52 |
 | sources_missing | 0 |
 | value_mismatches | 0 |
 
@@ -112,7 +112,7 @@
 | `XGMII_DATA_WIDTH` | 64 bit | 64 bit | 64 bit | PASS |
 | `XGMII_CTRL_WIDTH` | 8 bit | 8 bit | 8 bit | PASS |
 | `TX_FIFO_DEPTH` | 8192 条目 | 8192 条目 | 8192 条目 | PASS |
-| `RX_FIFO_DEPTH` | 65536 条目 | 65536 条目 | 65536 条目 | PASS |
+| `RX_FIFO_DEPTH` | 16384 条目 | 16384 条目 | 16384 条目 | PASS |
 | `CDC_FIFO_WIDTH` | 73 bit | 73 bit | 73 bit | PASS |
 | `TEMP_ALARM_C` | 85 °C | 85 °C | 85 °C | PASS |
 | `TEMP_CRIT_C` | 95 °C | 95 °C | 95 °C | PASS |
@@ -126,14 +126,16 @@
 | `GEARBOX_RX_FIFO_DEPTH` | 33 条目 | 33 条目 | 33 条目 | PASS |
 | `XGMII_CLOCK_PERIOD_NS` | 6.4 ns | 6.4 ns | 6.4 ns | PASS |
 | `PCS_CLOCK_PERIOD_NS` | 3.103 ns | 3.103 ns | 3.103 ns | PASS |
+| `VLAN_TPID` | 0x00008100 | 0x00008100 | 0x00008100 | PASS |
+| `VLAN_TAG_BYTES` | 4 字节 | 4 字节 | 4 字节 | PASS |
 
 ## 4. doc_traceability — 文档可追溯性（RTM / DD 章节 / TOE 声明）
 
 | 统计项 | 值 |
 |---|---|
-| dd_headings | 193 |
-| dd_refs | 189 |
-| dd_refs_missing | 28 |
+| dd_headings | 196 |
+| dd_refs | 186 |
+| dd_refs_missing | 6 |
 | rtl_toe_modules | 0 |
 | rtm_ids | 40 |
 | rtm_ids_missing_in_prd | 15 |
@@ -143,9 +145,9 @@
 
 | 类别 | 数量 | 典型明细 |
 |---|---|---|
-| `dd-section-missing` | 28 | `docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:132` 引用 DD §2681，但 Detailed_Design.md 无该编号章节<br>`docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:185` 引用 DD §2681，但 Detailed_Design.md 无该编号章节<br>`docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:211` 引用 DD §2726，但 Detailed_Design.md 无该编号章节<br>`docs/RTM_10G_MAC_2026-002.md:64` 引用 DD §15，但 Detailed_Design.md 无该编号章节<br>`docs/RTM_10G_MAC_2026-002.md:70` 引用 DD §16，但 Detailed_Design.md 无该编号章节<br>`docs/RTM_10G_MAC_2026-002.md:82` 引用 DD §17，但 Detailed_Design.md 无该编号章节<br>`docs/RTM_10G_MAC_2026-002.md:88` 引用 DD §18，但 Detailed_Design.md 无该编号章节<br>`docs/RTM_10G_MAC_2026-002.md:89` 引用 DD §18，但 Detailed_Design.md 无该编号章节<br>… 其余 20 项 |
-| `rtm-id-missing-in-prd` | 15 | `docs/RTM_10G_MAC_2026-002.md:157` RTM 需求 I-001 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:158` RTM 需求 I-002 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:159` RTM 需求 I-003 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:160` RTM 需求 I-004 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:109` RTM 需求 P-001 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:110` RTM 需求 P-002 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:111` RTM 需求 P-003 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:112` RTM 需求 P-004 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>… 其余 7 项 |
-| `toe-claim-without-rtl` | 36 | `docs/PRD_10G_MAC_IP.md:17` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：- **产品名称**: 10G 以太网 MAC + TCP/UDP/IP 协议栈 FPGA IP 核<br>`docs/PRD_10G_MAC_IP.md:19` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：- **产品代号**: MAC-10G-TOE-001<br>`docs/PRD_10G_MAC_IP.md:23` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：MAC_10G 是一款基于 FPGA 实现的**万兆以太网媒体访问控制（MAC）+ TCP/UDP/IP 协议栈硬化 IP 核**，提供从物理层适配（10GBASE-R PCS/PMA 或 USXGMII）到传输...<br>`docs/PRD_10G_MAC_IP.md:33` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **FPGA 智能网卡（SmartNIC）** \| 硬件 TCP/UDP 卸载，释放主机 CPU 资源 \|<br>`docs/PRD_10G_MAC_IP.md:77` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **架构设计** \| L1→L2→L3→L4 分层架构、双子系统（MAC + TCP/IP）架构 \| 直接复用架构，升级模块 \|<br>`docs/PRD_10G_MAC_IP.md:414` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **TCP TOE 延迟** \| — \| ≤ 2 μs \| TCP 校验和计算 + 帧组包延迟（156.25MHz 下） \|<br>`docs/PRD_10G_MAC_IP.md:734` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：- C-001.1: AXI4-Lite 寄存器地址空间映射保持 MAC 子系统从 0x0000 开始、TCP/IP 子系统从 0x8000 开始的布局<br>`docs/PRD_10G_MAC_IP.md:796` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **MAC_10G TOE IP** \| 自定义 IP \| 本项目开发产物 \|<br>… 其余 28 项 |
+| `dd-section-missing` | 6 | `docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:132` 引用 DD §2681，但 Detailed_Design.md 无该编号章节<br>`docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:185` 引用 DD §2681，但 Detailed_Design.md 无该编号章节<br>`docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:211` 引用 DD §2726，但 Detailed_Design.md 无该编号章节<br>`docs/Remediation_Plan_TR-10G-MAC-2026-005.md:57` 引用 DD §4303，但 Detailed_Design.md 无该编号章节<br>`docs/Review_Report.md:150` 引用 DD §7.4.3.2，但 Detailed_Design.md 无该编号章节<br>`docs/Review_Report.md:152` 引用 DD §7.4.4.1，但 Detailed_Design.md 无该编号章节 |
+| `rtm-id-missing-in-prd` | 15 | `docs/RTM_10G_MAC_2026-002.md:158` RTM 需求 I-001 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:159` RTM 需求 I-002 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:160` RTM 需求 I-003 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:161` RTM 需求 I-004 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:110` RTM 需求 P-001 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:111` RTM 需求 P-002 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:112` RTM 需求 P-003 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>`docs/RTM_10G_MAC_2026-002.md:113` RTM 需求 P-004 在 PRD 中不存在（可能 ID 错位或需求未定义）<br>… 其余 7 项 |
+| `toe-claim-without-rtl` | 36 | `docs/PRD_10G_MAC_IP.md:17` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：- **产品名称**: 10G 以太网 MAC + TCP/UDP/IP 协议栈 FPGA IP 核<br>`docs/PRD_10G_MAC_IP.md:19` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：- **产品代号**: MAC-10G-TOE-001<br>`docs/PRD_10G_MAC_IP.md:23` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：MAC_10G 是一款基于 FPGA 实现的**万兆以太网媒体访问控制（MAC）+ TCP/UDP/IP 协议栈硬化 IP 核**，提供从物理层适配（10GBASE-R PCS/PMA 或 USXGMII）到传输...<br>`docs/PRD_10G_MAC_IP.md:33` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **FPGA 智能网卡（SmartNIC）** \| 硬件 TCP/UDP 卸载，释放主机 CPU 资源 \|<br>`docs/PRD_10G_MAC_IP.md:77` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **架构设计** \| L1→L2→L3→L4 分层架构、双子系统（MAC + TCP/IP）架构 \| 直接复用架构，升级模块 \|<br>`docs/PRD_10G_MAC_IP.md:414` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **TCP TOE 延迟** \| — \| ≤ 2 μs \| TCP 校验和计算 + 帧组包延迟（156.25MHz 下） \|<br>`docs/PRD_10G_MAC_IP.md:734` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：- C-001.1: AXI4-Lite 寄存器地址空间映射保持 MAC 子系统从 0x0000 开始、TCP/IP 子系统从 0x8000 开始的布局<br>`docs/PRD_10G_MAC_IP.md:797` 文档声明 TOE/TCP/UDP 协议栈能力，但 rtl/ 中无对应模块（现状仅 MAC 数据通路）：\| **MAC_10G TOE IP** \| 自定义 IP \| 本项目开发产物 \|<br>… 其余 28 项 |
 
 ### 说明
 
@@ -156,21 +158,21 @@
 
 | 需求 ID | RTM 行号 |
 |---|---|
-| I-001 | 157 |
-| I-002 | 158 |
-| I-003 | 159 |
-| I-004 | 160 |
-| P-001 | 109 |
-| P-002 | 110 |
-| P-003 | 111 |
-| P-004 | 112 |
-| P-005 | 113 |
-| R-005 | 125 |
-| R-006 | 126 |
-| R-007 | 127 |
-| R-008 | 128 |
-| S-003 | 138 |
-| S-004 | 139 |
+| I-001 | 158 |
+| I-002 | 159 |
+| I-003 | 160 |
+| I-004 | 161 |
+| P-001 | 110 |
+| P-002 | 111 |
+| P-003 | 112 |
+| P-004 | 113 |
+| P-005 | 114 |
+| R-005 | 126 |
+| R-006 | 127 |
+| R-007 | 128 |
+| R-008 | 129 |
+| S-003 | 139 |
+| S-004 | 140 |
 
 ### 引用的 DD 章节不存在
 
@@ -179,28 +181,6 @@
 | `docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:132` | §2681 |
 | `docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:185` | §2681 |
 | `docs/GJB_Review_TR-2026-004/Role_PM_QM_DOC_TR-2026-004.md:211` | §2726 |
-| `docs/RTM_10G_MAC_2026-002.md:64` | §15 |
-| `docs/RTM_10G_MAC_2026-002.md:70` | §16 |
-| `docs/RTM_10G_MAC_2026-002.md:82` | §17 |
-| `docs/RTM_10G_MAC_2026-002.md:88` | §18 |
-| `docs/RTM_10G_MAC_2026-002.md:89` | §18 |
-| `docs/RTM_10G_MAC_2026-002.md:95` | §19 |
-| `docs/RTM_10G_MAC_2026-002.md:101` | §20 |
-| `docs/RTM_10G_MAC_2026-002.md:121` | §21 |
-| `docs/RTM_10G_MAC_2026-002.md:122` | §22 |
-| `docs/RTM_10G_MAC_2026-002.md:123` | §23 |
-| `docs/RTM_10G_MAC_2026-002.md:125` | §24 |
-| `docs/RTM_10G_MAC_2026-002.md:126` | §24 |
-| `docs/RTM_10G_MAC_2026-002.md:127` | §24 |
-| `docs/RTM_10G_MAC_2026-002.md:128` | §24 |
-| `docs/RTM_10G_MAC_2026-002.md:136` | §24 |
-| `docs/RTM_10G_MAC_2026-002.md:137` | §25 |
-| `docs/RTM_10G_MAC_2026-002.md:147` | §26 |
-| `docs/RTM_10G_MAC_2026-002.md:148` | §27 |
-| `docs/RTM_10G_MAC_2026-002.md:149` | §17 |
-| `docs/RTM_10G_MAC_2026-002.md:158` | §28 |
-| `docs/RTM_10G_MAC_2026-002.md:159` | §18 |
-| `docs/RTM_10G_MAC_2026-002.md:160` | §20 |
 | `docs/Remediation_Plan_TR-10G-MAC-2026-005.md:57` | §4303 |
 | `docs/Review_Report.md:150` | §7.4.3.2 |
 | `docs/Review_Report.md:152` | §7.4.4.1 |
@@ -218,9 +198,9 @@
 | `docs/PRD_10G_MAC_IP.md:77` | \| **架构设计** \| L1→L2→L3→L4 分层架构、双子系统（MAC + TCP/IP）架构 \| 直接复用架构，升级模块 \| |
 | `docs/PRD_10G_MAC_IP.md:414` | \| **TCP TOE 延迟** \| — \| ≤ 2 μs \| TCP 校验和计算 + 帧组包延迟（156.25MHz 下） \| |
 | `docs/PRD_10G_MAC_IP.md:734` | - C-001.1: AXI4-Lite 寄存器地址空间映射保持 MAC 子系统从 0x0000 开始、TCP/IP 子系统从 0x8000 开始的布局 |
-| `docs/PRD_10G_MAC_IP.md:796` | \| **MAC_10G TOE IP** \| 自定义 IP \| 本项目开发产物 \| |
-| `docs/PRD_10G_MAC_IP.md:821` | \| AC-007 \| TCP 协议栈 \| RFC 9293 状态机全状态遍历、RTO/拥塞控制功能 \| 仿真（TCP 发包器） \| |
-| `docs/PRD_10G_MAC_IP.md:1011` | \| **TOE** \| TCP Offload Engine \| TCP 卸载引擎 \| |
+| `docs/PRD_10G_MAC_IP.md:797` | \| **MAC_10G TOE IP** \| 自定义 IP \| 本项目开发产物 \| |
+| `docs/PRD_10G_MAC_IP.md:822` | \| AC-007 \| TCP 协议栈 \| RFC 9293 状态机全状态遍历、RTO/拥塞控制功能 \| 仿真（TCP 发包器） \| |
+| `docs/PRD_10G_MAC_IP.md:1012` | \| **TOE** \| TCP Offload Engine \| TCP 卸载引擎 \| |
 | `docs/High_Level_Design.md:57` | MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05）成熟架构的基础上，通过数据通路位宽扩展（8-bit→64-bit）、时钟域升级（125MHz→156.25MHz）、物理层接口替代（RGMII→XGMII/USXGMII）、模块化复用策略，实现满足国军标 GJB 2786... |
 | `docs/High_Level_Design.md:65` | \| 协议栈复用 \| TCP TOE 核心状态机直接复用 \| RFC 9293 状态机与速率无关，连接数从 16→64 \| |
 | `docs/High_Level_Design.md:88` | \| **L3/L4 协议栈** \| ARP/ICMP/IPv4 引擎、TCP TOE（64 连接）、UDP 引擎 \| 概要设计（复用策略+扩展方案） \| |
@@ -240,8 +220,9 @@
 
 ## 5. 结论
 
-- 基线失败共 **2618** 项，均为存量问题，本阶段不修改 `rtl/`、`docs/`。
-- `static-checks` 在 GitHub 上会显示为失败（红色），这是预期的基线状态；待后续批次整改后应逐步转绿。
+- 门禁实测失败共 **2596** 项：该结果是**未通过**，不得作为放行依据，也不得以“预期基线”表述豁免。
+- `static-checks` 在 GitHub 上显示失败（红色）属真实门禁失败；在 finding 清零或经批准的allowlist/偏差登记前，不得判定通过。
+- 整改应逐类消除 finding（构建产物 `git rm --cached`、硬编码路径参数化、文档追溯补齐），每次整改后重跑本报告并保留差值。
 - `vivado-regression` 依赖自托管 runner，不影响 `static-checks` 的触发与结果。
 
 ## 复跑方式

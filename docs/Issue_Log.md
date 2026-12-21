@@ -100,7 +100,7 @@
 
 > **MI-060-A 回退更新 (TR-2026-004)**: ISS-030~033 状态 Closed→Open (MI-047-D 仅模块级验证, 集成层回归验证缺失, CRT-201 回归 20 FAIL TB); 更新统计摘要 (总 48/Open 4/Closed 27/Resolved 5/Deferred 12)。
 
-> **TR-2026-009 更新 (2026-12-21)**: ① ISS-004 证据勘误 (RX FIFO 65536→16384, 行号改为 `mac_10g_pkg.sv:22` / `mac_10g_top.sv:424`), 闭环状态不变、验证人仍为 `-`; ② 新增 ISS-035 (PCS 码表, Critical)、ISS-036 (假 PASS, Critical)、ISS-037 (静态门禁, Major)、ISS-038 (438C/评审, Major), 状态均为 **Open**, 责任人/期限见各行, 未填验证人与关闭日期; ③ 统计摘要按增量更新 (总 52/Open 8/Resolved 5/Closed 25/Deferred 14)。
+> **TR-2026-009 更新 (2026-12-21)**: ① ISS-004 证据勘误 (RX FIFO 65536→16384, 行号改为 `mac_10g_pkg.sv:22` / `mac_10g_top.sv:424`), 闭环状态不变、验证人仍为 `-`; ② 新增 ISS-035 (PCS 码表, Critical)、ISS-036 (假 PASS, Critical)、ISS-037 (静态门禁, Major)、ISS-038 (438C/评审, Major), 状态均为 **Open**, 责任人/期限见各行, 未填验证人与关闭日期; ③ 统计摘要按增量更新 (总 52/Open 8/Resolved 5/Closed 25/Deferred 14)。④ 已终结（Closed/Resolved/Deferred）但验证人为 `-` 且无关闭日期的 15 条（ISS-001~ISS-015）已单列到 [Issue_Closure_Todo_2026-12-21.md](Issue_Closure_Todo_2026-12-21.md)，验证人与关闭日期一律待人工填写，本表不改其状态；主表无“关闭日期”列，登记为结构性缺口待定口径。
 >
 > **统计口径说明**: 存量台账的严重级别/类型分项合计与总 Issue 数存在 1 项差异（整改前已存在）；本轮不擅自归类补齐，登记为待核项，待下一次全量盘点时修正。
 
