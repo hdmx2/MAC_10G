@@ -38,12 +38,12 @@
 
 | 检查 | 本轮结果 | 发现数 | 关键统计 |
 |------|---------|-------:|---------|
-| `repo_hygiene` | **FAIL** | 2540 | 构建产物被跟踪约 2465；硬编码路径：文档 35 个文件、脚本 39 个文件 |
+| `repo_hygiene` | **FAIL** | 2539 | 构建产物被跟踪约 2465；硬编码路径：文档 35 个文件、脚本 39 个文件 |
 | `param_consistency` | 0 项发现（该项通过） | 0 | params=19，sources=52，sources_matched=52，value_mismatches=0 |
 | `doc_traceability` | **FAIL** | 57 | dd-section-missing 6；rtm-id-missing-in-prd 15；toe-claim-without-rtl 36 |
-| **合计** | **FAIL** | **2597** | 退出码 1；不构成放行判据 |
+| **合计** | **FAIL** | **2596** | 退出码 1；不构成放行判据 |
 
-> 本轮整改前 `doc_traceability` 为 79 项（28/15/36），整改后为 57 项（6/15/36）；`repo_hygiene` 维持 2540 项，未通过删除产物或改规则“变绿”。
+> **口径说明**：干净候选树（未含本批文档整改）为 **2618 = 2539 + 0 + 79**；含本批文档整改后为 **2596 = 2539 + 0 + 57**。`doc_traceability` 由 79 降到 57，全部来自 DD 引用修正；`repo_hygiene` 为 2539，未通过删除产物或改规则“变绿”。
 
 ### 2.2 doc_traceability 变化明细
 
@@ -71,12 +71,13 @@
 
 | 项 | 结论 | 证据 |
 |----|------|------|
-| PCS 64B/66B 码表 | 不符合 IEEE 802.3 Table 49-1；数据块 BTF 未置 `0x1E`，`0x1E`/`0x2D`/`0x07` 语义互换 | `rtl/pcs/pcs_64b66b_enc.sv:91-94,161-164`；`rtl/pcs/pcs_64b66b_dec.sv:197-206` |
-| 假 PASS 通道 | 12 条超时看护以退出码 0 结束；39/52 条无 `$fatal`；PASS 正则接受 `PASS: 0` | `sim/tb_rx_engine_10g.sv:64-66`；`sim/run_all_cases.ps1:100-140,124` |
-| 静态门禁 | 2619→整改后 2597，整体 FAIL；无 allowlist/baseline 差值 | `ci/common.py:117`；`ci/run_all.py:392-399` |
+| PCS 64B/66B 码表（原缺陷） | 终止块 BTF 与 T lane 反序（如 T1 编码为 `0xE1`，按 Table 49-1 应为 `0x99` 等）、`0x66/0x55` 映射错误、非法 txc 映射到 `0xFF`；数据块 SH=01 与 IDLE `0x1E`+`0x07` 原本正确 | 候选树原行号 `rtl/pcs/pcs_64b66b_enc.sv:91-94,161-164`；`rtl/pcs/pcs_64b66b_dec.sv:197-206` |
+| PCS checker（整改后） | 遍历 256 种 txc：enc/dec **FAIL=0**；**DEV=1**（`0xF1` 标准有序集入口未实现） | 整改分支 PCS checker 实测；**XSim NOT RUN** |
+| 假 PASS 通道（整改分支静态关闭） | 12 条超时看护以退出码 0 结束；39/52 条无 `$fatal`；PASS 正则接受 `PASS: 0` | `sim/tb_rx_engine_10g.sv:64-66`；`sim/run_all_cases.ps1:100-140,124` |
+| 静态门禁（整改分支静态关闭） | 干净候选树 2618 → 含文档整改 2596，整体仍 FAIL；未放宽 ci 判定、无 allowlist | `ci/common.py:117`；`ci/run_all.py:392-399` |
 | 文档受控 | PRD 初稿、HLD 待评审、DD 未受控；签署栏为空 | `docs/PRD_10G_MAC_IP.md:3-6`；`docs/High_Level_Design.md:5-8` |
 
-> 上表是评审发现，不是门禁 finding；其关闭需 RTL/CI/文档分别整改并复跑，不能用文档表述消除。
+> 上表是评审发现，不是门禁 finding；其关闭需 RTL/CI/文档分别整改并复跑，不能用文档表述消除。截至本增量更新，P0-02/P0-03/P0-05 已在整改分支完成**静态关闭**（详见 [TR-2026-009 §7.1](GJB_Review_TR-2026-009/Review_Record_2026-12-21.md)）；XSim/综合仍为 **NOT RUN**，因此不构成验证通过。
 
 ---
 
@@ -181,11 +182,12 @@ report_utilization    -file synth/reports/utilization.rpt
 
 ## 6. 结论
 
-1. **静态门禁：FAIL。** `repo_hygiene` 2540 项、`param_consistency` 0 项、`doc_traceability` 57 项，合计 2597 项，整体不通过。
+1. **静态门禁：FAIL。** `repo_hygiene` 2539 项、`param_consistency` 0 项、`doc_traceability` 57 项，合计 2596 项（干净候选树口径 2618 = 2539+0+79），整体不通过。
 2. **文档追溯：部分改善，未闭环。** DD 引用缺失由 28 降到 6（剩余均在历史记录）；PRD 未定义 ID 15 项与 TOE 声明 36 项按事实保留，需 CR/PRD 修订。
 3. **动态仿真：NOT RUN。** 52 active + 3 optional 全部未执行，无本轮日志/CSV；不得写任何仿真通过结论。
 4. **综合/实现/时序/功耗/CDC/DRC：NOT RUN。** 历史报告仅作背景，不能替代复跑。
-5. **总体判定：不通过（NOT RUN + FAIL）。** 本报告不构成放行、鉴定或定型依据；复跑完成并按 §5.4 回灌后，需重新出具报告。
+5. **PCS 码表：静态检查通过，验证未执行。** 整改分支 checker 遍历 256 种 txc，enc/dec FAIL=0，DEV=1（`0xF1` 标准有序集入口未实现）；XSim/综合仍 NOT RUN，不能写“验证通过”。
+6. **总体判定：不通过（NOT RUN + FAIL）。** P0-02/P0-03/P0-05 仅为静态关闭，不改变本报告“动态与综合 NOT RUN”的判定；本报告不构成放行、鉴定或定型依据，复跑完成并按 §5.4 回灌后须重新出具报告。
 
 ---
 
