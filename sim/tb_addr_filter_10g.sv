@@ -102,6 +102,8 @@ module tb_addr_filter_10g;
             $display("RESULT: PASS");
         else
             $display("RESULT: FAIL");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail != 0 || total == 0) $fatal(1, "tb_addr_filter_10g: %0d/%0d test(s) FAILED", fail, total);
         $finish;
     end
 

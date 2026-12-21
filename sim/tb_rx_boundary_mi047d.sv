@@ -150,8 +150,8 @@ module tb_rx_boundary_mi047d;
     initial begin
         tcnt = 0;
         repeat(200000) begin @(posedge clk); tcnt = tcnt + 1; end
-        $display("TIMEOUT after %0d cycles", tcnt);
-        $finish;
+        $display("[FAIL] TIMEOUT after %0d cycles", tcnt);
+        $fatal(1, "tb_rx_boundary_mi047d: TIMEOUT after %0d cycles", tcnt);
     end
 
     // ── Main test sequence ───────────────────────────────────────────────
@@ -360,6 +360,8 @@ module tb_rx_boundary_mi047d;
         else
             $display("    Result: SOME TESTS FAILED");
         $display("============================================================\n");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_rx_boundary_mi047d: %0d test(s) FAILED", fail_cnt);
         $finish;
     end
 

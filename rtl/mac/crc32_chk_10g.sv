@@ -28,7 +28,7 @@ module crc32_chk_10g (
 
     import mac_10g_pkg::*;
 
-    localparam logic [31:0] CRC_MAGIC = 32'hC704DD7B;  // MI-061-B3: = pkg CRC32_MAGIC
+    localparam logic [31:0] CRC_MAGIC = mac_10g_pkg::CRC32_MAGIC;  // 0015: 统一取 pkg 魔数
 
     typedef enum logic [1:0] {IDLE = 2'b00, ACTIVE = 2'b01, CHECK = 2'b10} state_t;
     state_t     state;

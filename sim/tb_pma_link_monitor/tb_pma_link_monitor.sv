@@ -55,9 +55,10 @@ module tb_pma_link_monitor;
     // Global timeout
     initial begin
         #500000000; // 500 us
-        $display("[TB] GLOBAL TIMEOUT — forcing finish");
+        $display("[FAIL] TIMEOUT — forcing finish");
         $display("[RESULT] TC=%0d PASS=%0d FAIL=%0d", 8, tc_pass, tc_fail);
-        $finish;
+        // P0-03: 同批 12 条看护的同类缺陷 (打印 TIMEOUT 后 $finish 仍 exit 0)
+        $fatal(1, "tb_pma_link_monitor: TIMEOUT (500us)");
     end
 
     task automatic wait_cycles(input int n);
@@ -348,6 +349,8 @@ module tb_pma_link_monitor;
 
         $display("===");
         $display("[RESULT] TC=%0d PASS=%0d FAIL=%0d", 8, tc_pass, tc_fail);
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_pma_link_monitor: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 

@@ -1,3 +1,6 @@
+// MI-064: 补齐时间精度声明 — 设计内其他单元已声明 timescale, 缺失时
+// xelab/pyslang 报 "design element does not have a time scale defined"。
+`timescale 1ns / 1ps
 // ============================================================================
 // tb_pcs_scrambler — WBS-3.4 加扰器单元 TB
 // GREEN: 15 个测试场景，XSim 回归通过
@@ -206,6 +209,8 @@ module tb_pcs_scrambler;
         $display("\nRESULT: PASS=%0d  FAIL=%0d", tc_pass, tc_fail);
         if (tc_fail > 0) $display("RESULT: FAIL — %0d TESTS FAILED", tc_fail);
         else             $display("RESULT: PASS");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_pcs_scrambler: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 
