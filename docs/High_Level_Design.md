@@ -2,14 +2,15 @@
 
 > **项目名称**: MAC_10G — 10G 以太网 MAC FPGA IP 核
 > **文档编号**: MAC_10G-HLD-001
-> **版本**: V0.1 (Draft)
-> **日期**: 2026-08-06
+> **版本**: V0.2 (Draft)
+> **日期**: 2026-08-06（初稿）/ 2026-12-21（V0.2 修订）
 > **作者**: MAC_10G 开发团队
 > **审核状态**: 待评审
 > **保密等级**: 内部
 
 > **关联文档**:
-> - PRD: [PRD_10G_MAC_IP.md](C:\work\MAC_10G\docs\PRD_10G_MAC_IP.md)
+> - PRD: [PRD_10G_MAC_IP.md](PRD_10G_MAC_IP.md)
+> - 变更申请: [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md)（`L3/L4`/`0x8000` 范围处置，**待用户批准**）
 > - 1G 分析报告: [Mac_1G_Analysis_Report.md](C:\Users\neu20\AppData\Roaming\Tencent\Marvis\User\oAN1i2ZzdoKeymSrLDB-Z5A4WPBA\workspace\conv_19fd4f517af_4bf5b4837004\output\Mac_1G_Analysis_Report.md)
 > - 1G 源代码基线: `C:\work\Mac_1G\Mac_1G\rtl\`
 > - 开发计划: `C:\work\MAC_10G\docs\Dev_Plan.md`
@@ -32,6 +33,7 @@
 | 版本 | 日期 | 作者 | 变更说明 |
 |------|------|------|---------|
 | V0.1 | 2026-08-06 | MAC_10G 开发团队 | 初稿，完成全部 10 章概要设计 |
+| V0.2 | 2026-12-21 | 文档工程师（待签） | TR-2026-009 文档侧整改：① §1.2.1 / §2.1 架构图 / §6.4.1 / §6.4.2 增加 4 条"范围/地址待决注记"，指向 CR-2026-001（**待用户批准**，未改写任何范围声明）；② P2-08 修正 §4.3 CDC 矩阵 C01/C02 位宽括注算术错误（"64 data + 8 meta"=72 与 73 位矛盾 → "64 data + 8-bit keep + 1-bit tlast"，与 RTL `FIFO_WIDTH=73` 一致） |
 
 ---
 
@@ -89,6 +91,8 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 | **管理子系统** | AXI4-Lite CSR（64KB 地址空间）、MDIO Clause 22+45、中断（8+源）、WDT、过温保护、时钟监控 | 概要设计（寄存器规划+接口） |
 | **CDC 子系统** | 异步 FIFO（Gray 码）、Handshake 同步器、2-FF 同步器、脉冲展宽 CDC | 概要设计（通道规划+FIFO 深度计算） |
 | **可测试性** | MAC 环回、PRBS 生成/校验、统计快照 | 概要设计（架构集成点） |
+
+> **范围待决注记（2026-12-21，TR-2026-009 / P0-01）**：本表 **L3/L4 协议栈**行（ARP/ICMP/IPv4、L3/L4 卸载 64 连接、UDP 引擎）在 `rtl/` 中无对应实现（`rtl/` 49 个 `.sv`，七个子域均无卸载/协议栈相关模块）。该范围行的去留见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md)，**待用户批准**。本注记不修改、不删除本表任何行；同时注意 §1.2.2"不包含范围"表中"10GBASE-R PCS/PMA 完全自主 RTL 设计实现"一行与本表 L1 行语义互斥，属既有表述问题，本次不改写、随 CR 一并复核。
 
 ### 1.2.2 不包含范围
 
@@ -197,8 +201,8 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 │  ┌───────┴──────────┐ ┌──────────┴───────────────┐          │                     │
 │  │ CSR Registers    │ │  TX/RX Async FIFO        │          │                     │
 │  │ csr_reg.sv       │ │  (CDC: s_axi ↔ xgmii)    │          │                     │
-│  │ (0x0000-0xFFFF)  │ │  TX: 72-bit × 8192       │          │                     │
-│  └───────┬──────────┘ │  RX: 72-bit × 65536      │          │                     │
+│  │ (0x0000-0xFFFF)  │ │  TX: 73-bit × 8192       │          │                     │
+│  └───────┬──────────┘ │  RX: 74-bit × 16384      │          │                     │
 │          │            └──────────┬───────────────┘          │                     │
 │  ┌───────┴───────────────────────┴─────────────────────────┴──────┐               │
 │  │              CDC 配置同步层 (Handshake / 2-FF / Pulse)           │               │
@@ -283,6 +287,8 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+> **架构图待决注记（2026-12-21，TR-2026-009 / P0-01）**：上图中独立"协议栈子系统"块（协议栈相关模块，文件清单见文末 CR）在本期 RTL 中不存在，顶层 `mac_10g_top.sv` 无该子系统端口。图示范围的处置见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md)，**待用户批准**；本次不修改图示。
+
 ## 2.2 与 1G 架构的差异分析
 
 | 架构层面 | MAC_1G | MAC_10G | 差异性质 | 影响范围 |
@@ -301,7 +307,7 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 | **统计计数器** | 32-bit | 40-bit+，含快照 | **扩展** | stats_block 重写 |
 | **PRBS/环回** | 不支持 | PRBS-7/15/31 + 三级环回 | **新增** | 新增 prbs_gen_chk、loopback_ctrl |
 | **AXI-Lite 地址空间** | 12-bit (4KB) | 16-bit (64KB) | **扩展** | csr_reg 地址译码 |
-| **FIFO 深度** | TX: 2048 / RX: 20480 | TX: 8192 / RX: 65536 | **扩大** | BRAM 资源增加 |
+| **FIFO 深度** | TX: 2048 / RX: 20480 | TX: 8192 / RX: 16384 | **扩大** | BRAM 资源增加 |
 | **CDC 模块** | 直接复用（代码不变） | 直接复用（仅参数调整） | **复用** | — |
 | **可靠性模块** | WDT/过温/时钟监控 | 直接复用 | **复用** | — |
 
@@ -367,8 +373,8 @@ mac_10g_top                                        [修改] 扩展自 mac_1g_top
 │   ├── clock_monitor                              [复用] 双向时钟丢失检测
 │   │   └── xgmii_clk ↔ s_axi_aclk 互检
 │   ├── cdc_async_fifo (×5)                        [复用] 参数化 FIFO
-│   │   ├── tx_fifo：s_axi_aclk → xgmii_clk       72-bit × 8192
-│   │   ├── rx_fifo：xgmii_clk → s_axi_aclk       72-bit × 65536
+│   │   ├── tx_fifo：s_axi_aclk → xgmii_clk       73-bit × 8192
+│   │   ├── rx_fifo：xgmii_clk → s_axi_aclk       74-bit × 16384
 │   │   ├── tx_fifo_10g：xgmii → pcs              66-bit × 512 [新增]
 │   │   ├── rx_fifo_10g：pcs → xgmii              66-bit × 512 [新增]
 │   │   └── mdio_cdc_fifo：s_axi → mdio_clk       32-bit × 16
@@ -539,7 +545,7 @@ mac_10g_top                                        [修改] 扩展自 mac_1g_top
 ### 3.3.1 数据流接口（TX 方向）
 
 ```
-axis_if_tx ──(72-bit FIFO写)──► cdc_async_fifo(tx) ──(72-bit FIFO读)──► tx_engine_10g
+axis_if_tx ──(73-bit FIFO写)──► cdc_async_fifo(tx) ──(73-bit FIFO读)──► tx_engine_10g
                                                         xgmii_clk 域
                                                                          │
                                                                          │ 64-bit data + tkeep + tlast
@@ -595,7 +601,7 @@ rx_engine_10g ◄── sfd_detect_64b (byte-lane 偏移)
       ├──► stats_block_10g (统计更新)
       └──► flow_ctrl_pfc(rx) (PFC 帧识别)
       │
-      │ 72-bit (data + frame_err + tkeep)
+      │ 73-bit (data + frame_err + tkeep)
       ▼
 cdc_async_fifo(rx) ──(xgmii_clk→s_axi_aclk)──► axis_if_rx ──► TCP/IP 协议栈
 ```
@@ -645,17 +651,22 @@ cdc_async_fifo(rx) ──(xgmii_clk→s_axi_aclk)──► axis_if_rx ──► 
 
 ## 4.1 10G 时钟域规划
 
-MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域（不含 GTY 内部恢复时钟）：
+MAC_10G 相比 MAC_1G 新增多个时钟域，用户逻辑可见时钟合计 6 个（不含 GTY 内部 CDR 恢复时钟）：
 
 | 时钟域 | 频率 | 周期 | 来源 | 用途 | 说明 |
 |--------|------|------|------|------|------|
 | **s_axi_aclk** | 100 MHz | 10.0 ns | PS/板载振荡器 | 管理接口（AXI-Lite CSR 读写、MDIO、中断） | 继承 1G 设计，频率不变 |
 | **xgmii_clk** | 156.25 MHz | 6.4 ns | 板载振荡器或 PLL | MAC 核心数据通路（TX/RX Engine、XGMII、VLAN、流控） | 1G 的 gtx_clk (125MHz) 升级，频率 = 10G ÷ 64-bit |
-| **pcs_clk** | 322.265625 MHz | 3.103 ns | GTH 参考时钟经 PLL | PCS/PMA 内部处理（64B/66B、Scrambler、Gearbox） | 10G 新增域，频率 = 10.3125G ÷ 32（Gearbox 32-bit 接口） |
+| **pcs_clk** | 322.265625 MHz | 3.103 ns | GT TXOUTCLK 经 BUFG_GT（DIV=1）派生 | PCS/PMA 内部处理（64B/66B、Scrambler、Gearbox） | 10G 新增域，频率 = 10.3125G ÷ 32（Gearbox 32-bit 接口） |
+| **rxusrclk2** | 322.265625 MHz | 3.103 ns | GT RXOUTCLK 经 BUFG_GT（DIV=1）派生 | GT RX 用户时钟（已引出，当前未作 PCS 工作时钟） | MI-065-CR 新增；RX 侧 ppm 差由 GT 内部 RX buffer 吸收 |
 | **ref_clk** | 156.25 MHz | 6.4 ns | 专用晶振 | GTH Quad 参考时钟输入 | 用于 SerDes PLL 锁定，±100ppm 精度要求 |
 | **gty_cdr_clk** | — | — | GTY CDR 恢复 | GTY RX CDR 从串行数据恢复的时钟 | 内部使用，用户逻辑不可见但 CDC 策略应关注 |
 
-> **注意**：xgmii_clk 和 ref_clk 虽然频率相同（156.25MHz），但来自不同时钟源（xgmii_clk 来自 PLL/振荡器，ref_clk 来自专用晶振），必须视为独立时钟域。此外，GTY CDR 恢复时钟（gty_cdr_clk）虽由 GTY 内部管理，但在 CDC 策略评估中应予以关注。综上，用户逻辑可见时钟域至少 5 个（s_axi_aclk / xgmii_clk / pcs_clk / ref_clk / gty_cdr_clk），CDC 矩阵已覆盖所有域对。
+> **注意**：xgmii_clk 和 ref_clk 虽然频率相同（156.25MHz），但来自不同时钟源（xgmii_clk 来自 PLL/振荡器，ref_clk 来自专用晶振），必须视为独立时钟域。此外，GTY CDR 恢复时钟（gty_cdr_clk）虽由 GTY 内部管理，但在 CDC 策略评估中应予以关注。
+>
+> **块率（0012）**：10.3125 Gbps ÷ 66 bit ≈ 156.25 M blocks/s，与 xgmii_clk 156.25 MHz **一字一块**严格对应；TX 编码器只输出单块（不再隔拍注入零块），PCS 侧 66×156.25M 与 Gearbox 32×322.265625M 收支平衡，正常速率下不得出现 gearbox TX 溢出。
+>
+> **MI-065-CR 实际域数**：PCS 域时钟不再取板级 `pcs_clk`，而由 GT `TXOUTCLK`（TXOUTCLKSEL=TXOUTCLKPMA）经 `BUFG_GT`（DIV=1）产生 `txusrclk2` = 322.265625 MHz，并同时作为 PCS 工作时钟；`RXOUTCLK` 经第二个 `BUFG_GT` 产生 `rxusrclk2`（已引出，本批未作为工作时钟）。因此综合/实现阶段真实时钟为：`s_axi_aclk` / `xgmii_clk` / `txusrclk2`(=pcs 域) / `rxusrclk2` / `gt_refclk` / `gty_cdr_clk`（内部）共 6 个；`pcs_clk` 端口仅用于 XSIM 仿真分支。
 
 ## 4.2 时钟域架构图
 
@@ -735,8 +746,8 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 
 | 编号 | CDC 路径 | 方向 | 信号类型 | 位宽 | CDC 方法 | FIFO/同步器参数 | 设计依据 |
 |------|---------|------|---------|------|---------|---------------|---------|
-| C01 | s_axi_aclk → xgmii_clk | TX 数据流 | AXI-Stream 数据 + tkeep + tlast | 72-bit (64 data + 8 meta) | `cdc_async_fifo` (FWFT) | 深度 8192 (distributed RAM) | 最坏背压 + 时钟比 + margin（见 §5.4） |
-| C02 | xgmii_clk → s_axi_aclk | RX 数据流 | MAC 帧数据 + tkeep + frame_err | 72-bit (64 data + 8 meta) | `cdc_async_fifo` (BRAM) | 深度 65536 (BRAM) | 线速 + 最大帧 + 背压 + margin（见 §5.4） |
+| C01 | s_axi_aclk → xgmii_clk | TX 数据流 | AXI-Stream 数据 + tkeep + tlast | 73-bit (64 data + 8-bit keep + 1-bit tlast) | `cdc_async_fifo` (FWFT) | 深度 8192 (distributed RAM) | 最坏背压 + 时钟比 + margin（见 §5.4） |
+| C02 | xgmii_clk → s_axi_aclk | RX 数据流 | MAC 帧数据 + tkeep + tlast + tuser | 74-bit (64 data + 8 keep + 1 tlast + 1 tuser) | `cdc_async_fifo` (BRAM) | 深度 16384 (BRAM) | 线速 + 100µs 背压窗口（见 §5.4.2，MI-067 收敛） |
 | C03 | xgmii_clk ↔ pcs_clk | PCS 数据流 | 66-bit 编码数据块 | 66-bit | `cdc_async_fifo` + Elastic Buffer | 深度 512 FIFO + EB ±16 字 | ±100ppm 补偿、Xilinx IP 弹性缓冲 |
 | C04 | s_axi_aclk → xgmii_clk | 多比特配置 | CSR 配置数据 | 38/33/64-bit | `cdc_handshake_sync` | req/ack 握手，3 级流水 | P0-02 经验：多比特必须原子传输，防总线撕裂 |
 | C05 | s_axi_aclk → ref_clk | PLL 锁定状态 | lock 指示 | 1-bit | `cdc_sync_2ff` | 2-FF (ASYNC_REG) | 电平信号，2-FF 防亚稳态 |
@@ -750,6 +761,8 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 | C13 | s_axi_aclk → xgmii_clk | 环回控制 | loopback_mode | 2-bit | `cdc_sync_2ff` | 2-FF | 新增 10G 功能 |
 | C14 | s_axi_aclk → pcs_clk | PCS 配置 | PCS CSR 写 | 32-bit | `cdc_handshake_sync` | 握手通道 | 通过 MDIO 间接访问为主 |
 | C15 | xgmii_clk → s_axi_aclk | WDT 心跳 | 活动/重传脉冲 | 2-bit | 脉冲展宽 + 2-FF | 源域 16 周期脉冲 → 2-FF | V7-P1-02 经验 |
+
+> 说明：TX 条目 = 64-bit data + 8-bit keep + 1-bit tlast = 73 bit；RX 条目在 P1-05 后增加 1-bit `tuser` 整帧丢弃标志，为 64 data + 8 keep + 1 tlast + 1 tuser = 74 bit。对应 RTL `rtl/interface/axis_if_tx.sv:12`（73）与 `rtl/interface/axis_if_rx.sv:12`（74）。**修正（2026-12-21，TR-2026-009 / P2-08）**：原文 C01/C02 行括注写作"64 data + 8 meta"（64+8=72，与 73 位自相矛盾），此处按 RTL 改为 keep/tlast/tuser 明示；TX 总位宽 73、RX 总位宽 74。
 
 ### 4.3.1 与 1G CDC 矩阵的差异
 
@@ -774,7 +787,7 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 取决于写时钟（100MHz × 64-bit = 6.4Gbps）和读时钟（156.25MHz × 64-bit = 10Gbps）的速率差：
 - 写入速率 6.4 Gbps < 读取速率 10 Gbps → FIFO 趋向空
 - FIFO 深度 = 读写抖动缓冲 + 最大帧缓冲
-- 估算值：8192 条目（72-bit），使用 distributed RAM（匹配 FWFT show-ahead 模式）
+- 估算值：8192 条目（73-bit），使用 distributed RAM（匹配 FWFT show-ahead 模式）
 
 ### 4.4.2 RX 异步 FIFO（C02：xgmii_clk → s_axi_aclk）
 
@@ -785,7 +798,7 @@ MAC_10G 相比 MAC_1G 新增多个时钟域，合计至少 5 个独立时钟域�
 - 需求深度 = 最大帧 × (1 - 读速率/写速率) × 安全因子
 - = 16384 字节 ÷ 8 字节/拍 × (1 - 6.4/10) × 1.5
 - ≈ 2048 × 0.36 × 1.5 ≈ 1106 条目 → 取 2048 条目
-- 但考虑到背压延迟响应（~100 周期）和 Jumbo 帧，实际取 65536 条目（BRAM）
+- 但考虑到背压延迟响应（100µs 窗口）和最大帧，实际取 **16384 条目（BRAM）**（MI-067 由 65536 收敛，核算见 §5.4.2）
 
 ### 4.4.3 PCS 异步 FIFO（C03：xgmii_clk ↔ pcs_clk）
 
@@ -828,12 +841,12 @@ AXI-Stream DMA
   ▼                                                                                            
 ┌──────────┐                                                                                   
 │axis_if_tx │──┐                                                                                
-│(拼接成72-bit)│ 写入 (100MHz)                                                                  
+│(拼接成73-bit)│ 写入 (100MHz)                                                                  
 └──────────┘  │                                                                                
               ▼                                                                                
      ┌────────────────┐                                                                        
      │ TX Async FIFO  │                                                                        
-     │ (72-bit × 8192)│──► 读出 (156.25MHz)     ┌──────────────────┐                           
+     │ (73-bit × 8192)│──► 读出 (156.25MHz)     ┌──────────────────┐                           
      │ s_axi→xgmii CDC│                         │ process at        │                           
      └────────────────┘                         │ 156.25MHz        │                           
               │                                  │ 8-byte/cycle      │                           
@@ -902,8 +915,8 @@ AXI-Stream DMA
 
 | 节点 | 输入格式 | 输出格式 | 转换逻辑 | 位置 |
 |------|---------|---------|---------|------|
-| **N1: AXI-S → FIFO** | 64-bit data + tkeep[7:0] + tlast | 72-bit FIFO 条目 (64 data + 8 meta) | axis_if_tx 将 tkeep/tlast 打包到高位 | s_axi_aclk 域 |
-| **N2: FIFO → Engine** | 72-bit FIFO 条目 | 64-bit data + 8-bit byte_valid | tx_engine_10g 解包，byte_valid[tkeep] 驱动 padding/FCS | xgmii_clk 域 |
+| **N1: AXI-S → FIFO** | 64-bit data + tkeep[7:0] + tlast | 73-bit FIFO 条目 (64 data + 8 keep + 1 tlast) | axis_if_tx 将 tkeep/tlast 打包到高位 | s_axi_aclk 域 |
+| **N2: FIFO → Engine** | 73-bit FIFO 条目 | 64-bit data + 8-bit byte_valid | tx_engine_10g 解包，byte_valid[tkeep] 驱动 padding/FCS | xgmii_clk 域 |
 | **N3: Engine → XGMII** | 64-bit data + 8-bit byte_valid / tkeep | txd[63:0] + txc[7:0] | xgmii_if 编码：byte_valid[7:0] → txc 控制位 (1=data, 0=ctrl) + START/TERM/IDLE 控制字符 | xgmii_clk 域 |
 | **N4: XGMII → PCS** | txd[63:0] + txc[7:0] | 66-bit 编码块 | pcs_pma_wrapper 64B/66B 编码：加 2-bit sync header (01=Data, 10=Control) | xgmii→pcs CDC |
 
@@ -974,8 +987,8 @@ AXI-Stream DMA
        │                                                                                        
        ▼                                                                                        
 ┌──────────────────┐                                   ┌──────────────────┐                   
-│ 72-bit 数据包     │──► 写入 (156.25MHz)               │   RX Async FIFO  │                   
-│ (64 data +        │                                   │ (72-bit × 65536) │                   
+│ 74-bit 数据包     │──► 写入 (156.25MHz)               │   RX Async FIFO  │
+│ (64 data +        │                                   │ (74-bit × 16384) │
 │  tkeep + frm_err) │                                   │ xgmii→s_axi CDC  │──► 读出 (100MHz)  
 └──────────────────┘                                   └──────────────────┘                   
                                                                           │                    
@@ -1003,8 +1016,8 @@ AXI-Stream DMA
 | **N5: SerDes → PCS** | 串行 10.3125Gbps | 32/40-bit parallel | GTH RX PMA，CDR 时钟恢复 | pcs_clk 域 |
 | **N6: PCS → XGMII** | 66-bit 编码块 | rxd[63:0] + rxc[7:0] | pcs_pma_wrapper：64B/66B 解码后弹性缓冲恢复 64-bit 对齐 | pcs→xgmii CDC |
 | **N7: XGMII → Engine** | rxd[63:0] + rxc[7:0] | 64-bit data + 8-bit byte_valid | xgmii_if 解码 txc 控制位为 byte_valid，sfd_detect 定位起始 | xgmii_clk 域 |
-| **N8: Engine → FIFO** | 64-bit data + byte_valid + frame_err | 72-bit FIFO 条目 | rx_engine_10g 打包元信息到高位 | xgmii_clk 域 |
-| **N9: FIFO → AXI-S** | 72-bit FIFO 条目 | 64-bit data + tkeep[7:0] + tlast + tuser | axis_if_rx 解包，tuser 编码 frame_err | s_axi_aclk 域 |
+| **N8: Engine → FIFO** | 64-bit data + byte_valid + frame_err | 74-bit FIFO 条目 | rx_engine_10g 打包元信息到高位 (tlast + tuser) | xgmii_clk 域 |
+| **N9: FIFO → AXI-S** | 74-bit FIFO 条目 | 64-bit data + tkeep[7:0] + tlast + tuser | axis_if_rx 解包，tuser 编码整帧丢弃 | s_axi_aclk 域 |
 
 ## 5.3 位宽转换总结表
 
@@ -1022,7 +1035,7 @@ AXI-Stream DMA
 ### 5.4.1 TX FIFO（C01：s_axi_aclk → xgmii_clk）
 
 **参数**：
-- 写时钟：s_axi_aclk = 100 MHz，写位宽 = 64-bit（经 axis_if_tx 打包为 72-bit 写 FIFO）
+- 写时钟：s_axi_aclk = 100 MHz，写位宽 = 64-bit（经 axis_if_tx 打包为 73-bit 写 FIFO）
 - 读时钟：xgmii_clk = 156.25 MHz，读位宽 = 64-bit
 - 写速率：100M × 64b = 6.4 Gbps
 - 读速率：156.25M × 64b = 10 Gbps
@@ -1030,7 +1043,7 @@ AXI-Stream DMA
 **分析**：读速率 (10G) > 写速率 (6.4G)，FIFO 趋向空。瓶颈在写侧，深度需求主要来自：
 1. **读写跨域抖动**：异步 FIFO 在 rdempty 判断到实际数据到达有 ~4 个读周期延迟
 2. **最大帧缓冲**：为减少 STALL，至少缓冲 1 个完整帧。但写速率只有 6.4Gbps，不会出现写满情况
-3. **FIFO 协议开销**：72-bit 写（含 tkeep/tlast），对应 64-bit 读
+3. **FIFO 协议开销**：73-bit 写（含 tkeep/tlast），对应 64-bit 读
 
 **计算公式**：
 ```
@@ -1048,7 +1061,7 @@ FIFO_final = FIFO_min × safety_factor(2) = 256
 ### 5.4.2 RX FIFO（C02：xgmii_clk → s_axi_aclk）
 
 **参数**：
-- 写时钟：xgmii_clk = 156.25 MHz，写位宽 = 64-bit（72-bit 含 meta）
+- 写时钟：xgmii_clk = 156.25 MHz，写位宽 = 64-bit（73-bit 含 meta）
 - 读时钟：s_axi_aclk = 100 MHz，读位宽 = 64-bit
 - 写速率：156.25M × 64b = 10 Gbps
 - 读速率：100M × 64b = 6.4 Gbps
@@ -1108,15 +1121,22 @@ FIFO_final = FIFO_min × safety_factor(2) = 256
 | 场景 1：最大帧缓冲 | 2,048 | 容纳完整 16KB Jumbo Frame |
 | 场景 2：背压响应 | 15,625 | 100μs 延迟下的线速数据累积 |
 | 场景 3：CDC 速率失配 | 2,000 | 时钟 ppm 偏差引起的长期漂移 |
-| **合计** | **~19,673** | |
-| **向上取 2 的幂次** | **32,768** | 最小可用深度 |
-| **安全系数 2.0** | **65,536** | 考虑未来扩展与不确定性 |
+| 场景 1+2 合并 | 15,625 | 帧缓冲已包含在 100µs 窗口内，不重复累加 |
+| 场景 3：CDC 速率失配 | 32 | 200ppm × 100µs ≈ 20ns 量级，可忽略 |
+| **向上取 2 的幂次** | **16,384** | MI-067 实际取值 |
 
-**结论**：65536 深度基于合理的安全系数（2.0），覆盖了背压响应（100μs 最大延迟）、最大帧缓冲（16KB Jumbo Frame）和 CDC 速率失配三个场景。若在后期综合后发现 BRAM 资源紧张（131 个 BRAM 占 17.6%），可通过降低安全系数（1.5 → 49152）或直接减半到 32768 来缓解，但需要同步收紧背压响应时间要求（≤50μs）。
+**结论（MI-067 收敛）**：原 65536 取值把"最大帧"与"100µs 背压窗口"重复累加，并再乘 2.0 安全系数，属 4× 过度设计（约 131 个 RAMB36）。按 100µs 背压窗口重新核算：
+
+```
+16384 条目 × 8 B/条目 = 131,072 B
+131,072 B ÷ (10 Gb/s ÷ 8) = 104.9 µs  @ 线速
+```
+
+即 16384 条目在 10 Gb/s 线速下正好提供 104.9 µs 的背压容忍窗口，仍覆盖原设计假设的 100µs 软件响应延迟；标准帧（1518 B = 190 条目）占比 1.2%，余量充足（jumbo 已关闭）。**背压响应时间要求随之收紧为 ≤100µs**，超时后由 RX_DROP_CNT 计数并按整帧丢弃界标上报。
 
 ```
 
-**实际取值**：65536 × 72-bit ≈ 4.7 Mbit（约 131 个 36Kb BRAM），在 xczu15eg 可承受范围内。
+**实际取值**：16384 × 73-bit ≈ 1.20 Mbit（约 33 个 36Kb BRAM 理论下限；按 73-bit 位宽 = 2×36 + 1 排布，实际约 48 个 RAMB36，待综合报告确认），较原 65536 减少约 74%。
 
 ### 5.4.3 PCS FIFO（C03：xgmii_clk ↔ pcs_clk）
 
@@ -1258,7 +1278,7 @@ USXGMII（Universal Serial 10G MII）是通过单个高速 SerDes Lane 承载 XG
 | `m_axis_rx_tlast` | 输出 | 1 | 帧结束标记 |
 | `m_axis_rx_tvalid` | 输出 | 1 | 接收数据有效 |
 | `m_axis_rx_tready` | 输入 | 1 | 下游就绪接收。tready=0 时背压 |
-| `m_axis_rx_tuser` | 输出 | 1 | 接收帧错误。tuser=1 表示整帧 CRC 错误/帧错误 |
+| `m_axis_rx_tuser` | 输出 | 1 | 接收帧错误。tuser=1 表示本帧在 MAC RX 边界被整帧丢弃（FIFO 将满），下游须丢弃该帧；FCS 错误经 CSR 统计上报，当前不在 tuser 上传播 |
 
 ### 6.3.2 tkeep/tlast 规则
 
@@ -1272,7 +1292,8 @@ USXGMII（Universal Serial 10G MII）是通过单个高速 SerDes Lane 承载 XG
 | 拍 14 (8B) | 64'h Payload[108:115] | 0xFF | 0 |
 | 拍 15 (3B) | {5B don't care, 3B Payload[116:118]} | 0x07 | 1 |
 
-**RX 侧**：类似规则，新增 `tuser=1` 当帧 CRC 错误时与最后一拍同时置位。
+**RX 侧**：`tuser=1` 与 `tlast=1` 同拍置位，表示该帧被整帧丢弃（MAC RX CDC 写级丢拍）；
+正常帧（含 tkeep=0 的空帧尾拍）`tuser=0`，下游据此区分"0 字节正常帧"与丢帧。
 
 **约束条件**：
 - `tkeep` 必须是 8'hFF 直到 `tlast=1` 的拍次（无间隙有效字节）
@@ -1292,6 +1313,8 @@ USXGMII（Universal Serial 10G MII）是通过单个高速 SerDes Lane 承载 XG
 | `s_axi_araddr` | 输入 | 16 | 读地址 |
 | 其余信号 | — | — | 与 1G 完全一致（32-bit data / 4-bit wstrb / 标准握手） |
 
+> **地址位宽待决注记（2026-12-21，TR-2026-009 / P0-01）**：本节声明的 16-bit 地址在 RTL 中为 12-bit（`rtl/top/mac_10g_top.sv:63,73`、`rtl/interface/axi_lite_if.sv:13`），CSR 实际译码止于 `0x6FF`（`rtl/mgmt/csr_reg_map.sv:91-98`）。取舍见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md) 的 Q-02，**待用户批准**；本次不改写位宽声明。
+
 ### 6.4.2 地址空间规划
 
 | 地址范围 | 大小 | 区域 | 说明 |
@@ -1303,6 +1326,8 @@ USXGMII（Universal Serial 10G MII）是通过单个高速 SerDes Lane 承载 XG
 | 0x2000-0x3FFF | 8 KB | CAM 配置区 | 32 条目 × 256B 地址过滤器配置（每个条目 16B） |
 | 0x4000-0x7FFF | 16 KB | 保留扩展区 | 未来功能扩展（TSN 802.1Qav/Qbv 等） |
 | 0x8000-0xFFFF | 32 KB | 厂商自定义区 | 调试/测试/性能监控 |
+
+> **`0x8000` 分区待决注记（2026-12-21，TR-2026-009 / P0-01）**：本分区当初承载 PRD C-001.1 的"协议栈子系统"地址段，但 RTL 无该子系统（CSR 止于 `0x6FF`），DD 附录 A.2 也把协议栈寄存器记为 `0x800-0x9FF`"PS 侧预留"，三处口径不一致。处置见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md) 的 Q-03，**待用户批准**；本次不改写分区表。
 
 > **1G 兼容性**：0x0400-0x063F 区域与 MAC_1G 寄存器映射完全兼容，确保现有驱动无需修改即可访问核心 MAC 功能寄存器。10G 新增功能通过扩展区域访问。
 
@@ -1643,21 +1668,32 @@ pcs_pma_wrapper.sv
 
 #### 7.4.3.3 块格式（Block Type Field）
 
-64B/66B 控制块（Sync Header = 10）的第一个字节为 **Block Type Field**（0x1E, 0x2D, 0x33, 0x4B, 0x55, 0x66, 0x78, 0x87, 0x99, 0xAA, 0xB4, 0xCC, 0xD2, 0xE1, 0xFF），指示控制字符在块中的位置。
+64B/66B 控制块（Sync Header = 10）的第一个字节为 **Block Type Field**（0x1E, 0x2D, 0x33, 0x66, 0x55, 0x78, 0x4B, 0x87, 0x99, 0xAA, 0xB4, 0xCC, 0xD2, 0xE1, 0xFF），指示控制字符在块中的位置。数据块（SH=01）没有 BTF。
+
+> **P0-02（64B/66B 码表）整改（2026-12-21）**：原表把 0x4B 写成 4C+4D、0x55 写成 3C+5D、0x66 写成 2C+6D，并把 0xFF 当作错误块，均不符合 Table 49-1；本节按 IEEE 802.3 Table 49-1 / Figure 49-7 重写。标准有效 C/D 格式仅 **8C / 7C1D / 6C2D / 4C4D / 2C6D / 1C7D**，没有 5C+3D / 3C+5D。
 
 | Block Type | 块格式 | 说明 |
 |-----------|--------|------|
 | `0x1E` | C₀C₁C₂C₃C₄C₅C₆C₇ | 8 个控制字符（全控制块） |
-| `0x2D` | C₀C₁C₂C₃C₄C₅C₆D₇ | 7 个控制字符 + 1 个数据字符 |
+| `0x2D` | C₀C₁C₂C₃C₄C₅C₆D₇ | 7C + 1D |
 | `0x33` | C₀C₁C₂C₃C₄C₅D₆D₇ | 6C + 2D |
-| `0x4B` | C₀C₁C₂C₃D₄D₅D₆D₇ | 4C + 4D |
-| `0x55` | C₀C₁C₂D₃D₄D₅D₆D₇ | 3C + 5D |
-| `0x66` | C₀C₁D₂D₃D₄D₅D₆D₇ | 2C + 6D |
-| `0x78` | C₀D₁D₂D₃D₄D₅D₆D₇ | 1C + 7D |
-| `0xFF` | — | /E/ 错误块（全控制字符，含错误传播） |
+| `0x66` | C₀C₁C₂C₃D₄D₅D₆D₇ | 4C + 4D |
+| `0x55` | C₀C₁D₂D₃D₄D₅D₆D₇ | 2C + 6D |
+| `0x78` | S₀D₁D₂D₃D₄D₅D₆D₇ | /S/ + 7D |
+| `0x4B` | O₀D₁D₂D₃D₄D₅D₆D₇ | /O/ + 7D（标准有序集块） |
+| `0x87` | T₀C₁C₂C₃C₄C₅C₆C₇ | /T/ 在 Lane 0 |
+| `0x99` | D₀T₁C₂C₃C₄C₅C₆C₇ | /T/ 在 Lane 1 |
+| `0xAA` | D₀D₁T₂C₃C₄C₅C₆C₇ | /T/ 在 Lane 2 |
+| `0xB4` | D₀D₁D₂T₃C₄C₅C₆C₇ | /T/ 在 Lane 3 |
+| `0xCC` | D₀D₁D₂D₃T₄C₅C₆C₇ | /T/ 在 Lane 4 |
+| `0xD2` | D₀D₁D₂D₃D₄T₅C₆C₇ | /T/ 在 Lane 5 |
+| `0xE1` | D₀D₁D₂D₃D₄D₅T₆C₇ | /T/ 在 Lane 6 |
+| `0xFF` | D₀D₁D₂D₃D₄D₅D₆T₇ | /T/ 在 Lane 7（合法终止块） |
 
-> **S块**：Block Type = `0x78`，控制字符 /S/（`0xFB`）在 byte 0，其余 7 字节为数据（Preamble + SFD）。
-> **T块**：Block Type = `0x87`/`0x99`/`0xAA`/`0xB4`/`0xCC`/`0xD2`/`0xE1`，控制字符 /T/（`0xFD`）在指定位置。
+> **S块**：Block Type = `0x78`，控制字符 /S/（`0xFB`）在 byte 0，其余 7 字节为数据。
+> **T块**：Block Type = `0x87`/`0x99`/`0xAA`/`0xB4`/`0xCC`/`0xD2`/`0xE1`/`0xFF`，控制字符 /T/（`0xFD`）依次位于 lane0-7。
+> **O块**：`0x4B` 为标准有序集 BTF；本设计 XGMII 入口用 `txc=0x01 + /O/` 简化，标准入口为 lane0=/Q/、lane1-3=O code、lane4-7=/I/（txc=0xF1）。
+> 未定义 BTF（如 `0x00`）按错误块处理。
 
 #### 7.4.3.4 编码器 RTL 实现要点
 
@@ -1910,7 +1946,7 @@ BER 监测器基于滑动窗口统计算法，持续评估链路误码率。
 | 窗口大小（bits） | 10^12 | 是 | 约 100 秒 @ 10Gbps |
 | hi_ber 阈值 | 10^-4 | 是 | BER > 10^-4 触发告警 |
 | 窗口粒度（cycles） | 2^20 | 否 | 每个窗口条目 = 2^20 × 66 bits ≈ 69 Mbps |
-| FIFO 深度 | 2^16 | 否 | 65536 条目，覆盖 10^12 bits |
+| FIFO 深度 | 2^14 | 否 | 16384 条目 (≈1.20 Mbit)，按 100µs 背压窗口核算（MI-067） |
 
 ### 7.4.8 PCS 复位序列
 
@@ -2047,7 +2083,7 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 | `mdio_master` | `rtl/management/mdio_master.sv` | 新增 C45 帧格式支持；新增 C45 Address Frame + Data Frame 两阶段协议 | 中度（~20% 新增） | 中 |
 | `irq_gen` | `rtl/management/irq_gen.sv` | 中断源 4→11；新增中断向量化输出；新增 IRQ_ENABLE/STATUS/PENDING 字段扩展 | 轻微（~15% 修改） | 低 |
 | `axi_lite_if` | `rtl/interface/axi_lite_if.sv` | 地址位宽 12→16-bit（信号宽度影响译码） | 轻微（~10% 修改） | 低 |
-| `axis_if_tx` | `rtl/interface/axis_if_tx.sv` | 数据位宽 8→64-bit；tkeep[7:0] 处理；72-bit FIFO 打包逻辑 | 中度（~40% 修改） | 中 |
+| `axis_if_tx` | `rtl/interface/axis_if_tx.sv` | 数据位宽 8→64-bit；tkeep[7:0] 处理；73-bit FIFO 打包逻辑 | 中度（~40% 修改） | 中 |
 | `axis_if_rx` | `rtl/interface/axis_if_rx.sv` | 数据位宽 8→64-bit；tkeep/tlast 生成 | 中度（~35% 修改） | 中 |
 | `rx_parser` | `rtl/tcpudp/l3/rx_parser.sv` | 从 8-bit AXI-Stream 改为 64-bit AXI-Stream 输入，内部解析器适配 | 中度（~25% 修改） | 中 |
 | `eth_tx` | `rtl/tcpudp/l3/eth_tx.sv` | 从 8-bit 输出改为 64-bit 输出 | 中度（~20% 修改） | 低 |
@@ -2186,13 +2222,13 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 | 模块 | LUT | FF | BRAM (36Kb) | DSP | 估算依据 |
 |------|-----|----|-----------|-----|---------|
 | `cdc_async_fifo` (×5) | 500 | 500 | 0 (distributed RAM) | 0 | 异步 FIFO 控制逻辑（数据存储用 distributed RAM） |
-| TX FIFO (8192×72) | 0 | 0 | 0 | 0 | distributed RAM ~590Kbit |
-| RX FIFO (65536×72) | 0 | 0 | 131 | 0 | BRAM 存储：65536×72 ≈ 4.7Mbit ≈ 131 个 36Kb BRAM |
+| TX FIFO (8192×73) | 0 | 0 | 0 | 0 | distributed RAM ~598Kbit |
+| RX FIFO (16384×73) | 0 | 0 | 48 | 0 | BRAM 存储：16384×73 ≈ 1.20Mbit ≈ 33 个 36Kb BRAM 理论下限，73-bit 位宽排布实际约 48 个（MI-067 由 131 收敛，待综合确认） |
 | PCS TX FIFO (512×66) | 0 | 0 | 0 | 0 | distributed RAM ~34Kbit |
 | PCS RX FIFO (512×66) | 0 | 0 | 0 | 0 | distributed RAM ~34Kbit |
 | `cdc_sync_2ff` (×20) | 100 | 300 | 0 | 0 | 每实例 ~5 FF |
 | `cdc_handshake_sync` (×6) | 300 | 400 | 0 | 0 | 每实例 ~50 LUT / ~70 FF |
-| **CDC 小计** | **900** | **1,200** | **131** | **0** | — |
+| **CDC 小计** | **900** | **1,200** | **48** | **0** | — |
 
 ### 9.1.6 TCP/IP 协议栈子系统
 
@@ -2289,11 +2325,21 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 
 > **注**：本章节为基于资源预估的初步功耗估算。XPE 精确功耗分析需在综合完成后执行，届时更新功耗数据至本表。
 
+### 9.4.6 时钟门控（预留、未实现）
+
+| 项 | 状态 | 说明 |
+|----|------|------|
+| `clk_gate_ctrl` 模块 | 预留（RTL 保留、未例化） | `rtl/mgmt/clk_gate_ctrl.sv` 仅作参考实现保留，顶层自 MI-067 起不再例化 |
+| 顶层 BUFGCE 接入 | **未实现** | 原实例的 `mac_core_clk_en` / `stats_clk_en` / `mdio_clk_en` / `intr_clk_en` / `gate_status` 全部悬空，未驱动任何时钟缓冲 |
+| 动态功耗收益 | **0（不得计入功耗预算）** | 本章 §9.4.2 的功耗估算不含任何时钟门控收益 |
+
+> **未接入原因（MI-067 评估结论）**：`mac_core_clk_en` 对应 xgmii_clk（MAC 数据面 + RX CDC 写侧 + WDT 共用）、`stats_clk_en` 对应 pcs_clk（统计与 PCS 数据面共用）、`mdio_clk_en` / `intr_clk_en` 对应 s_axi_aclk（AXI-Lite / CSR 自身时钟）。在不拆分时钟域的前提下接入 BUFGCE 会冻结看门狗与跨域写指针、或关断管理总线自身，必须先在架构上为各域拆出独立时钟并补齐对应 CDC，属架构级改造。因此本批删除顶层死逻辑，不保留悬空输出，也不宣称任何功耗收益。
+
 ## 9.5 资源优化策略
 
 | 优化项 | 当前预算 | 优化方案 | 潜在节省 | 代价 |
 |--------|---------|---------|---------|------|
-| RX FIFO BRAM | 131 个 BRAM (36Kb) | 减少深度到 32768（从 65536 减半），通过提前背压减少缓冲 | ~65 BRAM | 线速容忍度下降，需软件更快响应背压 |
+| RX FIFO BRAM | 131 个 BRAM (36Kb) | **已实施 (MI-067)**：深度 65536 → 16384（100µs 背压窗口核算），并提前 64 条目拉背压 | ~83 BRAM（131→48） | 背压响应要求收紧至 ≤100µs，超时整帧丢弃计入 RX_DROP_CNT |
 | 协议栈 BRAM | 96 个 BRAM | TCP TX/RX 缓冲 8KB→4KB（1G 水平），per-conn 共享缓冲池 | ~40 BRAM | 吞吐量下降（小窗口） |
 | Distributed RAM 优化 | ~7,000 LUT | TX FIFO 改用 BRAM（2 个 BRAM vs distributed RAM） | ~6,000 LUT，但 +2 BRAM | 时序路径略长 |
 
@@ -2308,7 +2354,7 @@ MAC_10G 以 MAC_1G 为基线，采用"最大化复用 + 最小化修改 + 精准
 |---------|---------|------|------|------|---------|---------|--------|---------|-----------|
 | **RISK-001** | XGMII 接口 64-bit @ 156.25MHz 时序收敛困难：控制字符编解码 + Lane 偏移补偿组合逻辑过长，可能超出 6.4ns 时序预算 | 时序/物理 | 中 | 高 | **高** | ① 加 1 级流水线寄存（start/term detect → next cycle output）；② 使用 Retiming 综合优化；③ XDC 追加 max_delay 约束；④ 备选：降级到 32-bit DDR 模式（时序预算翻倍） | 前端工程师 | 综合后最差负裕量 > 0.5ns | ISS-10G-010 |
 | **RISK-002** | PCS/PMA自研RTL实现复杂度高：64B/66B编解码状态机+加扰器+Gearbox+块同步+BER监测全自研，无Xilinx IP辅助。块同步FSM（Clause 49 Fig 49-12）六态状态机正确性难以保证，自同步加扰器LFSR多项式（x^58+x^39+1）与Gearbox位宽转换配合可能存在时序与功能缺陷 | 集成/IP | 高 | 高 | **高** | ① 严格遵循 IEEE 802.3 Clause 49 标准逐条实现，建立 Clause 49 合规检查表；② 建立独立 pcs_reset_controller 模块管理复位序列；③ 仿真中注入同步头错误/失锁异常激励（Clause 49 Annex 49A 测试向量）；④ 预留 pcs_clk 域独立 debug port 用于 SignalTap/ILA；⑤ 先独立验证每个子模块（编码器/加扰器/Gearbox/块同步），再集成验证 | 集成工程师 | 块同步FSM仿真中64_GOOD状态无法稳定进入 | ISS-10G-002, ISS-10G-011 |
-| **RISK-003** | RX FIFO BRAM 消耗过大：当前估算 131 个 36Kb BRAM，在 xczu7ev 上占比 42%，进度冗余不足，可能阻碍后续 TSN 扩展 | 资源/面积 | 中 | 中 | **中** | ① 采用浅 FIFO + 主动背压策略减少深度（32768→16384）；② 使用 UltraRAM (288Kb) 替代 Block RAM 减少 BRAM 消耗（若器件支持）；③ 优化统计共享 BRAM | 前端工程师 | 综合后 BRAM > 100（仅 MAC 侧） | ISS-10G-008 |
+| **RISK-003** | RX FIFO BRAM 消耗过大：当前估算 131 个 36Kb BRAM，在 xczu7ev 上占比 42%，进度冗余不足，可能阻碍后续 TSN 扩展 | 资源/面积 | 中 | 中 | **中** | ① **已实施 (MI-067)**：浅 FIFO + 主动背压，深度 65536→16384，估算 131→~48 个 RAMB36；② 使用 UltraRAM (288Kb) 替代 Block RAM 减少 BRAM 消耗（若器件支持）；③ 优化统计共享 BRAM | 前端工程师 | 综合后 BRAM > 100（仅 MAC 侧） | ISS-10G-008 |
 | **RISK-004** | 64-bit CRC32 并行校验器延迟过大：组合逻辑 N× 扇入过大，无法在 6.4ns 下单周期完成 64-bit CRC32 | 时序/关键路径 | 低 | 高 | **中** | ① 使用 Xilinx CRC32 IP 或在线生成器（支持 64-bit 并行）；② 若仍有时序压力，加 1 周期 pipeline（accept 2-cycle FCS latency）；③ 检查 LUT 扇出限制 | 前端工程师 | 综合后 crc_path 负裕量 | ISS-10G-009 |
 | **RISK-005** | CDC 多域验证遗漏：10G 引入 pcs_clk (322.265625MHz) 域后，CDC 路径从 1G 的 10+ 条增加到 20+ 条，可能遗漏跨域同步 | CDC/验证 | 中 | 高 | **高** | ① 使用 Vivado CDC Report 自动检测所有 CDC 路径；② 强制所有跨域信号显式标注（`cdc_sync_2ff` 且 `ASYNC_REG=true`）；③ CDC 设计审查 checklists；④ SVA 断言标注所有跨域边界 | 验证工程师 | CDC Report 发现 Unconstrained CDC path | ISS-10G-003, ISS-10G-016 |
 | **RISK-006** | TCP 连接数扩展 16→64 后性能退化：per-conn 管理数组越界、查找表冲突率增加、BRAM 访问冲突导致吞吐下降 | 性能/协议 | 中 | 中 | **中** | ① 形式验证 per-conn 数组索引边界；② 哈希函数从单一哈希改为双哈希 + 溢出链；③ 仿真 64 连接并发测试；④ RTL 中显式 parameter 化 MAX_CONN | 协议栈工程师 | 合成后 TCP 吞吐低于 8Gbps | ISS-10G-004, ISS-10G-015 |

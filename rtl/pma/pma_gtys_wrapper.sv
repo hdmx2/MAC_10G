@@ -63,7 +63,11 @@ module pma_gtys_wrapper #(
     output logic                   rx_byte_is_aligned_o,
     output logic                   rx_byte_realign_o,
     output logic                   rx_commadet_o,
-    output logic                   rx_data_valid_o
+    output logic                   rx_data_valid_o,
+    // MI-065-CR: GT 用户时钟源 (供顶层 BUFG_GT 生成 txusrclk2/rxusrclk2)
+    //   BEHAVIORAL 模式: 直接回送 clk (行为模型无 GT 时钟)
+    output logic                   txoutclk_o,
+    output logic                   rxoutclk_o
 );
 
 `ifdef BEHAVIORAL
@@ -118,6 +122,9 @@ module pma_gtys_wrapper #(
     assign rx_byte_realign_o      = 1'b0;
     assign rx_commadet_o          = 1'b0;
     assign rx_data_valid_o        = 1'b0;
+    // MI-065-CR: 行为模型无 GT 时钟, 直接回送 clk (仿真时顶层 BUFG_GT 被 XSIM 分支旁路)
+    assign txoutclk_o             = clk;
+    assign rxoutclk_o             = clk;
 
 `else
     //==========================================================================
@@ -136,8 +143,11 @@ module pma_gtys_wrapper #(
     logic qpll0_pd;
 
     // 上电复位 QPLL0 (500 周期高脉冲)
+    //   MI-065-CR: 计数时钟由 clk (pcs_clk) 改为 gt_refclk_p_i (板级参考时钟)。
+    //     pcs_clk 现由 TXOUTCLK 派生, 而 TXOUTCLK 依赖 TX PLL (QPLL0) 锁定;
+    //     若仍用 clk 计数, QPLL 未锁时时钟不翻转 → 计数器永不推进 → QPLL 自举死锁。
     logic [9:0] qpll_rst_cnt;
-    always_ff @(posedge clk or negedge rst_n) begin
+    always_ff @(posedge gt_refclk_p_i or negedge rst_n) begin
         if (!rst_n) begin
             qpll_rst_cnt <= '0;
             qpll0_reset  <= 1'b1;
@@ -219,7 +229,10 @@ module pma_gtys_wrapper #(
         .rx_byte_is_aligned_o   (rx_byte_is_aligned_o),
         .rx_byte_realign_o      (rx_byte_realign_o),
         .rx_commadet_o          (rx_commadet_o),
-        .rx_data_valid_o        (rx_data_valid_o)
+        .rx_data_valid_o        (rx_data_valid_o),
+        // MI-065-CR: GT 用户时钟源引出
+        .txoutclk_o             (txoutclk_o),
+        .rxoutclk_o             (rxoutclk_o)
     );
 
 `endif

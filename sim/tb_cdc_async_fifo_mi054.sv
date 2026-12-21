@@ -446,6 +446,8 @@ module tb_cdc_async_fifo_mi054;
             $display(" RED PHASE: 寄存器化测试用例 FAIL — 预期行为");
         else
             $display(" GREEN PHASE: 全部 PASS — 修复验证通过");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_cdc_async_fifo_mi054: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 
@@ -454,8 +456,8 @@ module tb_cdc_async_fifo_mi054;
     //=========================================================================
     initial begin
         #1000000;
-        $display("ERROR: Simulation timeout");
-        $finish;
+        $display("[FAIL] TIMEOUT: Simulation timeout");
+        $fatal(1, "tb_cdc_async_fifo_mi054: TIMEOUT");
     end
 
 endmodule

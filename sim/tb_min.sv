@@ -10,6 +10,13 @@ module tb_min;
     initial begin
         repeat(100) @(posedge clk);
         $display("DONE");
+        $display("RESULT: PASS");
         $finish;
+    end
+    // P0-03: 无自检冒烟 TB 的唯一失败出口 = 看门狗 (跑不完/挂死必须以非零退出码上报)
+    initial begin
+        #10000;
+        $display("[FAIL] TIMEOUT");
+        $fatal(1, "tb_min: TIMEOUT (smoke test did not reach DONE)");
     end
 endmodule

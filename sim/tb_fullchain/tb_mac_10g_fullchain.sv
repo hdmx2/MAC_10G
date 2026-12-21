@@ -49,7 +49,7 @@ module tb_mac_10g_fullchain;
     logic [63:0] xgmii_txd;
     logic [7:0]  xgmii_txc;
     logic        xgmii_tx_valid;
-    logic [65:0] enc_block0, enc_block1;
+    logic [65:0] enc_block0;
     logic        enc_valid;
     logic        enc_busy;
 
@@ -91,6 +91,7 @@ module tb_mac_10g_fullchain;
         .tx_userrdy_done  (1'b1),
         .rx_userrdy_done  (1'b1),
         .block_lock       (block_lock),
+        .restart_i        (1'b0),   // 0011: 软复位输入, TB 不触发
         .tx_reset         (tx_reset),
         .rx_reset         (rx_reset),
         .tx_userrdy       (tx_userrdy),
@@ -167,7 +168,6 @@ module tb_mac_10g_fullchain;
         .xgmii_txc_i   (xgmii_txc),
         .xgmii_valid_i (xgmii_tx_valid),
         .tx_block0_o   (enc_block0),
-        .tx_block1_o   (enc_block1),
         .tx_valid_o    (enc_valid),
         .enc_busy_o    (enc_busy)
     );
@@ -411,6 +411,8 @@ module tb_mac_10g_fullchain;
 
         $display("=== FULLCHAIN RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
         $display("WBS-4-C.6: PCS+PMA Fullchain Integration");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_mac_10g_fullchain: %0d check(s) FAILED", fail_cnt);
         $finish;
     end
 
