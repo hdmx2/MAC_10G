@@ -40,10 +40,10 @@ module intr_ctrl #(
     //===================================================================
     // Address decode
     //===================================================================
-    localparam ADDR_STATUS = 32'h000;
-    localparam ADDR_ENABLE = 32'h004;
-    localparam ADDR_SET    = 32'h008;
-    localparam ADDR_CLEAR  = 32'h00C;
+    localparam ADDR_STATUS = 32'h300;
+    localparam ADDR_ENABLE = 32'h304;
+    localparam ADDR_SET    = 32'h308;
+    localparam ADDR_CLEAR  = 32'h30C;
 
     logic hit_status, hit_enable, hit_set, hit_clear;
 

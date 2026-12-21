@@ -55,6 +55,9 @@ sim/logs/*
 # Cocotb DLLs
 sim/*.dll
 
+# MI-064: 全 case 回归产物 (run_all_cases.ps1 输出: CSV/Markdown/逐 case 日志)
+sim/fullcase_results/
+
 # Stub / temporary generated files
 sim/stub_*.sv
 
@@ -76,3 +79,25 @@ output/
 # Python cache
 __pycache__/
 *.pyc
+
+# P0-04: 归档证据目录（evidence/）——仅允许 CSV / 日志 / 报告入库
+# 说明见 evidence/README.md；先整体排除，再按后缀白名单放行，最后显式封死二进制与构建产物。
+!evidence/
+evidence/*
+!evidence/**/
+!evidence/**/*.csv
+!evidence/**/*.log
+!evidence/**/*.md
+!evidence/**/*.json
+!evidence/**/*.rpt
+evidence/**/*.bit
+evidence/**/*.xsa
+evidence/**/*.dcp
+evidence/**/*.wdb
+evidence/**/*.wdf
+evidence/**/*.jou
+evidence/**/*.pb
+evidence/**/*.xpr
+evidence/**/*.str
+evidence/**/*.rpx
+evidence/**/*.sdb
