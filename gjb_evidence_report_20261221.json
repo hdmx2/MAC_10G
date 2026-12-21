@@ -1,0 +1,862 @@
+{
+  "schema": "mac10g.gjb_evidence/1",
+  "generated_at": "2026-12-21T19:09:19+08:00",
+  "repo": {
+    "branch": "fix/p0-06-quality",
+    "commit": "1218acd8bcce5ec10b16a13d727baf348bf5df2e",
+    "tree": "16191b3a3c945b0a208c6dc037d1686a59c0ca86",
+    "describe": "1218acd"
+  },
+  "summary": {
+    "checks": 9,
+    "failed_checks": 5,
+    "findings": 32,
+    "severity": {
+      "major": 22,
+      "minor": 3,
+      "blocking": 7
+    },
+    "pending_signoffs": 22,
+    "pending_issue_closures": 15,
+    "verdict": "FAIL"
+  },
+  "checks": [
+    {
+      "key": "doc",
+      "name": "GJB 438C 必需文档",
+      "status": "FAIL",
+      "stats": {
+        "required": 14,
+        "present": 13,
+        "missing": 1,
+        "header_incomplete": 8
+      },
+      "notes": [
+        "缺失项按事实登记，不由脚本代写文档；补齐后重跑本项即可消除。"
+      ],
+      "findings": [
+        {
+          "id": "DOC-01",
+          "category": "doc-header-incomplete",
+          "severity": "major",
+          "location": "docs/Detailed_Design.md:1",
+          "path": "docs/Detailed_Design.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 文档编号，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-02",
+          "category": "doc-header-incomplete",
+          "severity": "major",
+          "location": "docs/CSR_Register_Map.md:1",
+          "path": "docs/CSR_Register_Map.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 文档编号，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-03",
+          "category": "doc-header-incomplete",
+          "severity": "major",
+          "location": "docs/Integration_Guide_10G_MAC_IP.md:1",
+          "path": "docs/Integration_Guide_10G_MAC_IP.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 文档编号，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-04",
+          "category": "doc-header-incomplete",
+          "severity": "major",
+          "location": "docs/User_Manual_10G_MAC_IP.md:1",
+          "path": "docs/User_Manual_10G_MAC_IP.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 文档编号，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-05",
+          "category": "doc-header-incomplete",
+          "severity": "major",
+          "location": "docs/Development_Plan.md:1",
+          "path": "docs/Development_Plan.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 文档编号，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-06",
+          "category": "doc-header-incomplete",
+          "severity": "minor",
+          "location": "docs/Power_Derating_Spec.md:1",
+          "path": "docs/Power_Derating_Spec.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 版本，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-07",
+          "category": "doc-header-incomplete",
+          "severity": "minor",
+          "location": "docs/Thermal_Margin_Analysis_MI050.md:1",
+          "path": "docs/Thermal_Margin_Analysis_MI050.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 版本，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-08",
+          "category": "doc-header-incomplete",
+          "severity": "major",
+          "location": "docs/Security_Design_Spec.md:1",
+          "path": "docs/Security_Design_Spec.md",
+          "line": 1,
+          "message": "文档头（前 20 行）缺少 文档编号，不满足 GJB 438C 受控文档标识要求",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "DOC-09",
+          "category": "doc-missing",
+          "severity": "blocking",
+          "location": "docs/Version_Description.md",
+          "path": "docs/Version_Description.md",
+          "line": 0,
+          "message": "GJB 438C 必需文档缺失（VDD 软件版本说明）；需编制或出具不适用说明",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        }
+      ]
+    },
+    {
+      "key": "rev",
+      "name": "TR-2026-009 评审记录",
+      "status": "PASS",
+      "stats": {
+        "record_present": 1,
+        "fields_missing": 0,
+        "conclusion": "不通过",
+        "signed": "否（待签）"
+      },
+      "notes": [
+        "评审记录只证明“评审已发生并经文档化”，不构成签署授权。"
+      ],
+      "findings": []
+    },
+    {
+      "key": "cil",
+      "name": "配置项清单与基线可追溯性",
+      "status": "FAIL",
+      "stats": {
+        "cil_present": 1,
+        "base_commit": "64b02cc7e663c5385253dc5486fcc15072dc49f9",
+        "base_commit_traceable": true,
+        "candidate_tree": "a98f2b070e551c699b482e59117f6c3bd2df1c64",
+        "candidate_tree_traceable": false,
+        "patch_tree": "ba7ce8f03f69ad18d613766a13d15ecb35cbc00b",
+        "patch_tree_traceable": true,
+        "tags": 0
+      },
+      "notes": [
+        "基线 tag 未创建属当前受控状态（需用户批准），不作为脚本失败原因。"
+      ],
+      "findings": [
+        {
+          "id": "CIL-01",
+          "category": "cil-tree-untraceable",
+          "severity": "blocking",
+          "location": "docs/Configuration_Item_List_2026-12-21.md:1",
+          "path": "docs/Configuration_Item_List_2026-12-21.md",
+          "line": 1,
+          "message": "候选树 a98f2b070e551c699b482e59117f6c3bd2df1c64 在本仓库不可追溯（可能来自未入库的 18 补丁树），须在归档前提供可达的提交或补丁校验值",
+          "owner": "配置管理员",
+          "action": "待补证"
+        }
+      ]
+    },
+    {
+      "key": "rtm",
+      "name": "RTM 链接与衍生需求",
+      "status": "FAIL",
+      "stats": {
+        "rtm_present": 1,
+        "requirement_ids": 40,
+        "ids_missing_in_prd": 15,
+        "derived_ids_listed": 15,
+        "windows_links": 66,
+        "broken_relative_links": 0
+      },
+      "notes": [
+        "RTM 缺少 PRD 定义的 15 个 ID 属 P1-11 已知缺口；本项只校验“缺口清单与 §8.1 登记一致”，不以删除追溯行消除 finding。"
+      ],
+      "findings": [
+        {
+          "id": "RTM-01",
+          "category": "rtm-link-windows-absolute",
+          "severity": "major",
+          "location": "docs/RTM_10G_MAC_2026-002.md",
+          "path": "docs/RTM_10G_MAC_2026-002.md",
+          "line": 0,
+          "message": "RTM 含 66 处 Windows 绝对路径链接，跨机不可解析（存量整改项）",
+          "owner": "文档工程师 D11",
+          "action": "待整改（本轮未改）"
+        }
+      ]
+    },
+    {
+      "key": "sig",
+      "name": "签署栏占位与人工签批清单",
+      "status": "FAIL",
+      "stats": {
+        "signed_docs": 11,
+        "signature_rows": 26,
+        "pending_rows": 22,
+        "docs_without_block": 5
+      },
+      "notes": [
+        "脚本只读取占位状态，不填写任何姓名、签名或日期；“需人工签批清单”见报告同名章节。"
+      ],
+      "findings": [
+        {
+          "id": "SIG-01",
+          "category": "signature-block-missing",
+          "severity": "blocking",
+          "location": "docs/PRD_10G_MAC_IP.md:1",
+          "path": "docs/PRD_10G_MAC_IP.md",
+          "line": 1,
+          "message": "缺少签署栏（GJB 438C 受控文档要求编制/审核/批准签署）",
+          "owner": "项目经理 R7 / 文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "SIG-02",
+          "category": "signature-block-missing",
+          "severity": "blocking",
+          "location": "docs/High_Level_Design.md:1",
+          "path": "docs/High_Level_Design.md",
+          "line": 1,
+          "message": "缺少签署栏（GJB 438C 受控文档要求编制/审核/批准签署）",
+          "owner": "项目经理 R7 / 架构师 D1",
+          "action": "待补证"
+        },
+        {
+          "id": "SIG-03",
+          "category": "signature-block-missing",
+          "severity": "blocking",
+          "location": "docs/Detailed_Design.md:1",
+          "path": "docs/Detailed_Design.md",
+          "line": 1,
+          "message": "缺少签署栏（GJB 438C 受控文档要求编制/审核/批准签署）",
+          "owner": "项目经理 R7 / 架构师 D1",
+          "action": "待补证"
+        },
+        {
+          "id": "SIG-04",
+          "category": "signature-block-missing",
+          "severity": "blocking",
+          "location": "docs/User_Manual_10G_MAC_IP.md:1",
+          "path": "docs/User_Manual_10G_MAC_IP.md",
+          "line": 1,
+          "message": "缺少签署栏（GJB 438C 受控文档要求编制/审核/批准签署）",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "SIG-05",
+          "category": "signature-block-missing",
+          "severity": "blocking",
+          "location": "docs/Integration_Guide_10G_MAC_IP.md:1",
+          "path": "docs/Integration_Guide_10G_MAC_IP.md",
+          "line": 1,
+          "message": "缺少签署栏（GJB 438C 受控文档要求编制/审核/批准签署）",
+          "owner": "文档工程师 D11",
+          "action": "待补证"
+        },
+        {
+          "id": "SIG-06",
+          "category": "signature-unverified-fill",
+          "severity": "minor",
+          "location": "docs/GJB_438C_Conversion_Plan.md",
+          "path": "docs/GJB_438C_Conversion_Plan.md",
+          "line": 0,
+          "message": "签署栏“**编制**”已填“研发项目组”/“2026-08-13”，需人工核验签署授权",
+          "owner": "编制 / 审核 / 批准 / 标准化审查",
+          "action": "待补证"
+        }
+      ]
+    },
+    {
+      "key": "iss",
+      "name": "Issue_Log 假关闭核查",
+      "status": "FAIL",
+      "stats": {
+        "issue_rows": 68,
+        "final_state": 46,
+        "closed_without_verifier": 15,
+        "open_without_verifier": 4,
+        "closure_list_rows": 15
+      },
+      "notes": [
+        "清单中的验证人/关闭日期一律保持待人工，不由脚本推断；Open 条目不属假关闭，仅提示缺验证人。"
+      ],
+      "findings": [
+        {
+          "id": "ISS-01",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:36",
+          "path": "docs/Issue_Log.md",
+          "line": 36,
+          "message": "ISS-001 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-02",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:37",
+          "path": "docs/Issue_Log.md",
+          "line": 37,
+          "message": "ISS-002 状态为 Resolved，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-03",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:38",
+          "path": "docs/Issue_Log.md",
+          "line": 38,
+          "message": "ISS-003 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-04",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:39",
+          "path": "docs/Issue_Log.md",
+          "line": 39,
+          "message": "ISS-004 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-05",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:40",
+          "path": "docs/Issue_Log.md",
+          "line": 40,
+          "message": "ISS-005 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-06",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:41",
+          "path": "docs/Issue_Log.md",
+          "line": 41,
+          "message": "ISS-006 状态为 Deferred，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-07",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:42",
+          "path": "docs/Issue_Log.md",
+          "line": 42,
+          "message": "ISS-007 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-08",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:43",
+          "path": "docs/Issue_Log.md",
+          "line": 43,
+          "message": "ISS-008 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-09",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:44",
+          "path": "docs/Issue_Log.md",
+          "line": 44,
+          "message": "ISS-009 状态为 Deferred，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-10",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:45",
+          "path": "docs/Issue_Log.md",
+          "line": 45,
+          "message": "ISS-010 状态为 Deferred，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-11",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:46",
+          "path": "docs/Issue_Log.md",
+          "line": 46,
+          "message": "ISS-011 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-12",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:47",
+          "path": "docs/Issue_Log.md",
+          "line": 47,
+          "message": "ISS-012 状态为 Deferred，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-13",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:48",
+          "path": "docs/Issue_Log.md",
+          "line": 48,
+          "message": "ISS-013 状态为 Deferred，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-14",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:49",
+          "path": "docs/Issue_Log.md",
+          "line": 49,
+          "message": "ISS-014 状态为 Closed，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        },
+        {
+          "id": "ISS-15",
+          "category": "issue-closed-without-verifier",
+          "severity": "major",
+          "location": "docs/Issue_Log.md:50",
+          "path": "docs/Issue_Log.md",
+          "line": 50,
+          "message": "ISS-015 状态为 Deferred，但验证人为 `-`、无关闭日期；应标“待人工验证关闭”，不得视为已闭环",
+          "owner": "QA-01",
+          "action": "待人工验证关闭"
+        }
+      ]
+    },
+    {
+      "key": "mi",
+      "name": "MI 台账索引一致性",
+      "status": "PASS",
+      "stats": {
+        "indexed": 3,
+        "entries": 3,
+        "pass_claims_in_verification_field": 9
+      },
+      "notes": [],
+      "findings": []
+    },
+    {
+      "key": "pack",
+      "name": "P0-04 归档证据与 .gitignore",
+      "status": "PASS",
+      "stats": {
+        "allowed_probes": 4,
+        "allowed_wrongly_ignored": 0,
+        "forbidden_probes": 4,
+        "forbidden_wrongly_allowed": 0,
+        "fullcase_results_ignored": true
+      },
+      "notes": [
+        "本项只验证忽略规则的可执行效果，不产生任何证据文件；本轮证据采集为 NOT RUN。",
+        "注意：证据目录内被跟踪的 *.log 仍会被 `repo_hygiene` 计入构建产物 finding；首次归档前需由 CI/QA 在 P0-05 中决定 allowlist，本脚本不改门禁规则。"
+      ],
+      "findings": []
+    },
+    {
+      "key": "link",
+      "name": "文档交叉指针",
+      "status": "PASS",
+      "stats": {
+        "pointers": 6,
+        "satisfied": 6
+      },
+      "notes": [],
+      "findings": []
+    }
+  ],
+  "human_signoff": [
+    {
+      "document": "docs/RTM_10G_MAC_2026-002.md",
+      "section": "10. 签署",
+      "role": "D8 产品经理 (编制)",
+      "name": "待人工填写",
+      "date": "2026-08-12",
+      "conclusion": "待人工签署",
+      "status": "待签（已填日期/无实名，需核验授权）"
+    },
+    {
+      "document": "docs/RTM_10G_MAC_2026-002.md",
+      "section": "10. 签署",
+      "role": "A5 项目管理专家 (审计)",
+      "name": "待人工填写",
+      "date": "2026-08-12",
+      "conclusion": "待人工签署",
+      "status": "待签（已填日期/无实名，需核验授权）"
+    },
+    {
+      "document": "docs/RTM_10G_MAC_2026-002.md",
+      "section": "10. 签署",
+      "role": "D1 FPGA 架构师 (技术确认)",
+      "name": "待人工填写",
+      "date": "2026-08-12",
+      "conclusion": "待人工签署",
+      "status": "待签（已填日期/无实名，需核验授权）"
+    },
+    {
+      "document": "docs/Test_Report_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "测试工程师（D3，编制）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Test_Report_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "文档工程师（D11，核对）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Test_Report_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "质量工程师（QA-01，审核）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Test_Report_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "项目经理（R7，批准）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Configuration_Item_List_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "配置管理员（编制）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Configuration_Item_List_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "文档工程师（D11，核对）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Configuration_Item_List_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "项目经理（R7，批准）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/Configuration_Item_List_2026-12-21.md",
+      "section": "7. 签署",
+      "role": "质量工程师（QA-01，备案）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "文档工程师（D11，编制）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "不通过",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "项目经理（R7，审核）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "不通过",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "质量工程师（QA-01，审核）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "不通过",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "配置管理员（审核）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "不通过",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "架构师（D1，技术确认）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "不通过",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "测试工程师（D3，技术确认）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "不通过",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_Review_TR-2026-009/Review_Record_2026-12-21.md",
+      "section": "8. 签署栏",
+      "role": "项目负责人（批准）",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待批准",
+      "status": "待签"
+    },
+    {
+      "document": "docs/REV-INDEX-10G-MAC.md",
+      "section": "5. 签署",
+      "role": "D11 文档工程师 (编制)",
+      "name": "待人工填写",
+      "date": "2026-08-12",
+      "conclusion": "待人工签署",
+      "status": "待签（已填日期/无实名，需核验授权）"
+    },
+    {
+      "document": "docs/REV-INDEX-10G-MAC.md",
+      "section": "5. 签署",
+      "role": "A5 项目管理专家 (审计)",
+      "name": "待人工填写",
+      "date": "2026-08-12",
+      "conclusion": "待人工签署",
+      "status": "待签（已填日期/无实名，需核验授权）"
+    },
+    {
+      "document": "docs/REV-INDEX-10G-MAC.md",
+      "section": "5. 签署",
+      "role": "D11 文档工程师 (V1.1 更新)",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/REV-INDEX-10G-MAC.md",
+      "section": "5. 签署",
+      "role": "质量工程师 (V1.2 更新)",
+      "name": "待人工填写",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "待签"
+    },
+    {
+      "document": "docs/GJB_438C_Conversion_Plan.md",
+      "section": "四级签署栏",
+      "role": "**编制**",
+      "name": "研发项目组",
+      "date": "2026-08-13",
+      "conclusion": "待人工签署",
+      "status": "已填（需核验授权）"
+    },
+    {
+      "document": "docs/GJB_438C_Conversion_Plan.md",
+      "section": "四级签署栏",
+      "role": "**审核**",
+      "name": "独立监督组",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "已填姓名/未填日期（待核验）"
+    },
+    {
+      "document": "docs/GJB_438C_Conversion_Plan.md",
+      "section": "四级签署栏",
+      "role": "**批准**",
+      "name": "项目负责人",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "已填姓名/未填日期（待核验）"
+    },
+    {
+      "document": "docs/GJB_438C_Conversion_Plan.md",
+      "section": "四级签署栏",
+      "role": "**标准化审查**",
+      "name": "标准化审查组",
+      "date": "待人工填写",
+      "conclusion": "待人工签署",
+      "status": "已填姓名/未填日期（待核验）"
+    }
+  ],
+  "pending_issue_closures": [
+    {
+      "id": "ISS-001",
+      "line": 36,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-002",
+      "line": 37,
+      "status": "Resolved",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-003",
+      "line": 38,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-004",
+      "line": 39,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-005",
+      "line": 40,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-006",
+      "line": 41,
+      "status": "Deferred",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-007",
+      "line": 42,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-008",
+      "line": 43,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-009",
+      "line": 44,
+      "status": "Deferred",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-010",
+      "line": 45,
+      "status": "Deferred",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-011",
+      "line": 46,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-012",
+      "line": 47,
+      "status": "Deferred",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-013",
+      "line": 48,
+      "status": "Deferred",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-014",
+      "line": 49,
+      "status": "Closed",
+      "owner": "待定",
+      "verifier": "-"
+    },
+    {
+      "id": "ISS-015",
+      "line": 50,
+      "status": "Deferred",
+      "owner": "待定",
+      "verifier": "-"
+    }
+  ]
+}
