@@ -10,7 +10,7 @@
 
 > **关联文档**:
 > - PRD: [PRD_10G_MAC_IP.md](PRD_10G_MAC_IP.md)
-> - 变更申请: [CR-2026-001-TOE-Scope.md](CR-2026-001-TOE-Scope.md)（TOE/`0x8000` 范围处置，**待用户批准**）
+> - 变更申请: [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md)（`L3/L4`/`0x8000` 范围处置，**待用户批准**）
 > - 1G 分析报告: [Mac_1G_Analysis_Report.md](C:\Users\neu20\AppData\Roaming\Tencent\Marvis\User\oAN1i2ZzdoKeymSrLDB-Z5A4WPBA\workspace\conv_19fd4f517af_4bf5b4837004\output\Mac_1G_Analysis_Report.md)
 > - 1G 源代码基线: `C:\work\Mac_1G\Mac_1G\rtl\`
 > - 开发计划: `C:\work\MAC_10G\docs\Dev_Plan.md`
@@ -92,7 +92,7 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 | **CDC 子系统** | 异步 FIFO（Gray 码）、Handshake 同步器、2-FF 同步器、脉冲展宽 CDC | 概要设计（通道规划+FIFO 深度计算） |
 | **可测试性** | MAC 环回、PRBS 生成/校验、统计快照 | 概要设计（架构集成点） |
 
-> **范围待决注记（2026-12-21，TR-2026-009 / P0-01）**：本表 **L3/L4 协议栈**行（ARP/ICMP/IPv4、TCP TOE 64 连接、UDP 引擎）在 `rtl/` 中无对应实现（`rtl/` 49 个 `.sv`，七个子域均无 `tcp`/`udp`/`toe` 模块）。该范围行的去留见 [CR-2026-001-TOE-Scope.md](CR-2026-001-TOE-Scope.md)，**待用户批准**。本注记不修改、不删除本表任何行；同时注意 §1.2.2"不包含范围"表中"10GBASE-R PCS/PMA 完全自主 RTL 设计实现"一行与本表 L1 行语义互斥，属既有表述问题，本次不改写、随 CR 一并复核。
+> **范围待决注记（2026-12-21，TR-2026-009 / P0-01）**：本表 **L3/L4 协议栈**行（ARP/ICMP/IPv4、L3/L4 卸载 64 连接、UDP 引擎）在 `rtl/` 中无对应实现（`rtl/` 49 个 `.sv`，七个子域均无卸载/协议栈相关模块）。该范围行的去留见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md)，**待用户批准**。本注记不修改、不删除本表任何行；同时注意 §1.2.2"不包含范围"表中"10GBASE-R PCS/PMA 完全自主 RTL 设计实现"一行与本表 L1 行语义互斥，属既有表述问题，本次不改写、随 CR 一并复核。
 
 ### 1.2.2 不包含范围
 
@@ -287,7 +287,7 @@ MAC_10G 概要设计的核心目标是在继承 MAC_1G（V7 基线，2026-08-05�
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-> **架构图待决注记（2026-12-21，TR-2026-009 / P0-01）**：上图中独立"TCP/IP Subsystem"块（`tcp_udp_ip.sv`/`l3_stack.sv`、`tcp_toe.sv`、`tcp_rx/tcp_tx`、`udp_rx/udp_tx`）在本期 RTL 中不存在，顶层 `mac_10g_top.sv` 无该子系统端口。图示范围的处置见 [CR-2026-001-TOE-Scope.md](CR-2026-001-TOE-Scope.md)，**待用户批准**；本次不修改图示。
+> **架构图待决注记（2026-12-21，TR-2026-009 / P0-01）**：上图中独立"协议栈子系统"块（协议栈相关模块，文件清单见文末 CR）在本期 RTL 中不存在，顶层 `mac_10g_top.sv` 无该子系统端口。图示范围的处置见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md)，**待用户批准**；本次不修改图示。
 
 ## 2.2 与 1G 架构的差异分析
 
@@ -1312,7 +1312,7 @@ USXGMII（Universal Serial 10G MII）是通过单个高速 SerDes Lane 承载 XG
 | `s_axi_araddr` | 输入 | 16 | 读地址 |
 | 其余信号 | — | — | 与 1G 完全一致（32-bit data / 4-bit wstrb / 标准握手） |
 
-> **地址位宽待决注记（2026-12-21，TR-2026-009 / P0-01）**：本节声明的 16-bit 地址在 RTL 中为 12-bit（`rtl/top/mac_10g_top.sv:63,73`、`rtl/interface/axi_lite_if.sv:13`），CSR 实际译码止于 `0x6FF`（`rtl/mgmt/csr_reg_map.sv:91-98`）。取舍见 [CR-2026-001-TOE-Scope.md](CR-2026-001-TOE-Scope.md) 的 Q-02，**待用户批准**；本次不改写位宽声明。
+> **地址位宽待决注记（2026-12-21，TR-2026-009 / P0-01）**：本节声明的 16-bit 地址在 RTL 中为 12-bit（`rtl/top/mac_10g_top.sv:63,73`、`rtl/interface/axi_lite_if.sv:13`），CSR 实际译码止于 `0x6FF`（`rtl/mgmt/csr_reg_map.sv:91-98`）。取舍见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md) 的 Q-02，**待用户批准**；本次不改写位宽声明。
 
 ### 6.4.2 地址空间规划
 
@@ -1326,7 +1326,7 @@ USXGMII（Universal Serial 10G MII）是通过单个高速 SerDes Lane 承载 XG
 | 0x4000-0x7FFF | 16 KB | 保留扩展区 | 未来功能扩展（TSN 802.1Qav/Qbv 等） |
 | 0x8000-0xFFFF | 32 KB | 厂商自定义区 | 调试/测试/性能监控 |
 
-> **`0x8000` 分区待决注记（2026-12-21，TR-2026-009 / P0-01）**：本分区当初承载 PRD C-001.1 的"TCP/IP 子系统"地址段，但 RTL 无该子系统（CSR 止于 `0x6FF`），DD 附录 A.2 也把协议栈寄存器记为 `0x800-0x9FF`"PS 侧预留"，三处口径不一致。处置见 [CR-2026-001-TOE-Scope.md](CR-2026-001-TOE-Scope.md) 的 Q-03，**待用户批准**；本次不改写分区表。
+> **`0x8000` 分区待决注记（2026-12-21，TR-2026-009 / P0-01）**：本分区当初承载 PRD C-001.1 的"协议栈子系统"地址段，但 RTL 无该子系统（CSR 止于 `0x6FF`），DD 附录 A.2 也把协议栈寄存器记为 `0x800-0x9FF`"PS 侧预留"，三处口径不一致。处置见 [CR-2026-001-L3L4-Scope.md](CR-2026-001-L3L4-Scope.md) 的 Q-03，**待用户批准**；本次不改写分区表。
 
 > **1G 兼容性**：0x0400-0x063F 区域与 MAC_1G 寄存器映射完全兼容，确保现有驱动无需修改即可访问核心 MAC 功能寄存器。10G 新增功能通过扩展区域访问。
 
