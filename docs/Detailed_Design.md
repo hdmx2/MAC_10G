@@ -127,40 +127,52 @@
 
 ### 1.6 Block Type Field 编码表
 
-| txc 模式 (hex) | 控制字符数 | Block Type | 控制 lane | 典型场景 |
-|----------------|-----------|------------|-----------|---------|
-| 0xFF | 8C | `0x1E` | Lane 0-7 全 /I/ | 全 IDLE 帧间隙 |
-| 0x01 | /S/ + 7D | `0x78` | Lane 0 = /S/ | 帧起始块 |
-| 0x01 | /O/ + 7D | `0x4B` | Lane 0 = /O/ | 有序集块 |
-| 0x80 | 1C + 7D | `0x87` | Lane 7 = /T/ | 7 数据字节尾拍 |
-| 0xC0 | 2C + 6D | `0x99` | Lane 6 = /T/ | 6 数据字节尾拍 |
-| 0xE0 | 3C + 5D | `0xAA` | Lane 5 = /T/ | 5 数据字节尾拍 |
-| 0xF0 | 4C + 4D | `0xB4` | Lane 4 = /T/ | 4 数据字节尾拍（FCS 拍） |
-| 0xF8 | 5C + 3D | `0xCC` | Lane 3 = /T/ | 3 数据字节尾拍 |
-| 0xFC | 6C + 2D | `0xD2` | Lane 2 = /T/ | 2 数据字节尾拍 |
-| 0xFE | 7C + 1D | `0xE1` | Lane 1 = /T/ | 1 数据字节尾拍 |
-| 0x7F | 7C + 1D | `0x2D` | Lane 0-6 = /I/ | 仅 Lane 7 数据 |
-| 0x03 | 6C + 2D | `0x33` | Lane 0-5 = /I/ | 仅 Lane 6-7 数据（占位，10GBASE-R 不产生） |
-| 0x07 | 3C + 5D | `0x66` | Lane 0-2 = /I/ | Lane 3-7 数据 |
-| 0x0F | 4C + 4D | `0x55` | Lane 0-3 = /I/ | Lane 4-7 数据 |
-| 0x00 | 0C + 8D | — | — | 纯数据块 (Sync Header=01) |
+> **P0-02（64B/66B 码表）整改（2026-12-21）**：原表把终止块 BTF 按 lane 镜像（0x80→0x87 … 0xFE→0xE1），
+> 且把 0x2D/0x33/0x66/0x55 与 txc 高低位对调。本节按 IEEE 802.3 Table 49-1 / Figure 49-7 重写。
+> 数据块（SH=01）**没有 BTF**，64 bit 全部为数据；0x1E 是 8 控制字符块，不是数据块 BTF。
 
-> 尾拍块的数据字节自 payload 低位（`block[17:10]`）起连续放置，`/T/` 位置由 BTF 隐式表示，
-> 其后的控制 lane 在 payload 中填 `0x00`。因此 1/2/3/4 字节尾拍对应的 56-bit 数据位段为
-> `[17:10] / [25:10] / [33:10] / [41:10]`。
+| txc 模式 (hex) | 控制/数据 lane | Block Type | /T/ lane | 典型场景 |
+|----------------|----------------|------------|----------|---------|
+| 0xFF | 8C（全 /I/） | `0x1E` | — | 全 IDLE 帧间隙 |
+| 0xFF | 1C + 7C（lane0=/T/，其余 /I/） | `0x87` | Lane 0 | 0 数据字节尾拍 |
+| 0x01 | /S/ + 7D | `0x78` | — | 帧起始块（Lane 0 = /S/） |
+| 0x01 | /O/ + 7D（本设计简化入口） | `0x4B` | — | 有序集块（见下方注） |
+| 0xFE | 1D + /T/ | `0x99` | Lane 1 | 1 数据字节尾拍 |
+| 0xFC | 2D + /T/ | `0xAA` | Lane 2 | 2 数据字节尾拍 |
+| 0xF8 | 3D + /T/ | `0xB4` | Lane 3 | 3 数据字节尾拍 |
+| 0xF0 | 4D + /T/ | `0xCC` | Lane 4 | 4 数据字节尾拍（FCS 拍） |
+| 0xE0 | 5D + /T/ | `0xD2` | Lane 5 | 5 数据字节尾拍 |
+| 0xC0 | 6D + /T/ | `0xE1` | Lane 6 | 6 数据字节尾拍 |
+| 0x80 | 7D + /T/ | `0xFF` | Lane 7 | 7 数据字节尾拍 |
+| 0x7F | 7C + 1D | `0x2D` | — | 仅 Lane 7 数据 |
+| 0x3F | 6C + 2D | `0x33` | — | Lane 6-7 数据 |
+| 0x1F | 5C + 3D | `0x66` | — | Lane 5-7 数据 |
+| 0x0F | 4C + 4D | `0x55` | — | Lane 4-7 数据 |
+| 0x00 | 8D | —（SH=01） | — | 纯数据块，无 BTF |
+| 其它 | 非法 txc | `0x00` | — | 错误块（0x00 不在有效 BTF 集合） |
+
+> 终止块的数据字节自 block byte1（D0）起连续放置，其后控制 lane 填 `/I/`（0x07）；
+> `/T/` 位置由 BTF 隐式表示。`0x2D/0x33/0x66/0x55` 的数据位于**高 lane**
+> （分别为 block byte7 / byte6-7 / byte5-7 / byte4-7），不是 payload 低位。
+>
+> **0x4B 说明**：`0x4B` 本身是 Table 49-1/Figure 49-7 的标准有序集块类型
+> （O0 + 7D，标准 XGMII 入口为 lane0=/Q/、lane1-3=O code、lane4-7=/I/，txc=0xF1）。
+> 本设计为简化，用 `txc=0x01 + txd[7:0]=0x9C` 作为有序集入口，属**非标准 XGMII 简化扩展**；
+> BTF 值不属扩展。10GBASE-R MAC 发送通路当前不产生有序集。
 
 ### 1.7 设计要点
 
 1. **合并两个 XGMII 字**：pcs_clk @322.265625MHz 频率是 xgmii_clk @156.25MHz 的约 2.06 倍，每个 pcs_clk 周期可处理 2 个 XGMII 字，编码为 2 个 66-bit 块。
 2. **Block Type Field LUT 实现**：用组合逻辑 ROM（case 语句）根据 txc 模式查找 Block Type Field，共 16 种有效模式（含全数据），面积 ≤ 50 LUT。
-3. **控制字符编码查找**：/S/、/O/ 的 8-bit 值（0xFB/0x9C）由 BTF（`0x78`/`0x4B`）隐式表示，payload 只承载其后的 7 个数据字节；/T/ 位置同样由 BTF（`0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1`）隐式表示，尾拍 payload 只承载有效数据字节，其余控制 lane 填 `0x00`；全 IDLE 块（`0x1E`）payload 填 `0x07`。
-4. **错误处理**：若 txc 模式不属于上述有效编码，标记为 /E/ 错误块（Block Type = `0xFF`，全 /E/ 传播）。帧尾拍（`0xF0/0xF8/0xFC/0xFE` 等）必须走 TERM 分支，不得落入 default。
+3. **控制字符编码查找**：/S/、/O/ 的 8-bit 值（0xFB/0x9C）由 BTF（`0x78`/`0x4B`）隐式表示，payload 只承载其后的 7 个数据字节；/T/ 位置同样由 BTF（`0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF` 对应 lane0-7）隐式表示，尾拍 payload 只承载有效数据字节，其余控制 lane 填 `/I/`（0x07）；全 IDLE 块（`0x1E`）payload 填 0x07。
+4. **错误处理**：若 txc 模式不属于上述有效编码，标记为错误块（Block Type = `0x00`；0x00 不在 Table 49-1 有效 BTF 集合内，接收端按错误处理）。帧尾拍（`0xF0/0xF8/0xFC/0xFE` 等）必须走 TERM 分支，不得落入 default。
 5. **TDD 测试用例**：
-   - 纯数据块编码（txc=0x00）
+   - 纯数据块编码（txc=0x00 → SH=01，无 BTF）
    - /S/ 起始块编码（txc=0x01, txd[7:0]=0xFB → BTF=0x78）
-   - /T/ 终止块编码（txc=0x80/0xC0/0xE0/0xF0/0xF8/0xFC/0xFE → BTF=0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1）
+   - /T/ 终止块编码（txc=0xFE/0xFC/0xF8/0xF0/0xE0/0xC0/0x80 → BTF=0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF；txc=0xFF 且 lane0=/T/ → BTF=0x87）
    - 全 IDLE 帧间隙编码（txc=0xFF, txd 全 0x07 → BTF=0x1E）
-   - 无效 txc 模式错误传播（BTF=0xFF）
+   - C…C D…D 格式（txc=0x7F/0x3F/0x1F/0x0F → BTF=0x2D/0x33/0x66/0x55）
+   - 无效 txc 模式错误传播（BTF=0x00）
 
 ---
 
@@ -236,31 +248,33 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 ### 2.5 Block Type Field 反向映射表
 
 > `rxc[i] = 1` 表示输出 Lane i 为控制字符（Lane 0 对应 `rxc[0]`）；/T/ 位置由 BTF 决定，
-> 其后未使用的 lane 输出 /I/（`0x07`）。数据字节自 payload 低位（`block[17:10]`）起按 lane 递增顺序取出。
+> 其后未使用的 lane 输出 /I/（`0x07`）。**P0-02（64B/66B 码表）整改（2026-12-21）**：原表把 0x87..0xFF
+> 的 /T/ lane 镜像，且 0x2D/0x33/0x66/0x55 的数据源位段错误；本节按 Table 49-1 重写。
 
 | Block Type | 编码值 | 输出 txc（hex） | 数据 lane | 说明 |
 |-----------|--------|-----------------|-----------|------|
 | `0x1E` | 0001_1110 | `0xFF` | 无 | 8C，全 /I/ |
 | `0x78` | 0111_1000 | `0x01` | Lane 1-7 | /S/ + 7D |
-| `0x4B` | 0100_1011 | `0x01` | Lane 1-7 | /O/ + 7D |
-| `0x87` | 1000_0111 | `0x80` | Lane 0-6 | /T/ 在 Lane 7 |
-| `0x99` | 1001_1001 | `0xC0` | Lane 0-5 | /T/ 在 Lane 6 |
-| `0xAA` | 1010_1010 | `0xE0` | Lane 0-4 | /T/ 在 Lane 5 |
-| `0xB4` | 1011_0100 | `0xF0` | Lane 0-3 | /T/ 在 Lane 4（FCS 拍） |
-| `0xCC` | 1100_1100 | `0xF8` | Lane 0-2 | /T/ 在 Lane 3 |
-| `0xD2` | 1101_0010 | `0xFC` | Lane 0-1 | /T/ 在 Lane 2 |
-| `0xE1` | 1110_0001 | `0xFE` | Lane 0 | /T/ 在 Lane 1 |
+| `0x4B` | 0100_1011 | `0x01` | Lane 1-7 | /O/ + 7D（本设计简化入口） |
+| `0x87` | 1000_0111 | `0xFF` | 无 | /T/ 在 Lane 0 |
+| `0x99` | 1001_1001 | `0xFE` | Lane 0 | /T/ 在 Lane 1 |
+| `0xAA` | 1010_1010 | `0xFC` | Lane 0-1 | /T/ 在 Lane 2 |
+| `0xB4` | 1011_0100 | `0xF8` | Lane 0-2 | /T/ 在 Lane 3 |
+| `0xCC` | 1100_1100 | `0xF0` | Lane 0-3 | /T/ 在 Lane 4（FCS 拍） |
+| `0xD2` | 1101_0010 | `0xE0` | Lane 0-4 | /T/ 在 Lane 5 |
+| `0xE1` | 1110_0001 | `0xC0` | Lane 0-5 | /T/ 在 Lane 6 |
+| `0xFF` | 1111_1111 | `0x80` | Lane 0-6 | /T/ 在 Lane 7（合法终止块） |
 | `0x2D` | 0010_1101 | `0x7F` | Lane 7 | 7C+1D |
-| `0x33` | 0011_0011 | `0x03` | Lane 6-7 | 6C+2D |
-| `0x66` | 0110_0110 | `0x07` | Lane 3-7 | 3C+5D |
+| `0x33` | 0011_0011 | `0x3F` | Lane 6-7 | 6C+2D |
+| `0x66` | 0110_0110 | `0x1F` | Lane 5-7 | 5C+3D |
 | `0x55` | 0101_0101 | `0x0F` | Lane 4-7 | 4C+4D |
-| `0xFF` | 1111_1111 | `0xFF` | 无 | /E/ 错误块（`ctrl_err` 置位） |
+| 其它 | — | `0xFF` + `ctrl_err` | — | 未定义 BTF → 错误 |
 
 ### 2.6 设计要点
 
-1. **控制字符恢复**：从 BTF 解码出 `rxc` 的位置模式，/T/ 位置由 BTF 隐式给出；数据字节按 Lane 递增顺序从 payload 低位（`block[17:10]` 起）提取。
+1. **控制字符恢复**：从 BTF 解码出 `rxc` 的位置模式，/T/ 位置由 BTF 隐式给出；终止块数据字节自 `block[17:10]`（byte1=D0）起提取，`0x2D/0x33/0x66/0x55` 的数据位于 payload 高位（`raw[55:48]` / `raw[55:40]` / `raw[55:32]` / `raw[55:24]`）。
 2. **/S/ 起始块检测**：`BTF=0x78` → `rxc=0x01`，`rxd[7:0]=0xFB`，标记 frame_start。
-3. **/T/ 终止块检测**：`BTF` 属于 `0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1` → 对应 Lane 的字节为 /T/ (0xFD)，后续 Lane 为 IDLE (0x07)。
+3. **/T/ 终止块检测**：`BTF` 属于 `0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF` → 对应 lane0-7 的字节为 /T/ (0xFD)，后续 Lane 为 IDLE (0x07)。
 4. **同步头错误统计**：`sh_err_o` 脉冲输出给 `pcs_ber_monitor` 进行 BER 监测。
 5. **TDD 测试用例**：
    - 纯数据块解码（SH=01）

@@ -75,6 +75,19 @@ module pcs_64b66b_enc (
 
 
     // ── 64B/66B 编码组合逻辑 ──
+    //   IEEE 802.3 Table 49-1 / Figure 49-7:
+    //     txc[i]=1 表示 lane i 为控制字符; 数据 lane 自 lane0 起连续。
+    //     控制块 = BTF(byte0) + 7 字节 payload; BTF 隐式表示 C0/S0/O0/Tn,
+    //     payload 承载其后的控制/数据字节 (本实现按字节对齐, /I/ 填 0x07)。
+    //   终止块 BTF 由 /T/ 所在 lane 决定:
+    //     lane0..7 -> 0x87 0x99 0xAA 0xB4 0xCC 0xD2 0xE1 0xFF
+    //   C…C D…D 格式: 4C+4D->0x55, 5C+3D->0x66, 6C+2D->0x33, 7C+1D->0x2D
+    //   (10GBASE-R MAC 发送通路不产生后四类, 保留以覆盖标准码表)
+    localparam logic [7:0] TXC_4C4D = 8'h0F;  // lanes0-3 C, lanes4-7 D
+    localparam logic [7:0] TXC_5C3D = 8'h1F;  // lanes0-4 C, lanes5-7 D
+    localparam logic [7:0] TXC_6C2D = 8'h3F;  // lanes0-5 C, lanes6-7 D
+    localparam logic [7:0] TXC_7C1D = 8'h7F;  // lanes0-6 C, lane7 D
+    localparam logic [55:0] IDLE56  = {7{XGMII_CHAR_IDLE}};
 
     reg [65:0] enc_block0;
 
@@ -86,8 +99,8 @@ module pcs_64b66b_enc (
         enc_block0[1:0] = 2'b10;  // default SH=10
 
         // txc bit0 = lane0; 控制字符位于 txc 置 1 的 lane
-        casez (txc_q)
-            // ── 纯数据块 (8×D) ──
+        case (txc_q)
+            // ── 纯数据块 (8×D): SH=01, 无 BTF, 64bit 全为数据 ──
             XGMII_TXC_DATA: begin
                 enc_block0[1:0]  = 2'b01;
                 enc_block0[65:2] = txd_q;
@@ -96,76 +109,95 @@ module pcs_64b66b_enc (
             // ── /S/ 或 /O/ 起始块 (1C+7D) ──
             XGMII_TXC_START: begin
                 case (txd_q[7:0])
-                    XGMII_CHAR_START:   enc_block0[9:2] = 8'h78;  // /S/
-                    XGMII_CHAR_ORDERED: enc_block0[9:2] = 8'h4B;  // /O/
-                    XGMII_CHAR_TERM:    enc_block0[9:2] = 8'h87;  // /T/ at lane0
-                    default:            enc_block0[9:2] = 8'hFF;  // Error
+                    XGMII_CHAR_START:   enc_block0[9:2] = 8'h78;  // /S/ + 7D
+                    XGMII_CHAR_ORDERED: enc_block0[9:2] = 8'h4B;  // /O/ + 7D (见表注)
+                    default:            enc_block0[9:2] = 8'h00;  // 非法字符 -> 错误块
                 endcase
-                // BTF 已表示 lane0 控制字符, lane1-7 共 7 字节完整搬运
-                enc_block0[65:10] = txd_q[63:8];
+                if (txd_q[7:0] == XGMII_CHAR_START || txd_q[7:0] == XGMII_CHAR_ORDERED)
+                    enc_block0[65:10] = txd_q[63:8];
+                else
+                    enc_block0[65:10] = IDLE56;
             end
 
-            // ── 终止块: BTF 隐式表示 /T/, 数据自 payload 低位 (block[17:10]) 起 ──
-            //   与 pcs_64b66b_dec 的 raw=block[65:10] 约定一致: 数据 lane0 对应 payload0
-            XGMII_TXC_TERM_1B: begin  // 1 data + /T/ at lane1
-                enc_block0[9:2]   = 8'hE1;  // 7C+1D
+            // ── 终止块: BTF 由 /T/ 所在 lane 决定; 数据自 byte1 起, 其后填 /I/ ──
+            //   Table 49-1: T lane0..7 -> 0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF
+            XGMII_TXC_TERM_1B: begin  // 1D + /T/ lane1 -> 0x99
+                enc_block0[9:2]   = 8'h99;
                 enc_block0[17:10] = txd_q[7:0];
+                enc_block0[65:18] = 48'h0707_0707_0707;
             end
-            XGMII_TXC_TERM_2B: begin  // 2 data + /T/ at lane2
-                enc_block0[9:2]   = 8'hD2;  // 6C+2D
+            XGMII_TXC_TERM_2B: begin  // 2D + /T/ lane2 -> 0xAA
+                enc_block0[9:2]   = 8'hAA;
                 enc_block0[25:10] = txd_q[15:0];
+                enc_block0[65:26] = 40'h07_0707_0707;
             end
-            XGMII_TXC_TERM_3B: begin  // 3 data + /T/ at lane3
-                enc_block0[9:2]   = 8'hCC;  // 5C+3D
+            XGMII_TXC_TERM_3B: begin  // 3D + /T/ lane3 -> 0xB4
+                enc_block0[9:2]   = 8'hB4;
                 enc_block0[33:10] = txd_q[23:0];
+                enc_block0[65:34] = 32'h0707_0707;
             end
-            XGMII_TXC_TERM_4B: begin  // 4 data + /T/ at lane4
-                enc_block0[9:2]   = 8'hB4;  // 4C+4D
+            XGMII_TXC_TERM_4B: begin  // 4D + /T/ lane4 -> 0xCC
+                enc_block0[9:2]   = 8'hCC;
                 enc_block0[41:10] = txd_q[31:0];
+                enc_block0[65:42] = 24'h07_0707;
             end
-            XGMII_TXC_TERM_7B: begin  // 7 data + /T/ at lane7
-                enc_block0[9:2]   = 8'h87;  // 1C+7D
+            XGMII_TXC_TERM_5B: begin  // 5D + /T/ lane5 -> 0xD2
+                enc_block0[9:2]   = 8'hD2;
+                enc_block0[49:10] = txd_q[39:0];
+                enc_block0[65:50] = 16'h0707;
+            end
+            XGMII_TXC_TERM_6B: begin  // 6D + /T/ lane6 -> 0xE1
+                enc_block0[9:2]   = 8'hE1;
+                enc_block0[57:10] = txd_q[47:0];
+                enc_block0[65:58] = 8'h07;
+            end
+            XGMII_TXC_TERM_7B: begin  // 7D + /T/ lane7 -> 0xFF
+                enc_block0[9:2]   = 8'hFF;
                 enc_block0[65:10] = txd_q[55:0];
             end
-            XGMII_TXC_TERM_6B: begin  // 6 data + /T/ at lane6
-                enc_block0[9:2]   = 8'h99;  // 2C+6D
-                enc_block0[57:10] = txd_q[47:0];
+
+            // ── 低 lane 控制 + 高 lane 数据 (Table 49-1 C…C D…D) ──
+            TXC_4C4D: begin  // 4C+4D -> 0x55
+                enc_block0[9:2]   = 8'h55;
+                enc_block0[33:10] = IDLE56[23:0];
+                enc_block0[65:34] = txd_q[63:32];
             end
-            XGMII_TXC_TERM_5B: begin  // 5 data + /T/ at lane5
-                enc_block0[9:2]   = 8'hAA;  // 3C+5D
-                enc_block0[49:10] = txd_q[39:0];
+            TXC_5C3D: begin  // 5C+3D -> 0x66
+                enc_block0[9:2]   = 8'h66;
+                enc_block0[41:10] = IDLE56[31:0];
+                enc_block0[65:42] = txd_q[63:40];
+            end
+            TXC_6C2D: begin  // 6C+2D -> 0x33
+                enc_block0[9:2]   = 8'h33;
+                enc_block0[49:10] = IDLE56[39:0];
+                enc_block0[65:50] = txd_q[63:48];
+            end
+            TXC_7C1D: begin  // 7C+1D -> 0x2D
+                enc_block0[9:2]   = 8'h2D;
+                enc_block0[57:10] = IDLE56[47:0];
+                enc_block0[65:58] = txd_q[63:56];
             end
 
-            // ── 低 lane 控制 + 高 lane 数据 (通用 XGMII, 10GBASE-R 数据通路不产生) ──
-            //   与 dec 的 0x33/0x66/0x55/0x2D 语义对齐: 数据仍自 payload 低位起
-            8'h03: begin              // controls0-1, data lanes2-7
-                // 注: 802.3 表 49-1 无 "2C+6D (全 /I/)" 编码, 10GBASE-R 数据通路
-                //     不会产生该 txc; 此处仅为占位映射, 不保证与 dec 往返一致。
-                //     0015: 已加不可达断言 a_txc_03_unreachable, 行为保持不变。
-                enc_block0[9:2]   = 8'h33;  // 6C+2D
-                enc_block0[57:10] = txd_q[63:16];
-            end
-            8'h07: begin              // controls0-2, data lanes3-7
-                enc_block0[9:2]   = 8'h66;  // 5C+3D
-                enc_block0[49:10] = txd_q[63:24];
-            end
-            8'h0F: begin              // controls0-3, data lanes4-7
-                enc_block0[9:2]   = 8'h55;  // 4C+4D
-                enc_block0[41:10] = txd_q[63:32];
-            end
-            8'h7F: begin              // controls0-6, data lane7
-                enc_block0[9:2]   = 8'h2D;  // 7C+1D
-                enc_block0[17:10] = txd_q[63:56];
-            end
-
-            // ── IDLE ──
+            // ── 全控制 txc=0xFF: /T/ lane0 或 全 /I/ ──
             XGMII_TXC_IDLE: begin
-                enc_block0[9:2] = 8'h1E;  // 8C
-                enc_block0[65:10] = 56'h07070707070707;
+                if (txd_q[7:0] == XGMII_CHAR_TERM &&
+                    txd_q[63:8]  == 56'h0707_0707_0707_07) begin
+                    enc_block0[9:2]   = 8'h87;  // T lane0 + 7C
+                    enc_block0[65:10] = IDLE56;
+                end else if (txd_q == 64'h0707_0707_0707_0707) begin
+                    enc_block0[9:2]   = 8'h1E;  // 8C
+                    enc_block0[65:10] = IDLE56;
+                end else begin
+                    enc_block0[9:2]   = 8'h00;  // 非法控制字符组合 -> 错误块
+                    enc_block0[65:10] = IDLE56;
+                end
             end
 
-            // ── 无效 txc → Error Block ──
-            default: enc_block0[9:2] = 8'hFF;
+            // ── 无效 txc → Error Block (BTF=0x00 不在 Table 49-1 有效集合内) ──
+            default: begin
+                enc_block0[9:2]   = 8'h00;
+                enc_block0[65:10] = IDLE56;
+            end
         endcase
     end
 // ── Pipeline 延迟 (用于 SVA 对齐) ──
@@ -322,13 +354,14 @@ module pcs_64b66b_enc (
 
 
 
-    // SVA-ENC-06: IDLE BTF 为 0x1E
+    // SVA-ENC-06: 全 IDLE 块 BTF 为 0x1E (txc=0xFF 且 8 lane 均为 /I/)
 
     property p_idle_btf;
 
         @(posedge clk) disable iff (!rst_n)
 
-        (valid_q_d1 && txc_q_d1 == XGMII_TXC_IDLE) |-> (tx_block0_o[9:2] == 8'h1E);
+        (valid_q_d1 && txc_q_d1 == XGMII_TXC_IDLE &&
+         txd_q_d1 == 64'h0707_0707_0707_0707) |-> (tx_block0_o[9:2] == 8'h1E);
 
     endproperty
 
@@ -338,29 +371,30 @@ module pcs_64b66b_enc (
 
 
 
-    // SVA-ENC-07: 错误块 BTF 为 0xFF
+    // SVA-ENC-07: 非法 txc 产生错误块 (BTF=0x00, 非 Table 49-1 有效值)
 
     property p_error_btf;
 
         @(posedge clk) disable iff (!rst_n)
 
-        (valid_q_d1 && txc_q_d1 == 8'h02) |-> (tx_block0_o[9:2] == 8'hFF);
+        (valid_q_d1 && txc_q_d1 == 8'h02) |-> (tx_block0_o[9:2] == 8'h00);
 
     endproperty
 
     a_error_btf: assert property(p_error_btf)
 
-        else $error("[SVA-ENC-07] Error BTF != 0xFF at time %t", $time);
+        else $error("[SVA-ENC-07] Error BTF != 0x00 at time %t", $time);
 
 
 
-    // SVA-ENC-08: /T/ Lane0 BTF 为 0x87
+    // SVA-ENC-08: /T/ Lane0 BTF 为 0x87 (txc=0xFF, lane0=/T/, lane1-7=/I/)
 
     property p_term0_btf;
 
         @(posedge clk) disable iff (!rst_n)
 
-        (valid_q_d1 && txc_q_d1 == XGMII_TXC_START && txd_q_d1[7:0] == XGMII_CHAR_TERM) |-> (tx_block0_o[9:2] == 8'h87);
+        (valid_q_d1 && txc_q_d1 == XGMII_TXC_IDLE && txd_q_d1[7:0] == XGMII_CHAR_TERM &&
+         txd_q_d1[63:8] == 56'h0707_0707_0707_07) |-> (tx_block0_o[9:2] == 8'h87);
 
     endproperty
 
@@ -370,19 +404,19 @@ module pcs_64b66b_enc (
 
 
 
-    // SVA-ENC-09: 4C+4D BTF 为 0x55
+    // SVA-ENC-09: /T/ Lane4 BTF 为 0xCC
 
-    property p_4c4d_btf;
+    property p_term4_btf;
 
         @(posedge clk) disable iff (!rst_n)
 
-        (valid_q_d1 && txc_q_d1 == XGMII_TXC_TERM_4B) |-> (tx_block0_o[9:2] == 8'hB4);
+        (valid_q_d1 && txc_q_d1 == XGMII_TXC_TERM_4B) |-> (tx_block0_o[9:2] == 8'hCC);
 
     endproperty
 
-    a_4c4d_btf: assert property(p_4c4d_btf)
+    a_term4_btf: assert property(p_term4_btf)
 
-        else $error("[SVA-ENC-09] 4C+4D BTF != 0x55 at time %t", $time);
+        else $error("[SVA-ENC-09] /T/L4 BTF != 0xCC at time %t", $time);
 
 
 
@@ -412,9 +446,11 @@ module pcs_64b66b_enc (
 
     cover_enc_idle:   cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'h1E);
 
-    cover_enc_error:  cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'hFF);
+    cover_enc_error:  cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'h00);
 
-    cover_enc_term:   cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'h87);
+    cover_enc_term0:  cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'h87);
+
+    cover_enc_term7:  cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'hFF);
 
     cover_enc_4c4d:   cover property (@(posedge clk) tx_valid_o && tx_block0_o[9:2] == 8'h55);
 
@@ -423,13 +459,13 @@ module pcs_64b66b_enc (
 
 
 `ifdef XSIM
-    // 0015: txc=0x03 (2 控制 + 6 数据) 在 IEEE 802.3 表 49-1 无对应 BTF,
-    //   10GBASE-R 数据通路不会产生; 编码分支保留占位 (不删、不改行为),
-    //   以不可达断言防止后续误用。
+    // txc=0x03 (2 控制 + 6 数据) 不属于 IEEE 802.3 Table 49-1 的任何块格式,
+    //   10GBASE-R 数据通路不会产生, 编码器按非法 txc 走错误块 (BTF=0x00);
+    //   用不可达断言防止后续误用。
     a_txc_03_unreachable: assert property (
         @(posedge clk) disable iff (!rst_n)
         xgmii_valid_i |-> (xgmii_txc_i != 8'h03)
-    ) else $error("[pcs_64b66b_enc] txc=0x03 (2C+6D) is not a valid 10GBASE-R BTF");
+    ) else $error("[pcs_64b66b_enc] txc=0x03 (2C+6D) is not a valid 10GBASE-R block format");
 `endif
 
 endmodule

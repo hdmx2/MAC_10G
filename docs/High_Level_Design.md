@@ -1657,21 +1657,32 @@ pcs_pma_wrapper.sv
 
 #### 7.4.3.3 块格式（Block Type Field）
 
-64B/66B 控制块（Sync Header = 10）的第一个字节为 **Block Type Field**（0x1E, 0x2D, 0x33, 0x4B, 0x55, 0x66, 0x78, 0x87, 0x99, 0xAA, 0xB4, 0xCC, 0xD2, 0xE1, 0xFF），指示控制字符在块中的位置。
+64B/66B 控制块（Sync Header = 10）的第一个字节为 **Block Type Field**（0x1E, 0x2D, 0x33, 0x66, 0x55, 0x78, 0x4B, 0x87, 0x99, 0xAA, 0xB4, 0xCC, 0xD2, 0xE1, 0xFF），指示控制字符在块中的位置。数据块（SH=01）没有 BTF。
+
+> **P0-02（64B/66B 码表）整改（2026-12-21）**：原表把 0x4B 写成 4C+4D、0x55 写成 3C+5D、0x66 写成 2C+6D，并把 0xFF 当作错误块，均不符合 Table 49-1；本节按 IEEE 802.3 Table 49-1 / Figure 49-7 重写。
 
 | Block Type | 块格式 | 说明 |
 |-----------|--------|------|
 | `0x1E` | C₀C₁C₂C₃C₄C₅C₆C₇ | 8 个控制字符（全控制块） |
-| `0x2D` | C₀C₁C₂C₃C₄C₅C₆D₇ | 7 个控制字符 + 1 个数据字符 |
+| `0x2D` | C₀C₁C₂C₃C₄C₅C₆D₇ | 7C + 1D |
 | `0x33` | C₀C₁C₂C₃C₄C₅D₆D₇ | 6C + 2D |
-| `0x4B` | C₀C₁C₂C₃D₄D₅D₆D₇ | 4C + 4D |
-| `0x55` | C₀C₁C₂D₃D₄D₅D₆D₇ | 3C + 5D |
-| `0x66` | C₀C₁D₂D₃D₄D₅D₆D₇ | 2C + 6D |
-| `0x78` | C₀D₁D₂D₃D₄D₅D₆D₇ | 1C + 7D |
-| `0xFF` | — | /E/ 错误块（全控制字符，含错误传播） |
+| `0x66` | C₀C₁C₂C₃C₄D₅D₆D₇ | 5C + 3D |
+| `0x55` | C₀C₁C₂C₃D₄D₅D₆D₇ | 4C + 4D |
+| `0x78` | S₀D₁D₂D₃D₄D₅D₆D₇ | /S/ + 7D |
+| `0x4B` | O₀D₁D₂D₃D₄D₅D₆D₇ | /O/ + 7D（标准有序集块） |
+| `0x87` | T₀C₁C₂C₃C₄C₅C₆C₇ | /T/ 在 Lane 0 |
+| `0x99` | D₀T₁C₂C₃C₄C₅C₆C₇ | /T/ 在 Lane 1 |
+| `0xAA` | D₀D₁T₂C₃C₄C₅C₆C₇ | /T/ 在 Lane 2 |
+| `0xB4` | D₀D₁D₂T₃C₄C₅C₆C₇ | /T/ 在 Lane 3 |
+| `0xCC` | D₀D₁D₂D₃T₄C₅C₆C₇ | /T/ 在 Lane 4 |
+| `0xD2` | D₀D₁D₂D₃D₄T₅C₆C₇ | /T/ 在 Lane 5 |
+| `0xE1` | D₀D₁D₂D₃D₄D₅T₆C₇ | /T/ 在 Lane 6 |
+| `0xFF` | D₀D₁D₂D₃D₄D₅D₆T₇ | /T/ 在 Lane 7（合法终止块） |
 
-> **S块**：Block Type = `0x78`，控制字符 /S/（`0xFB`）在 byte 0，其余 7 字节为数据（Preamble + SFD）。
-> **T块**：Block Type = `0x87`/`0x99`/`0xAA`/`0xB4`/`0xCC`/`0xD2`/`0xE1`，控制字符 /T/（`0xFD`）在指定位置。
+> **S块**：Block Type = `0x78`，控制字符 /S/（`0xFB`）在 byte 0，其余 7 字节为数据。
+> **T块**：Block Type = `0x87`/`0x99`/`0xAA`/`0xB4`/`0xCC`/`0xD2`/`0xE1`/`0xFF`，控制字符 /T/（`0xFD`）依次位于 lane0-7。
+> **O块**：`0x4B` 为标准有序集 BTF；本设计 XGMII 入口用 `txc=0x01 + /O/` 简化，标准入口为 lane0=/Q/、lane1-3=O code、lane4-7=/I/（txc=0xF1）。
+> 未定义 BTF（如 `0x00`）按错误块处理。
 
 #### 7.4.3.4 编码器 RTL 实现要点
 

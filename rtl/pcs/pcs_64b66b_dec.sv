@@ -108,109 +108,98 @@ module pcs_64b66b_dec (
             end
 
             2'b10: begin  // 控制块
+                // IEEE 802.3 Table 49-1 / Figure 49-7 反向映射:
+                //   BTF 隐式给出控制字符位置; 数据字节自 byte1 起 (C…C D…D 格式自高位起)
                 case (btf)
-                    // /S/ 起始块
+                    // /S/ 起始块: S lane0 + 7D
                     8'h78: begin
-                        dec_txc = XGMII_TXC_START;
+                        dec_txc = XGMII_TXC_START;   // 0x01
                         dec_txd[7:0]  = XGMII_CHAR_START;
                         dec_txd[63:8] = raw[55:0];
                     end
-                    // /O/ Ordered Set
+                    // /O/ 有序集: 0x4B 为标准有序集块; 本设计 XGMII 侧简化为 0x01+/O/
                     8'h4B: begin
                         dec_txc = XGMII_TXC_START;
                         dec_txd[7:0]  = XGMII_CHAR_ORDERED;
                         dec_txd[63:8] = raw[55:0];
                     end
-                    // 终止块: BTF 隐式给出 /T/ 位置, 其后为 /I/
-                    8'h87: begin  // 1C+7D, /T/ at lane7
+                    // 8C 全控制 (IDLE)
+                    8'h1E: begin
+                        dec_txc = XGMII_TXC_IDLE;
+                        dec_txd = 64'h0707_0707_0707_0707;
+                    end
+                    // 终止块: T lane0..7 -> 0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1/0xFF
+                    8'h87: begin  // T lane0 + 7C
+                        dec_txc = 8'hFF;
+                        dec_txd[7:0]  = XGMII_CHAR_TERM;
+                        dec_txd[63:8] = 56'h0707_0707_0707_07;
+                    end
+                    8'h99: begin  // 1D + T lane1
+                        dec_txc = 8'hFE;
+                        dec_txd[7:0]   = raw[7:0];
+                        dec_txd[15:8]  = XGMII_CHAR_TERM;
+                        dec_txd[63:16] = 48'h0707_0707_0707;
+                    end
+                    8'hAA: begin  // 2D + T lane2
+                        dec_txc = 8'hFC;
+                        dec_txd[15:0]  = raw[15:0];
+                        dec_txd[23:16] = XGMII_CHAR_TERM;
+                        dec_txd[63:24] = 40'h07_0707_0707;
+                    end
+                    8'hB4: begin  // 3D + T lane3
+                        dec_txc = 8'hF8;
+                        dec_txd[23:0]  = raw[23:0];
+                        dec_txd[31:24] = XGMII_CHAR_TERM;
+                        dec_txd[63:32] = 32'h0707_0707;
+                    end
+                    8'hCC: begin  // 4D + T lane4
+                        dec_txc = 8'hF0;
+                        dec_txd[31:0]  = raw[31:0];
+                        dec_txd[39:32] = XGMII_CHAR_TERM;
+                        dec_txd[63:40] = 24'h07_0707;
+                    end
+                    8'hD2: begin  // 5D + T lane5
+                        dec_txc = 8'hE0;
+                        dec_txd[39:0]  = raw[39:0];
+                        dec_txd[47:40] = XGMII_CHAR_TERM;
+                        dec_txd[63:48] = 16'h0707;
+                    end
+                    8'hE1: begin  // 6D + T lane6
+                        dec_txc = 8'hC0;
+                        dec_txd[47:0]  = raw[47:0];
+                        dec_txd[55:48] = XGMII_CHAR_TERM;
+                        dec_txd[63:56] = 8'h07;
+                    end
+                    8'hFF: begin  // 7D + T lane7
                         dec_txc = 8'h80;
                         dec_txd[55:0]  = raw[55:0];
                         dec_txd[63:56] = XGMII_CHAR_TERM;
                     end
-                    8'h99: begin  // 2C+6D, /T/ at lane6
-                        dec_txc = 8'hC0;
-                        dec_txd[47:0]  = raw[47:0];
-                        dec_txd[55:48] = XGMII_CHAR_TERM;
-                        dec_txd[63:56] = XGMII_CHAR_IDLE;
-                    end
-                    8'hAA: begin  // 3C+5D, /T/ at lane5
-                        dec_txc = 8'hE0;
-                        dec_txd[39:0]  = raw[39:0];
-                        dec_txd[47:40] = XGMII_CHAR_TERM;
-                        dec_txd[55:48] = XGMII_CHAR_IDLE;
-                        dec_txd[63:56] = XGMII_CHAR_IDLE;
-                    end
-                    8'hB4: begin  // 4C+4D, /T/ at lane4
-                        dec_txc = XGMII_TXC_TERM_4B;
-                        dec_txd[31:0]  = raw[31:0];
-                        dec_txd[39:32] = XGMII_CHAR_TERM;
-                        dec_txd[47:40] = XGMII_CHAR_IDLE;
-                        dec_txd[55:48] = XGMII_CHAR_IDLE;
-                        dec_txd[63:56] = XGMII_CHAR_IDLE;
-                    end
-                    8'hCC: begin  // 5C+3D, /T/ at lane3
-                        dec_txc = XGMII_TXC_TERM_3B;
-                        dec_txd[23:0]  = raw[23:0];
-                        dec_txd[31:24] = XGMII_CHAR_TERM;
-                        dec_txd[39:32] = XGMII_CHAR_IDLE;
-                        dec_txd[47:40] = XGMII_CHAR_IDLE;
-                        dec_txd[55:48] = XGMII_CHAR_IDLE;
-                        dec_txd[63:56] = XGMII_CHAR_IDLE;
-                    end
-                    8'hD2: begin  // 6C+2D, /T/ at lane2
-                        dec_txc = XGMII_TXC_TERM_2B;
-                        dec_txd[15:0]  = raw[15:0];
-                        dec_txd[23:16] = XGMII_CHAR_TERM;
-                        dec_txd[31:24] = XGMII_CHAR_IDLE;
-                        dec_txd[39:32] = XGMII_CHAR_IDLE;
-                        dec_txd[47:40] = XGMII_CHAR_IDLE;
-                        dec_txd[55:48] = XGMII_CHAR_IDLE;
-                        dec_txd[63:56] = XGMII_CHAR_IDLE;
-                    end
-                    8'hE1: begin  // 7C+1D, /T/ at lane1
-                        dec_txc = XGMII_TXC_TERM_1B;
-                        dec_txd[7:0]   = raw[7:0];
-                        dec_txd[15:8]  = XGMII_CHAR_TERM;
-                        dec_txd[23:16] = XGMII_CHAR_IDLE;
-                        dec_txd[31:24] = XGMII_CHAR_IDLE;
-                        dec_txd[39:32] = XGMII_CHAR_IDLE;
-                        dec_txd[47:40] = XGMII_CHAR_IDLE;
-                        dec_txd[55:48] = XGMII_CHAR_IDLE;
-                        dec_txd[63:56] = XGMII_CHAR_IDLE;
-                    end
-                    // 无 /T/ 的控制+数据块 (外部 PCS 可能出现)
-                    8'h55: begin  // 4C+4D idle at lanes0-3
+                    // 控制+数据块 (Table 49-1; 10GBASE-R MAC 发送通路不产生)
+                    8'h55: begin  // 4C+4D, 数据在 lane4-7
                         dec_txc = 8'h0F;
-                        dec_txd[31:0]  = 32'h07070707;
-                        dec_txd[63:32] = raw[31:0];
+                        dec_txd[31:0]  = 32'h0707_0707;
+                        dec_txd[63:32] = raw[55:24];
                     end
-                    8'h66: begin  // 3C+5D idle at lanes0-2
-                        dec_txc = 8'h07;
-                        dec_txd[23:0]  = 24'h070707;
-                        dec_txd[63:24] = raw[39:0];
+                    8'h66: begin  // 5C+3D, 数据在 lane5-7
+                        dec_txc = 8'h1F;
+                        dec_txd[39:0]  = 40'h07_0707_0707;
+                        dec_txd[63:40] = raw[55:32];
                     end
-                    8'h33: begin  // 6C+2D idle at lanes0-5
-                        dec_txc = 8'h03;
-                        dec_txd[47:0]  = 48'h070707070707;
-                        dec_txd[63:48] = raw[15:0];
+                    8'h33: begin  // 6C+2D, 数据在 lane6-7
+                        dec_txc = 8'h3F;
+                        dec_txd[47:0]  = 48'h0707_0707_0707;
+                        dec_txd[63:48] = raw[55:40];
                     end
-                    8'h2D: begin  // 7C+1D idle at lanes0-6
+                    8'h2D: begin  // 7C+1D, 数据在 lane7
                         dec_txc = 8'h7F;
-                        dec_txd[55:0]  = 56'h07070707070707;
-                        dec_txd[63:56] = raw[7:0];
+                        dec_txd[55:0]  = 56'h0707_0707_0707_07;
+                        dec_txd[63:56] = raw[55:48];
                     end
-                    // IDLE
-                    8'h1E: begin
-                        dec_txc = XGMII_TXC_IDLE;
-                        dec_txd = 64'h0707070707070707;
-                    end
-                    // Error
-                    8'hFF: begin
-                        dec_txc = XGMII_TXC_IDLE;
-                        dec_ctrl_err = 1'b1;
-                    end
+                    // 未定义 BTF → 错误 (0x00 等不在 Table 49-1 有效集合内)
                     default: begin
                         dec_txc = XGMII_TXC_IDLE;
+                        dec_txd = 64'h0707_0707_0707_0707;
                         dec_ctrl_err = 1'b1;
                     end
                 endcase
@@ -311,21 +300,21 @@ module pcs_64b66b_dec (
 
 
 
-    // SVA-DEC-04: BTF 错误时 ctrl_err 置位
+    // SVA-DEC-04: 未定义 BTF 时 ctrl_err 置位 (0x00 为错误块, 0xFF 是合法 T lane7)
 
     property p_btf_err;
 
         @(posedge clk) disable iff (!rst_n)
 
-        (valid_q && dec_sh == 2'b10 && dec_btf == 8'hFF) |=> (ctrl_err_o);
+        (valid_q && dec_sh == 2'b10 && dec_btf == 8'h00) |=> (ctrl_err_o);
 
     endproperty
 
-    a_btf_err: assert property(p_btf_err) else $error("SVA-DEC-04 FAIL: BTF=0xFF but ctrl_err=0");
+    a_btf_err: assert property(p_btf_err) else $error("SVA-DEC-04 FAIL: BTF=0x00 but ctrl_err=0");
 
 
 
-    // SVA-DEC-05: /S/ 正确 txc=0x80
+    // SVA-DEC-05: /S/ 正确 txc=0x01
 
     property p_s_txc;
 
@@ -335,7 +324,7 @@ module pcs_64b66b_dec (
 
     endproperty
 
-    a_s_txc: assert property(p_s_txc) else $error("SVA-DEC-05 FAIL: /S/ txc!=0x80");
+    a_s_txc: assert property(p_s_txc) else $error("SVA-DEC-05 FAIL: /S/ txc!=0x01");
 
 
 
@@ -350,6 +339,30 @@ module pcs_64b66b_dec (
     endproperty
 
     a_idle_txc: assert property(p_idle_txc) else $error("SVA-DEC-06 FAIL: IDLE txc!=0xFF");
+
+
+
+    // SVA-DEC-09: T lane1 (BTF=0x99) 输出 txc=0xFE，T 在 lane1
+
+    property p_term_l1;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b10 && dec_btf == 8'h99) |=>
+        (xgmii_rxc_o == 8'hFE && xgmii_rxd_o[15:8] == XGMII_CHAR_TERM);
+    endproperty
+
+    a_term_l1: assert property(p_term_l1) else $error("SVA-DEC-09 FAIL: 0x99 not decoded as T lane1");
+
+
+
+    // SVA-DEC-10: T lane7 (BTF=0xFF) 输出 txc=0x80，T 在 lane7
+
+    property p_term_l7;
+        @(posedge clk) disable iff (!rst_n)
+        (valid_q && dec_sh == 2'b10 && dec_btf == 8'hFF) |=>
+        (xgmii_rxc_o == 8'h80 && xgmii_rxd_o[63:56] == XGMII_CHAR_TERM);
+    endproperty
+
+    a_term_l7: assert property(p_term_l7) else $error("SVA-DEC-10 FAIL: 0xFF not decoded as T lane7");
 
 
 
@@ -393,7 +406,9 @@ module pcs_64b66b_dec (
 
     cover_terminate_l0:  cover property (@(posedge clk) valid_q && dec_btf == 8'h87);
 
-    cover_terminate_l4:  cover property (@(posedge clk) valid_q && dec_btf == 8'hB4);
+    cover_terminate_l3:  cover property (@(posedge clk) valid_q && dec_btf == 8'hB4);
+
+    cover_terminate_l7:  cover property (@(posedge clk) valid_q && dec_btf == 8'hFF);
 
     cover_idle:          cover property (@(posedge clk) valid_q && dec_btf == 8'h1E);
 
