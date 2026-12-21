@@ -1,0 +1,1209 @@
+From 105146eb6adccc7b9c0d13ea653e37dc6d4914a1 Mon Sep 17 00:00:00 2001
+From: FPGA Test Engineer <test@mac10g.local>
+Date: Mon, 21 Dec 2026 12:30:16 +0800
+Subject: [PATCH] =?UTF-8?q?test:=20=E5=85=B3=E9=97=AD=20P0-03=20=E5=81=87?=
+ =?UTF-8?q?=20PASS=20=E9=80=9A=E9=81=93=E5=B9=B6=E4=BF=AE=20P0-05=20?=
+ =?UTF-8?q?=E9=97=A8=E7=A6=81=20+1?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+P0-03（判定强度）:
+- 21 条超时看护统一改为打印 [FAIL] TIMEOUT 后 $fatal(1)，不再 $finish(exit 0)
+  （审计点名 12 条 + 同类补漏 7 条 + tb_pma_link_monitor + tb_min 看护）
+- 38 条无 $fatal 的 active TB 在最终 summary 补 failures!=0 时 $fatal(1)
+  （FC-020 tb_pcs_64b66b_enc 按分工留给 P0-02，未改）
+- tb_rx_engine_10g: 每用例记录 errors 基线，消除"历史失败掩盖后续 PASS"；
+  TC-6 由无条件 "TC-6 PASS (alignment not checked)" 改为严格判定畸形 SFD 拍必须丢弃
+- pcs_gearbox_tb: TC14 由"无激励即计 pass"改为带激励的黑盒检查（无输入不得输出 + 必须产生输出字）
+- 4 条 PCS TB 补 RESULT: PASS/FAIL 证据行，避免 strict 判定恒 FAIL 的假失败
+- run_all_cases.ps1: PASS 证据必须为正数（拒绝 PASS: 0 / 0/n PASS）；
+  看护式 TIMEOUT 文本直接计失败证据；保留 exit 1/2 分级
+- run_regression_mi059b.ps1: 删除 exit≠0 仍记 "PASS (with notes)" 的宽判据
+- Makefile: FAIL 证据正则改 FAIL_PAT，不再被 "FAIL: 0" 恒匹配（假失败）
+
+P0-05（门禁）:
+- run_all_cases.ps1 默认根目录改由 $PSScriptRoot 推导（sim/ 上一级），
+  保留 $env:MAC_10G_ROOT 覆盖与 -RepoRoot；删除 C:\work\MAC_10G 硬编码
+- 静态门禁 2619 → 2618（repo_hygiene 2540 → 2539），ci/run_all.py 判定逻辑未改
+
+未改：rtl/、docs/、sim/tb_pcs_64b66b_enc.sv、ci/。本轮无仿真执行（沙箱无 Vivado/XSim）。
+---
+ sim/Makefile                                  | 28 ++++++----
+ sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv  |  9 +++-
+ sim/pcs_gearbox_tb/pcs_gearbox_tb.sv          | 52 ++++++++++++++++---
+ sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv  |  5 ++
+ .../pcs_rx_elastic_buffer_tb.sv               |  9 +++-
+ sim/run_all_cases.ps1                         | 16 ++++--
+ sim/run_regression_mi059b.ps1                 | 17 +++---
+ sim/tb_addr_filter_10g.sv                     |  2 +
+ sim/tb_axi_lite_mi056.sv                      |  2 +
+ sim/tb_cdc_async_fifo_mi054.sv                |  6 ++-
+ sim/tb_cdc_pulse_sync_mi058c5.sv              |  2 +
+ sim/tb_clk_gate_ctrl_mi050.sv                 |  6 ++-
+ sim/tb_clock_monitor_mi062.sv                 |  6 ++-
+ sim/tb_crc32_chk_10g.sv                       |  2 +
+ sim/tb_crc32_gen_10g.sv                       |  2 +
+ sim/tb_flow_ctrl_10g.sv                       |  2 +
+ sim/tb_fullchain/tb_mac_10g_fullchain.sv      |  2 +
+ sim/tb_mac_10g.sv                             |  2 +
+ sim/tb_mgmt/tb_csr_reg_map.sv                 |  2 +
+ sim/tb_mgmt/tb_intr_ctrl.sv                   |  2 +
+ sim/tb_mgmt/tb_mdio_master_45.sv              |  2 +
+ sim/tb_mgmt/tb_stats_collector.sv             |  2 +
+ sim/tb_min.sv                                 |  7 +++
+ sim/tb_pcs_64b66b_dec.sv                      |  2 +
+ sim/tb_pcs_ber_monitor.sv                     |  2 +
+ sim/tb_pcs_block_sync.sv                      |  2 +
+ sim/tb_pcs_block_sync_mi058c6.sv              |  2 +
+ sim/tb_pcs_descrambler.sv                     |  2 +
+ sim/tb_pcs_pma_tx_cdc_mi058.sv                |  6 ++-
+ sim/tb_pcs_scrambler.sv                       |  2 +
+ sim/tb_pma_cdc_mi058c2.sv                     |  2 +
+ .../tb_pma_gtys_wrapper.sv                    |  6 ++-
+ .../tb_pma_link_monitor.sv                    |  7 ++-
+ .../tb_pma_loopback_mux.sv                    |  6 ++-
+ .../tb_pma_reset_controller.sv                |  6 ++-
+ sim/tb_reset_sync.sv                          |  6 ++-
+ sim/tb_rx_boundary_mi047d.sv                  |  6 ++-
+ sim/tb_rx_debug.sv                            | 25 ++++++++-
+ sim/tb_rx_engine_10g.sv                       | 44 +++++++++++-----
+ sim/tb_sec_boot_protect_mi062.sv              |  4 +-
+ sim/tb_stats_block_10g.sv                     |  2 +
+ sim/tb_stats_cdc_bridge_mi058c5.sv            |  4 +-
+ sim/tb_thermal_protect_mi062.sv               |  6 ++-
+ sim/tb_wdt_hb_monitor_mi062.sv                |  4 +-
+ tb/tb_mac_10g_top.sv                          |  6 ++-
+ 45 files changed, 258 insertions(+), 79 deletions(-)
+
+diff --git a/sim/Makefile b/sim/Makefile
+index 896d020..5b9bc8a 100644
+--- a/sim/Makefile
++++ b/sim/Makefile
+@@ -55,6 +55,12 @@ VLAN_SRCS := $(RTL_PKG) $(RTL_MAC)/vlan_tag_10g.sv tb_vlan_tag_10g.sv
+ XVLOG_OPTS := --sv -work $(WORK_LIB) -d XSIM -d BEHAVIORAL
+ XELAB_OPTS := -L $(WORK_LIB) --debug typical
+ 
++# ========== 判定用 FAIL 证据正则 ==========
++# P0-03: 旧写法 `! grep -q "FAIL"` 会被汇总行 "FAIL: 0" 恒匹配, 导致恒报 FAIL (假失败)。
++#   这里改为只匹配"非零失败"的证据: RESULT: FAIL / [FAIL] / [TC FAIL] / SOME TESTS FAILED /
++#   FAIL:n(n>0) / n FAIL / ERROR:, 不再匹配计数为 0 的汇总行。
++FAIL_PAT := RESULT: FAIL|\[FAIL\]|\[TC[[:space:]]*FAIL\]|SOME TESTS FAILED|FAIL[[:space:]]*[=:][[:space:]]*[1-9][0-9]*|[1-9][0-9]*[[:space:]]+FAIL([^=:0-9A-Za-z_]|$)|ERROR:
++
+ # ========== Targets ==========
+ .PHONY: test_tx test_rx test_crc32_gen test_crc32_chk test_addr_filter test_flow_ctrl test_stats_block test_mac test_cdc_handshake_sync test_pma_qpll_wrapper test_vlan clean
+ 
+@@ -66,7 +72,7 @@ test_tx:
+ 	@echo "=== XSim test_tx: xsim ==="
+ 	@xsim tb_tx_engine_10g --runall > xsim_tx.log 2>&1; \
+ 	rc=$$?; cat xsim_tx.log; \
+-	if grep -q "RESULT: PASS" xsim_tx.log && ! grep -q "FAIL" xsim_tx.log; then \
++	if grep -q "RESULT: PASS" xsim_tx.log && ! grep -Eq "$(FAIL_PAT)" xsim_tx.log; then \
+ 		echo "[test_tx] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_tx] RESULT: FAIL"; rc=1; \
+@@ -81,7 +87,7 @@ test_rx:
+ 	@echo "=== XSim test_rx: xsim ==="
+ 	@xsim tb_rx_engine_10g --runall > xsim_rx.log 2>&1; \
+ 	rc=$$?; cat xsim_rx.log; \
+-	if grep -q "RESULT: PASS" xsim_rx.log && ! grep -q "FAIL" xsim_rx.log; then \
++	if grep -q "RESULT: PASS" xsim_rx.log && ! grep -Eq "$(FAIL_PAT)" xsim_rx.log; then \
+ 		echo "[test_rx] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_rx] RESULT: FAIL"; rc=1; \
+@@ -96,7 +102,7 @@ test_crc32_gen:
+ 	@echo "=== XSim test_crc32_gen: xsim ==="
+ 	@xsim tb_crc32_gen_10g --runall > xsim_gen.log 2>&1; \
+ 	rc=$$?; cat xsim_gen.log; \
+-	if grep -q "RESULT: PASS" xsim_gen.log && ! grep -q "FAIL" xsim_gen.log; then \
++	if grep -q "RESULT: PASS" xsim_gen.log && ! grep -Eq "$(FAIL_PAT)" xsim_gen.log; then \
+ 		echo "[test_crc32_gen] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_crc32_gen] RESULT: FAIL"; rc=1; \
+@@ -111,7 +117,7 @@ test_crc32_chk:
+ 	@echo "=== XSim test_crc32_chk: xsim ==="
+ 	@xsim tb_crc32_chk_10g --runall > xsim_chk.log 2>&1; \
+ 	rc=$$?; cat xsim_chk.log; \
+-	if grep -q "RESULT: PASS" xsim_chk.log && ! grep -q "FAIL" xsim_chk.log; then \
++	if grep -q "RESULT: PASS" xsim_chk.log && ! grep -Eq "$(FAIL_PAT)" xsim_chk.log; then \
+ 		echo "[test_crc32_chk] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_crc32_chk] RESULT: FAIL"; rc=1; \
+@@ -126,7 +132,7 @@ test_addr_filter:
+ 	@echo "=== XSim test_addr_filter: xsim ==="
+ 	@xsim tb_addr_filter_10g --runall > xsim_af.log 2>&1; \
+ 	rc=$$?; cat xsim_af.log; \
+-	if grep -q "RESULT: PASS" xsim_af.log && ! grep -q "FAIL" xsim_af.log; then \
++	if grep -q "RESULT: PASS" xsim_af.log && ! grep -Eq "$(FAIL_PAT)" xsim_af.log; then \
+ 		echo "[test_addr_filter] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_addr_filter] RESULT: FAIL"; rc=1; \
+@@ -141,7 +147,7 @@ test_flow_ctrl:
+ 	@echo "=== XSim test_flow_ctrl: xsim ==="
+ 	@xsim tb_flow_ctrl_10g --runall > xsim_fc.log 2>&1; \
+ 	rc=$$?; cat xsim_fc.log; \
+-	if grep -q "RESULT: PASS" xsim_fc.log && ! grep -q "FAIL" xsim_fc.log; then \
++	if grep -q "RESULT: PASS" xsim_fc.log && ! grep -Eq "$(FAIL_PAT)" xsim_fc.log; then \
+ 		echo "[test_flow_ctrl] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_flow_ctrl] RESULT: FAIL"; rc=1; \
+@@ -156,7 +162,7 @@ test_stats_block:
+ 	@echo "=== XSim test_stats_block: xsim ==="
+ 	@xsim tb_stats_block_10g --runall > xsim_sb.log 2>&1; \
+ 	rc=$$?; cat xsim_sb.log; \
+-	if grep -q "RESULT: PASS" xsim_sb.log && ! grep -q "FAIL" xsim_sb.log; then \
++	if grep -q "RESULT: PASS" xsim_sb.log && ! grep -Eq "$(FAIL_PAT)" xsim_sb.log; then \
+ 		echo "[test_stats_block] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_stats_block] RESULT: FAIL"; rc=1; \
+@@ -171,7 +177,7 @@ test_cdc_handshake_sync:
+ 	@echo "=== XSim test_cdc_handshake_sync: xsim ==="
+ 	@xsim tb_cdc_handshake_sync --runall > xsim_cdc_hs.log 2>&1; \
+ 	rc=$$?; cat xsim_cdc_hs.log; \
+-	if grep -q "RESULT: PASS" xsim_cdc_hs.log && ! grep -q "FAIL" xsim_cdc_hs.log; then \
++	if grep -q "RESULT: PASS" xsim_cdc_hs.log && ! grep -Eq "$(FAIL_PAT)" xsim_cdc_hs.log; then \
+ 		echo "[test_cdc_handshake_sync] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_cdc_handshake_sync] RESULT: FAIL"; rc=1; \
+@@ -186,7 +192,7 @@ test_pma_qpll_wrapper:
+ 	@echo "=== XSim test_pma_qpll_wrapper: xsim ==="
+ 	@xsim tb_pma_qpll_wrapper --runall > xsim_qpll.log 2>&1; \
+ 	rc=$$?; cat xsim_qpll.log; \
+-	if grep -q "RESULT: PASS" xsim_qpll.log && ! grep -q "FAIL" xsim_qpll.log; then \
++	if grep -q "RESULT: PASS" xsim_qpll.log && ! grep -Eq "$(FAIL_PAT)" xsim_qpll.log; then \
+ 		echo "[test_pma_qpll_wrapper] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_pma_qpll_wrapper] RESULT: FAIL"; rc=1; \
+@@ -201,7 +207,7 @@ test_vlan:
+ 	@echo "=== XSim test_vlan: xsim ==="
+ 	@xsim tb_vlan_tag_10g --runall > xsim_vlan.log 2>&1; \
+ 	rc=$$?; cat xsim_vlan.log; \
+-	if grep -q "RESULT: PASS" xsim_vlan.log && ! grep -q "FAIL" xsim_vlan.log; then \
++	if grep -q "RESULT: PASS" xsim_vlan.log && ! grep -Eq "$(FAIL_PAT)" xsim_vlan.log; then \
+ 		echo "[test_vlan] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_vlan] RESULT: FAIL"; rc=1; \
+@@ -216,7 +222,7 @@ test_mac:
+ 	@echo "=== XSim test_mac: xsim ==="
+ 	@xsim tb_mac_10g --runall > xsim_mac.log 2>&1; \
+ 	rc=$$?; cat xsim_mac.log; \
+-	if grep -q "RESULT: PASS" xsim_mac.log && ! grep -q "FAIL" xsim_mac.log; then \
++	if grep -q "RESULT: PASS" xsim_mac.log && ! grep -Eq "$(FAIL_PAT)" xsim_mac.log; then \
+ 		echo "[test_mac] RESULT: PASS"; \
+ 	else \
+ 		echo "[test_mac] RESULT: FAIL"; rc=1; \
+diff --git a/sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv b/sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv
+index e2ae05d..1248f08 100644
+--- a/sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv
++++ b/sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv
+@@ -250,14 +250,19 @@ module pcs_ber_monitor_tb;
+             $display("ALL TESTS PASSED");
+         else
+             $display("SOME TESTS FAILED");
++        // 判定证据格式对齐: run_all_cases.ps1 的 strict 判定只认 RESULT:[PASS|FAIL] / [PASS] / n/m PASS
++        if (tc_fail == 0) $display("RESULT: PASS");
++        else              $display("RESULT: FAIL");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "pcs_ber_monitor_tb: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+     // Timeout watchdog
+     initial begin
+         #800000;
+-        $display("TIMEOUT");
+-        $finish;
++        $display("[FAIL] TIMEOUT");
++        $fatal(1, "pcs_ber_monitor_tb: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/pcs_gearbox_tb/pcs_gearbox_tb.sv b/sim/pcs_gearbox_tb/pcs_gearbox_tb.sv
+index 03af08d..81f8d80 100644
+--- a/sim/pcs_gearbox_tb/pcs_gearbox_tb.sv
++++ b/sim/pcs_gearbox_tb/pcs_gearbox_tb.sv
+@@ -58,6 +58,8 @@ module pcs_gearbox_tb;
+     integer test_id;
+     integer timeout;
+     integer i, j;
++    // P0-03: TC14 改为带激励的黑盒检查后需要的观测量
++    integer tc14_words, tc14_spurious;
+ 
+     // TX test helper – feed one 66-bit block
+     task feed_tx_block(input [65:0] block);
+@@ -311,13 +313,42 @@ module pcs_gearbox_tb;
+         tc_done();
+ 
+         //======================================================================
+-        // TC14: SVA verification — all assertions 0-failure
++        // TC14: SVA-GB-01 对等检查 — 无数据不得输出 (P0-03: 原用例无激励即计 pass)
++        //   SVA-GB-01 的 pin 级等价属性: tx_valid_o 拉高必须有此前的数据输入支撑。
++        //   本用例改为两段真实激励:
++        //     (a) 静默 20 拍不给 tx_valid_i → tx_valid_o 必须恒 0 (反例检查);
++        //     (b) 喂入 4 个 66b 块 (间隔 3 拍, 避免 4 深 TX FIFO 溢出) → 必须产生输出字。
++        //   SVA 本身仍由 XSim 在 `ifdef XSIM 下继续检查, 这里补上黑盒可观测判据。
+         //======================================================================
+-        tc_start(14, "SVA verification");
+-        // SVA-GB-01 (tx_valid_o handshake) is checked by the tool
+-        // If we reach here without xsim abort, SVA passes
+-        $display("  SVA assertions: 0-failure (verified by XSim)");
+-        tc_done();
++        tc_start(14, "SVA-GB-01 equivalent: no output without data");
++        tx_valid_i = 1'b0;
++        tc14_spurious = 0;
++        for (i = 0; i < 20; i++) begin
++            @(posedge clk);
++            if (tx_valid_o === 1'b1) tc14_spurious = tc14_spurious + 1;
++        end
++        tc14_words = 0;
++        for (i = 0; i < 4; i++) begin
++            tx_block_i = 66'h1_0000_0000_0000_0000;
++            tx_valid_i = 1'b1;
++            @(posedge clk);
++            tx_valid_i = 1'b0;
++            for (j = 0; j < 3; j++) begin
++                @(posedge clk);
++                if (tx_valid_o === 1'b1) tc14_words = tc14_words + 1;
++            end
++        end
++        for (i = 0; i < 30; i++) begin
++            @(posedge clk);
++            if (tx_valid_o === 1'b1) tc14_words = tc14_words + 1;
++        end
++        $display("  TC14: TX words emitted = %0d, spurious tx_valid_o = %0d", tc14_words, tc14_spurious);
++        if (tc14_spurious != 0)
++            tc_fail_msg("tx_valid_o asserted without input data (SVA-GB-01 violation)");
++        else if (tc14_words == 0)
++            tc_fail_msg("no TX output word produced for 4 fed blocks");
++        else
++            tc_done();
+ 
+         //--------------------------------------------------------------------------
+         // Summary
+@@ -329,14 +360,19 @@ module pcs_gearbox_tb;
+             $display("ALL TESTS PASSED");
+         else
+             $display("SOME TESTS FAILED");
++        // 判定证据格式对齐: run_all_cases.ps1 的 strict 判定只认 RESULT:[PASS|FAIL] / [PASS] / n/m PASS
++        if (tc_fail == 0) $display("RESULT: PASS");
++        else              $display("RESULT: FAIL");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "pcs_gearbox_tb: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+     // Timeout watchdog
+     initial begin
+         #500000;
+-        $display("TIMEOUT: simulation did not finish within 500us");
+-        $finish;
++        $display("[FAIL] TIMEOUT: simulation did not finish within 500us");
++        $fatal(1, "pcs_gearbox_tb: TIMEOUT (500us)");
+     end
+ 
+ endmodule
+diff --git a/sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv b/sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv
+index d3d31dd..12cdc62 100644
+--- a/sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv
++++ b/sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv
+@@ -206,6 +206,11 @@ module pcs_pma_wrapper_tb;
+         $display("pcs_pma_wrapper_tb Summary: %0d PASS / %0d FAIL", tc_pass, tc_fail);
+         if (tc_fail > 0) $display("SOME TESTS FAILED");
+         else             $display("ALL TESTS PASSED");
++        // 判定证据格式对齐: run_all_cases.ps1 的 strict 判定只认 RESULT:[PASS|FAIL] / [PASS] / n/m PASS
++        if (tc_fail > 0) $display("RESULT: FAIL");
++        else             $display("RESULT: PASS");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "pcs_pma_wrapper_tb: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ endmodule
+diff --git a/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv b/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv
+index 0811af9..c207631 100644
+--- a/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv
++++ b/sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv
+@@ -235,13 +235,18 @@ module pcs_rx_elastic_buffer_tb;
+         $display("================================================================");
+         if (tc_fail == 0) $display("ALL TESTS PASSED");
+         else $display("SOME TESTS FAILED");
++        // 判定证据格式对齐: run_all_cases.ps1 的 strict 判定只认 RESULT:[PASS|FAIL] / [PASS] / n/m PASS
++        if (tc_fail == 0) $display("RESULT: PASS");
++        else              $display("RESULT: FAIL");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "pcs_rx_elastic_buffer_tb: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+     initial begin
+         #1500000;
+-        $display("GLOBAL TIMEOUT");
+-        $finish;
++        $display("[FAIL] TIMEOUT (GLOBAL)");
++        $fatal(1, "pcs_rx_elastic_buffer_tb: GLOBAL TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/run_all_cases.ps1 b/sim/run_all_cases.ps1
+index 74b137c..3f53629 100644
+--- a/sim/run_all_cases.ps1
++++ b/sim/run_all_cases.ps1
+@@ -28,7 +28,9 @@
+ #>
+ [CmdletBinding()]
+ param(
+-    [string]$RepoRoot = $(if ($env:MAC_10G_ROOT) { $env:MAC_10G_ROOT } else { "C:\work\MAC_10G" }),
++    # P0-05: 默认根目录由脚本位置推导 (sim/ 的上一级), 不再硬编码绝对路径;
++    #   $env:MAC_10G_ROOT 仍优先, 也可用 -RepoRoot 显式指定。
++    [string]$RepoRoot = $(if ($env:MAC_10G_ROOT) { $env:MAC_10G_ROOT } else { Split-Path -Parent $PSScriptRoot }),
+     [string]$VivadoHome = $(if ($env:XILINX_VIVADO) { $env:XILINX_VIVADO } else { "C:\Xilinx\Vivado\2020.2" }),
+     [int]$DefaultTimeoutSec = 600,
+     [string[]]$Case = @(),
+@@ -87,8 +89,12 @@ function Save-LogText {
+ 
+ # ---------- 判定 ----------
+ # PASS 判定强度:
+-#   strict → 必须出现显式 PASS 证据 (RESULT: PASS / [PASS] / [TC PASS] / "n/m PASS, 0 FAIL")
++#   strict → 必须出现显式 PASS 证据 (RESULT: PASS / [PASS] / [TC PASS] / "n/m PASS" 且 n>=1)
+ #   exit   → TB 无自检, 仅凭 xsim 退出码 (清单里已标注, 不掩盖问题)
++# P0-03: 假 PASS 通道封堵 —
++#   - PASS 计数必须为正: "PASS: 0" / "0/8 PASS" 不作为 PASS 证据 (否则 0 条通过也判 PASS);
++#   - 超时看护文本 (TIMEOUT 句式) 一律计失败证据, 不再只依赖外部 kill 的 TimedOut;
++#   - 12 条看护 TB 已改为 `[FAIL] TIMEOUT` + $fatal(1), 39 条无 $fatal 的 TB 已补失败退出。
+ function Get-CaseVerdict {
+     param(
+         [string]$Text,
+@@ -121,7 +127,11 @@ function Get-CaseVerdict {
+             }
+         }
+         if ($ln -match '(?i)^\s*(ERROR|FATAL)\s*:') { $failEvidence += $ln; continue }
+-        if ($ln -match 'RESULT:\s*PASS|\[PASS\]|\[TC\s*PASS\]|(?i)\d+/\d+\s+PASS|(?i)PASS:\s*\d+') { $passEvidence += $ln }
++        # P0-03: 超时看护文本判失败。只认“看护句式”, 不用裸 TIMEOUT 子串,
++        #   否则 wdt_timeout_o / TIMEOUT_CYCLES / "TC-002: WAIT_PLL timeout" 这类正常输出会误判。
++        if ($ln -match '\[\s*FAIL\s*\]\s*TIMEOUT|^\s*TIMEOUT\b|\[TIMEOUT\]|GLOBAL\s+TIMEOUT|Simulation\s+timeout|仿真超时') { $failEvidence += $ln; continue }
++        # P0-03: PASS 证据必须 > 0 条用例; 拒绝 "PASS: 0" 与 "0/8 PASS"
++        if ($ln -match 'RESULT:\s*PASS|\[PASS\]|\[TC\s*PASS\]|(?i)[1-9]\d*/\d+\s+PASS|(?i)PASS\s*[:=]\s*[1-9]') { $passEvidence += $ln }
+     }
+ 
+     if ($failEvidence.Count -gt 0) {
+diff --git a/sim/run_regression_mi059b.ps1 b/sim/run_regression_mi059b.ps1
+index 29eede2..b5c689c 100644
+--- a/sim/run_regression_mi059b.ps1
++++ b/sim/run_regression_mi059b.ps1
+@@ -268,22 +268,21 @@ foreach ($tb in $allTbs) {
+         Log-Msg "TB $tbName : PASS"
+         $results += [PSCustomObject]@{TB=$tbName; Result="PASS"}
+         $passCount++
+-    } elseif ($hasPass -and -not $explicitResultFail) {
+-        $tbResult = "PASS"
+-        Log-Msg "TB $tbName : PASS (with notes)"
+-        $results += [PSCustomObject]@{TB=$tbName; Result="PASS (notes)"}
+-        $passCount++
+     } else {
+-        # No explicit PASS/FAIL marker - check sim exit code
+-        if ($simExit -eq 0) {
++        # P0-03: 删除旧 "PASS (with notes)" 宽判据 —— 该分支在 exit≠0 且日志出现任意
++        #   PASS 字样时仍记 PASS, 是可利用的假 PASS 通道。现在退出码非 0 一律判 FAIL。
++        # 保留旧行为: 退出码 0 且无显式标记 (无自检 TB) → "PASS (no marker)",
++        #   结果串本身标注判定强度弱, 不作为强判定证据。
++        if ($simExit -eq 0 -and -not $explicitResultFail) {
+             $tbResult = "PASS"
+             Log-Msg "TB $tbName : PASS (no explicit marker, exit 0)"
+             $results += [PSCustomObject]@{TB=$tbName; Result="PASS (no marker)"}
+             $passCount++
+         } else {
+             $tbResult = "FAIL"
+-            Log-Msg "TB $tbName : FAIL (sim exit $simExit)"
+-            $results += [PSCustomObject]@{TB=$tbName; Result="FAIL (exit $simExit)"}
++            $reason = if ($simExit -ne 0) { "sim exit $simExit" } else { "RESULT: FAIL" }
++            Log-Msg "TB $tbName : FAIL ($reason)"
++            $results += [PSCustomObject]@{TB=$tbName; Result="FAIL ($reason)"}
+             $failCount++
+         }
+     }
+diff --git a/sim/tb_addr_filter_10g.sv b/sim/tb_addr_filter_10g.sv
+index 47fd792..b1da48b 100644
+--- a/sim/tb_addr_filter_10g.sv
++++ b/sim/tb_addr_filter_10g.sv
+@@ -102,6 +102,8 @@ module tb_addr_filter_10g;
+             $display("RESULT: PASS");
+         else
+             $display("RESULT: FAIL");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail != 0 || total == 0) $fatal(1, "tb_addr_filter_10g: %0d/%0d test(s) FAILED", fail, total);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_axi_lite_mi056.sv b/sim/tb_axi_lite_mi056.sv
+index 59cd4c2..9890895 100644
+--- a/sim/tb_axi_lite_mi056.sv
++++ b/sim/tb_axi_lite_mi056.sv
+@@ -356,6 +356,8 @@ module tb_axi_lite_mi056;
+         else
+             $display("状态: RED (存在失败 — 见上述 FAIL 记录)");
+         $display("==================================================");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_axi_lite_mi056: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_cdc_async_fifo_mi054.sv b/sim/tb_cdc_async_fifo_mi054.sv
+index 9191c5d..ba4333a 100644
+--- a/sim/tb_cdc_async_fifo_mi054.sv
++++ b/sim/tb_cdc_async_fifo_mi054.sv
+@@ -446,6 +446,8 @@ module tb_cdc_async_fifo_mi054;
+             $display(" RED PHASE: 寄存器化测试用例 FAIL — 预期行为");
+         else
+             $display(" GREEN PHASE: 全部 PASS — 修复验证通过");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_cdc_async_fifo_mi054: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+@@ -454,8 +456,8 @@ module tb_cdc_async_fifo_mi054;
+     //=========================================================================
+     initial begin
+         #1000000;
+-        $display("ERROR: Simulation timeout");
+-        $finish;
++        $display("[FAIL] TIMEOUT: Simulation timeout");
++        $fatal(1, "tb_cdc_async_fifo_mi054: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_cdc_pulse_sync_mi058c5.sv b/sim/tb_cdc_pulse_sync_mi058c5.sv
+index e7f32c6..261c3b3 100644
+--- a/sim/tb_cdc_pulse_sync_mi058c5.sv
++++ b/sim/tb_cdc_pulse_sync_mi058c5.sv
+@@ -117,6 +117,8 @@ module tb_cdc_pulse_sync_mi058c5;
+         $display("========================================");
+         if (fail == 0) $display("ALL TESTS PASSED");
+         else $display("SOME TESTS FAILED");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail != 0) $fatal(1, "tb_cdc_pulse_sync_mi058c5: %0d test(s) FAILED", fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_clk_gate_ctrl_mi050.sv b/sim/tb_clk_gate_ctrl_mi050.sv
+index bd24e18..3ea8401 100644
+--- a/sim/tb_clk_gate_ctrl_mi050.sv
++++ b/sim/tb_clk_gate_ctrl_mi050.sv
+@@ -228,14 +228,16 @@ module tb_clk_gate_ctrl_mi050;
+         else
+             $display("    Result: SOME TESTS FAILED");
+         $display("============================================================\n");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_clk_gate_ctrl_mi050: %0d test(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+     // Timeout watchdog
+     initial begin
+         repeat(100000) @(posedge clk);
+-        $display("TIMEOUT");
+-        $finish;
++        $display("[FAIL] TIMEOUT");
++        $fatal(1, "tb_clk_gate_ctrl_mi050: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_clock_monitor_mi062.sv b/sim/tb_clock_monitor_mi062.sv
+index 8808b53..6247180 100644
+--- a/sim/tb_clock_monitor_mi062.sv
++++ b/sim/tb_clock_monitor_mi062.sv
+@@ -92,13 +92,15 @@ module tb_clock_monitor_mi062;
+         if (fail_cnt == 0) $display("  RESULT: PASS");
+         else $display("  RESULT: FAIL");
+         $display("========================================");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_clock_monitor_mi062: %0d check(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+     initial begin
+         #100000;
+-        $display("[FAIL] TB timeout");
+-        $finish;
++        $display("[FAIL] TIMEOUT: TB timeout");
++        $fatal(1, "tb_clock_monitor_mi062: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_crc32_chk_10g.sv b/sim/tb_crc32_chk_10g.sv
+index 84b8299..e35179e 100644
+--- a/sim/tb_crc32_chk_10g.sv
++++ b/sim/tb_crc32_chk_10g.sv
+@@ -227,6 +227,8 @@ module tb_crc32_chk_10g;
+         else
+             $display("RESULT: FAIL");
+ 
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_count != 0 || test_count == 0) $fatal(1, "tb_crc32_chk_10g: %0d/%0d test(s) FAILED", fail_count, test_count);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_crc32_gen_10g.sv b/sim/tb_crc32_gen_10g.sv
+index 052e1f1..a6dec2e 100644
+--- a/sim/tb_crc32_gen_10g.sv
++++ b/sim/tb_crc32_gen_10g.sv
+@@ -194,6 +194,8 @@ module tb_crc32_gen_10g;
+         else
+             $display("RESULT: FAIL");
+ 
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_count != 0 || test_count == 0) $fatal(1, "tb_crc32_gen_10g: %0d/%0d test(s) FAILED", fail_count, test_count);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_flow_ctrl_10g.sv b/sim/tb_flow_ctrl_10g.sv
+index 036fb8b..0b89a14 100644
+--- a/sim/tb_flow_ctrl_10g.sv
++++ b/sim/tb_flow_ctrl_10g.sv
+@@ -79,6 +79,8 @@ module tb_flow_ctrl_10g;
+             $display("RESULT: PASS");
+         else
+             $display("RESULT: FAIL");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail != 0 || total == 0) $fatal(1, "tb_flow_ctrl_10g: %0d/%0d test(s) FAILED", fail, total);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_fullchain/tb_mac_10g_fullchain.sv b/sim/tb_fullchain/tb_mac_10g_fullchain.sv
+index ff26f7e..da025f3 100644
+--- a/sim/tb_fullchain/tb_mac_10g_fullchain.sv
++++ b/sim/tb_fullchain/tb_mac_10g_fullchain.sv
+@@ -411,6 +411,8 @@ module tb_mac_10g_fullchain;
+ 
+         $display("=== FULLCHAIN RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
+         $display("WBS-4-C.6: PCS+PMA Fullchain Integration");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_mac_10g_fullchain: %0d check(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_mac_10g.sv b/sim/tb_mac_10g.sv
+index 2226725..a898371 100644
+--- a/sim/tb_mac_10g.sv
++++ b/sim/tb_mac_10g.sv
+@@ -568,6 +568,8 @@ module tb_mac_10g;
+         else
+             $display("RESULT: FAIL");
+ 
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_mac_10g: %0d test(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_mgmt/tb_csr_reg_map.sv b/sim/tb_mgmt/tb_csr_reg_map.sv
+index baa16e5..f5c620b 100644
+--- a/sim/tb_mgmt/tb_csr_reg_map.sv
++++ b/sim/tb_mgmt/tb_csr_reg_map.sv
+@@ -326,6 +326,8 @@ module tb_csr_reg_map;
+ 
+         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
+         $display("GREEN PHASE: All tests should PASS");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_csr_reg_map: %0d check(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_mgmt/tb_intr_ctrl.sv b/sim/tb_mgmt/tb_intr_ctrl.sv
+index 2844283..5b6bf5c 100644
+--- a/sim/tb_mgmt/tb_intr_ctrl.sv
++++ b/sim/tb_mgmt/tb_intr_ctrl.sv
+@@ -196,6 +196,8 @@ module tb_intr_ctrl;
+ 
+         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
+         $display("GREEN PHASE: Expect ALL PASS");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_intr_ctrl: %0d check(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_mgmt/tb_mdio_master_45.sv b/sim/tb_mgmt/tb_mdio_master_45.sv
+index ff4644d..448ddfb 100644
+--- a/sim/tb_mgmt/tb_mdio_master_45.sv
++++ b/sim/tb_mgmt/tb_mdio_master_45.sv
+@@ -183,6 +183,8 @@ module tb_mdio_master_45;
+         //----------------------------------------------------------------------
+         $display("\n=== RESULT: %0d PASS, %0d FAIL ===", tc_pass, tc_fail);
+         $display("GREEN PHASE: Expect ALL PASS\n");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_mdio_master_45: %0d check(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_mgmt/tb_stats_collector.sv b/sim/tb_mgmt/tb_stats_collector.sv
+index 0160ac2..2c774e5 100644
+--- a/sim/tb_mgmt/tb_stats_collector.sv
++++ b/sim/tb_mgmt/tb_stats_collector.sv
+@@ -291,6 +291,8 @@ module tb_stats_collector;
+ 
+         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
+         if (fail_cnt != 0) $display("GREEN PHASE: SOME TESTS FAILED");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_stats_collector: %0d check(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_min.sv b/sim/tb_min.sv
+index 6f1824c..1bb7a4a 100644
+--- a/sim/tb_min.sv
++++ b/sim/tb_min.sv
+@@ -10,6 +10,13 @@ module tb_min;
+     initial begin
+         repeat(100) @(posedge clk);
+         $display("DONE");
++        $display("RESULT: PASS");
+         $finish;
+     end
++    // P0-03: 无自检冒烟 TB 的唯一失败出口 = 看门狗 (跑不完/挂死必须以非零退出码上报)
++    initial begin
++        #10000;
++        $display("[FAIL] TIMEOUT");
++        $fatal(1, "tb_min: TIMEOUT (smoke test did not reach DONE)");
++    end
+ endmodule
+diff --git a/sim/tb_pcs_64b66b_dec.sv b/sim/tb_pcs_64b66b_dec.sv
+index 491c03e..78af954 100644
+--- a/sim/tb_pcs_64b66b_dec.sv
++++ b/sim/tb_pcs_64b66b_dec.sv
+@@ -158,6 +158,8 @@ module tb_pcs_64b66b_dec;
+         $display("===========================================");
+         if (tc_fail == 0) $display("RESULT: PASS");
+         else              $display("RESULT: FAIL — %0d TESTS FAILED", tc_fail);
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pcs_64b66b_dec: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pcs_ber_monitor.sv b/sim/tb_pcs_ber_monitor.sv
+index ada4618..dcb8320 100644
+--- a/sim/tb_pcs_ber_monitor.sv
++++ b/sim/tb_pcs_ber_monitor.sv
+@@ -144,6 +144,8 @@ module tb_pcs_ber_monitor;
+         $display("========================================");
+         if (tc_fail > 0)
+             $display(" RED PHASE: Expected FAIL — stub confirmed");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pcs_ber_monitor: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pcs_block_sync.sv b/sim/tb_pcs_block_sync.sv
+index c115af5..52bfbd6 100644
+--- a/sim/tb_pcs_block_sync.sv
++++ b/sim/tb_pcs_block_sync.sv
+@@ -131,6 +131,8 @@ module tb_pcs_block_sync;
+         $display("===========================================");
+         if (tc_fail == 0) $display("RESULT: PASS");
+         else              $display("RESULT: FAIL — %0d TESTS FAILED", tc_fail);
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pcs_block_sync: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pcs_block_sync_mi058c6.sv b/sim/tb_pcs_block_sync_mi058c6.sv
+index a6b946d..783f3ae 100644
+--- a/sim/tb_pcs_block_sync_mi058c6.sv
++++ b/sim/tb_pcs_block_sync_mi058c6.sv
+@@ -160,6 +160,8 @@ module tb_pcs_block_sync_mi058c6;
+         $display("===========================================");
+         if (tc_fail == 0) $display("RESULT: PASS");
+         else              $display("RESULT: FAIL — %0d TESTS FAILED", tc_fail);
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pcs_block_sync_mi058c6: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pcs_descrambler.sv b/sim/tb_pcs_descrambler.sv
+index 20e033f..b852f12 100644
+--- a/sim/tb_pcs_descrambler.sv
++++ b/sim/tb_pcs_descrambler.sv
+@@ -184,6 +184,8 @@ module tb_pcs_descrambler;
+         if (fail_cnt == 0) $display(" TB RESULT: PASS");
+         else               $display(" TB RESULT: FAIL");
+         $display("==============================");
++        // P0-03: $stop 同样不带非零退出码, 失败先以 $fatal 上报, 再保留原 $stop 调试语义
++        if (fail_cnt != 0) $fatal(1, "tb_pcs_descrambler: %0d/%0d check(s) FAILED", fail_cnt, pass_cnt + fail_cnt);
+         $stop;
+     end
+ 
+diff --git a/sim/tb_pcs_pma_tx_cdc_mi058.sv b/sim/tb_pcs_pma_tx_cdc_mi058.sv
+index 4dbeb38..4be2798 100644
+--- a/sim/tb_pcs_pma_tx_cdc_mi058.sv
++++ b/sim/tb_pcs_pma_tx_cdc_mi058.sv
+@@ -335,6 +335,8 @@ module tb_pcs_pma_tx_cdc_mi058;
+             $display("结果: 有 FAIL (RED)");
+         end
+         $display("======================================================");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pcs_pma_tx_cdc_mi058: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+@@ -343,8 +345,8 @@ module tb_pcs_pma_tx_cdc_mi058;
+     //=========================================================================
+     initial begin
+         #(XGMII_CLK_PERIOD * 5000);
+-        $display("[TIMEOUT] 仿真超时, 强制结束");
+-        $finish;
++        $display("[FAIL] TIMEOUT 仿真超时, 强制结束");
++        $fatal(1, "tb_pcs_pma_tx_cdc_mi058: TIMEOUT (仿真超时)");
+     end
+ 
+     //=========================================================================
+diff --git a/sim/tb_pcs_scrambler.sv b/sim/tb_pcs_scrambler.sv
+index 707f661..653cbb8 100644
+--- a/sim/tb_pcs_scrambler.sv
++++ b/sim/tb_pcs_scrambler.sv
+@@ -209,6 +209,8 @@ module tb_pcs_scrambler;
+         $display("\nRESULT: PASS=%0d  FAIL=%0d", tc_pass, tc_fail);
+         if (tc_fail > 0) $display("RESULT: FAIL — %0d TESTS FAILED", tc_fail);
+         else             $display("RESULT: PASS");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pcs_scrambler: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pma_cdc_mi058c2.sv b/sim/tb_pma_cdc_mi058c2.sv
+index ff6eb12..afa9aa4 100644
+--- a/sim/tb_pma_cdc_mi058c2.sv
++++ b/sim/tb_pma_cdc_mi058c2.sv
+@@ -250,6 +250,8 @@ module tb_pma_cdc_mi058c2;
+         else
+             $display("结果: 有 FAIL (RED)");
+         $display("============================================");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pma_cdc_mi058c2: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv b/sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv
+index f0596a8..b21a779 100644
+--- a/sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv
++++ b/sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv
+@@ -59,8 +59,8 @@ module tb_pma_gtys_wrapper;
+ 
+     initial begin
+         #(CLK_PERIOD * TIMEOUT_CYCLES);
+-        $display("TIMEOUT after %0d cycles", TIMEOUT_CYCLES);
+-        $finish;
++        $display("[FAIL] TIMEOUT after %0d cycles", TIMEOUT_CYCLES);
++        $fatal(1, "tb_pma_gtys_wrapper: TIMEOUT after %0d cycles", TIMEOUT_CYCLES);
+     end
+ 
+     integer fail_tc;
+@@ -218,6 +218,8 @@ module tb_pma_gtys_wrapper;
+         $display("RESULT: TC=6  PASS=%0d  FAIL=%0d", 6 - fail_tc, fail_tc);
+         if (fail_tc == 0) $display("ALL TESTS PASSED");
+         else              $display("SOME TESTS FAILED");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_tc != 0) $fatal(1, "tb_pma_gtys_wrapper: %0d test(s) FAILED", fail_tc);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pma_link_monitor/tb_pma_link_monitor.sv b/sim/tb_pma_link_monitor/tb_pma_link_monitor.sv
+index 972ad72..88030a9 100644
+--- a/sim/tb_pma_link_monitor/tb_pma_link_monitor.sv
++++ b/sim/tb_pma_link_monitor/tb_pma_link_monitor.sv
+@@ -55,9 +55,10 @@ module tb_pma_link_monitor;
+     // Global timeout
+     initial begin
+         #500000000; // 500 us
+-        $display("[TB] GLOBAL TIMEOUT — forcing finish");
++        $display("[FAIL] TIMEOUT — forcing finish");
+         $display("[RESULT] TC=%0d PASS=%0d FAIL=%0d", 8, tc_pass, tc_fail);
+-        $finish;
++        // P0-03: 同批 12 条看护的同类缺陷 (打印 TIMEOUT 后 $finish 仍 exit 0)
++        $fatal(1, "tb_pma_link_monitor: TIMEOUT (500us)");
+     end
+ 
+     task automatic wait_cycles(input int n);
+@@ -348,6 +349,8 @@ module tb_pma_link_monitor;
+ 
+         $display("===");
+         $display("[RESULT] TC=%0d PASS=%0d FAIL=%0d", 8, tc_pass, tc_fail);
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_pma_link_monitor: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pma_loopback_mux/tb_pma_loopback_mux.sv b/sim/tb_pma_loopback_mux/tb_pma_loopback_mux.sv
+index bf5183d..d8aa9e2 100644
+--- a/sim/tb_pma_loopback_mux/tb_pma_loopback_mux.sv
++++ b/sim/tb_pma_loopback_mux/tb_pma_loopback_mux.sv
+@@ -65,8 +65,8 @@ module tb_pma_loopback_mux;
+     //--------------------------------------------------------------------------
+     initial begin
+         #(500_000);
+-        $display("[GLOBAL] TIMEOUT — simulation aborted after 500 µs");
+-        $finish;
++        $display("[FAIL] TIMEOUT — simulation aborted after 500 µs");
++        $fatal(1, "tb_pma_loopback_mux: TIMEOUT (500us)");
+     end
+ 
+     //--------------------------------------------------------------------------
+@@ -155,6 +155,8 @@ module tb_pma_loopback_mux;
+         else
+             $display("SOME TESTS FAILED");
+ 
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_tc != 0) $fatal(1, "tb_pma_loopback_mux: %0d test(s) FAILED", fail_tc);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_pma_reset_controller/tb_pma_reset_controller.sv b/sim/tb_pma_reset_controller/tb_pma_reset_controller.sv
+index 15ea373..390c0d3 100644
+--- a/sim/tb_pma_reset_controller/tb_pma_reset_controller.sv
++++ b/sim/tb_pma_reset_controller/tb_pma_reset_controller.sv
+@@ -75,8 +75,8 @@ module tb_pma_reset_controller;
+     //--------------------------------------------------------------------------
+     initial begin
+         #(500_000); // 500 µs max
+-        $display("[GLOBAL] TIMEOUT — simulation aborted after 500 µs");
+-        $finish;
++        $display("[FAIL] TIMEOUT — simulation aborted after 500 µs");
++        $fatal(1, "tb_pma_reset_controller: TIMEOUT (500us)");
+     end
+ 
+     //--------------------------------------------------------------------------
+@@ -183,6 +183,8 @@ module tb_pma_reset_controller;
+         else
+             $display("SOME TESTS FAILED");
+ 
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_tc != 0) $fatal(1, "tb_pma_reset_controller: %0d test(s) FAILED", fail_tc);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_reset_sync.sv b/sim/tb_reset_sync.sv
+index 540ee7c..d6e00d1 100644
+--- a/sim/tb_reset_sync.sv
++++ b/sim/tb_reset_sync.sv
+@@ -139,13 +139,15 @@ module tb_reset_sync;
+         else
+             $display("RESULT: FAIL");
+         $display("========================================");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (tc_fail != 0) $fatal(1, "tb_reset_sync: %0d test(s) FAILED", tc_fail);
+         $finish;
+     end
+ 
+     // 超时保护
+     initial begin
+         #10000;
+-        $display("ERROR: Simulation timeout!");
+-        $finish;
++        $display("[FAIL] TIMEOUT: Simulation timeout!");
++        $fatal(1, "tb_reset_sync: TIMEOUT (10us watchdog)");
+     end
+ endmodule
+diff --git a/sim/tb_rx_boundary_mi047d.sv b/sim/tb_rx_boundary_mi047d.sv
+index 8c51227..8a2025d 100644
+--- a/sim/tb_rx_boundary_mi047d.sv
++++ b/sim/tb_rx_boundary_mi047d.sv
+@@ -150,8 +150,8 @@ module tb_rx_boundary_mi047d;
+     initial begin
+         tcnt = 0;
+         repeat(200000) begin @(posedge clk); tcnt = tcnt + 1; end
+-        $display("TIMEOUT after %0d cycles", tcnt);
+-        $finish;
++        $display("[FAIL] TIMEOUT after %0d cycles", tcnt);
++        $fatal(1, "tb_rx_boundary_mi047d: TIMEOUT after %0d cycles", tcnt);
+     end
+ 
+     // ── Main test sequence ───────────────────────────────────────────────
+@@ -360,6 +360,8 @@ module tb_rx_boundary_mi047d;
+         else
+             $display("    Result: SOME TESTS FAILED");
+         $display("============================================================\n");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_rx_boundary_mi047d: %0d test(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_rx_debug.sv b/sim/tb_rx_debug.sv
+index 1824d0c..260a038 100644
+--- a/sim/tb_rx_debug.sv
++++ b/sim/tb_rx_debug.sv
+@@ -41,7 +41,7 @@ module tb_rx_debug;
+     begin crc64b=crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(c,d[7:0]),d[15:8]),d[23:16]),d[31:24]),d[39:32]),d[47:40]),d[55:48]),d[63:56]); end
+     endfunction
+ 
+-    integer i,tcnt; reg [31:0] sw_crc;
++    integer i,tcnt,err_cnt; reg [31:0] sw_crc;
+     // MI-061-B3 / LL-R-017: negedge 驱动 + FCS beat rxc=0xF0 (lanes4-7=控制)
+     task automatic xb(input [63:0] d, input [7:0] c);
+     begin @(negedge clk); xgmii_rxd_i=d; xgmii_rxc_i=c; xgmii_rx_valid_i=1; end
+@@ -81,10 +81,31 @@ module tb_rx_debug;
+         $display("=== Results ===");
+         $display("fcs_err=%b frame_err=%b frame_cnt=%0d busy=%b crc_reg=%h",
+             rx_fcs_err_o, rx_frame_err_o, rx_frame_cnt_o, rx_busy_o, dbg_crc_reg_o);
++        // P0-03: 本 TB 原为纯调试脚手架 (无自检, 恒 exit 0 → 假 PASS 通道)。
++        //   按最小判定强度补失败出口: 期望帧被收到 (frame_cnt>=1), 且无 fcs/frame 错误。
++        //   判定仍弱 (不检查数据内容), 清单 judge 保持 exit, 此处只保证"红灯可见"。
++        err_cnt = 0;
++        if (rx_frame_cnt_o == 0) begin
++            $display("[FAIL] frame_cnt=0 (帧未被接收)");
++            err_cnt = err_cnt + 1;
++        end
++        if (rx_frame_err_o) begin
++            $display("[FAIL] frame_err asserted");
++            err_cnt = err_cnt + 1;
++        end
++        if (rx_fcs_err_o) begin
++            $display("[FAIL] fcs_err asserted");
++            err_cnt = err_cnt + 1;
++        end
++        $display("=== Summary: %0d FAIL ===", err_cnt);
++        if (err_cnt != 0) $fatal(1, "tb_rx_debug: %0d check(s) FAILED", err_cnt);
++        $display("RESULT: PASS");
+         $finish;
+     end
+ 
+-    initial begin tcnt=0; repeat(5000) begin @(posedge clk); tcnt=tcnt+1; end $display("TIMEOUT"); $finish; end
++    initial begin tcnt=0; repeat(5000) begin @(posedge clk); tcnt=tcnt+1; end
++        $display("[FAIL] TIMEOUT after %0d cycles", tcnt);
++        $fatal(1, "tb_rx_debug: TIMEOUT after %0d cycles", tcnt); end
+ 
+     // Monitor
+     always @(posedge clk) begin
+diff --git a/sim/tb_rx_engine_10g.sv b/sim/tb_rx_engine_10g.sv
+index 5a50125..ded2b22 100644
+--- a/sim/tb_rx_engine_10g.sv
++++ b/sim/tb_rx_engine_10g.sv
+@@ -58,12 +58,17 @@ module tb_rx_engine_10g;
+     endfunction
+ 
+     integer errors, tn, bi, j;
++    // P0-03: 逐用例错误基线 (err0) 与帧计数快照 (cnt0) —— 原实现 errors 为全局累计,
++    //   后续用例的 "... PASS" 受前面用例失败影响, 且既有失败会把后面的 PASS 全掩盖。
++    integer err0, cnt0;
+     reg [31:0] crc_calc;
+     reg [63:0] td [0:7];
+ 
+     integer tcnt;
++    // P0-03: 超时看护必须产生非零退出码, 否则 $finish 以 exit 0 结束, 被回归脚本误判 PASS
+     initial begin tcnt=0; repeat(20000) begin @(posedge clk); tcnt=tcnt+1; end
+-        $display("TIMEOUT"); $finish; end
++        $display("[FAIL] TIMEOUT after %0d cycles", tcnt);
++        $fatal(1, "tb_rx_engine_10g: TIMEOUT after %0d cycles", tcnt); end
+ 
+     initial begin
+         errors=0; tn=0;
+@@ -79,6 +84,7 @@ module tb_rx_engine_10g;
+         // TC-1: Normal 64B frame, CORRECT FCS → expect NO error
+         //===========================================================
+         tn=1; $display("TC-%0d: Normal 64B, correct FCS", tn);
++        err0 = errors;   // P0-03: 本用例错误基线
+         xb(64'hD5555555555555FB, 8'h01);
+         td[0]=64'hAAAA000000000001; td[1]=64'hAAAA000000000009;
+         td[2]=64'hAAAA000000000011; td[3]=64'hAAAA000000000019;
+@@ -94,12 +100,13 @@ module tb_rx_engine_10g;
+         if (rx_fcs_err_o)   begin $error("TC-1 FAIL: unexpected fcs_err");   errors=errors+1; end
+         if (rx_frame_err_o) begin $error("TC-1 FAIL: unexpected frame_err"); errors=errors+1; end
+         if (rx_frame_cnt_o!=1) begin $error("TC-1 FAIL: frame_cnt=%0d",rx_frame_cnt_o); errors=errors+1; end
+-        if (errors==0) $display("TC-1 PASS");
++        if (errors==err0) $display("TC-%0d PASS", tn);
+ 
+         //===========================================================
+         // TC-2: 48B frame, CORRECT FCS → expect frame_err (short)
+         //===========================================================
+         tn=2; $display("TC-%0d: 48B frame, expect frame_err", tn);
++        err0 = errors;   // P0-03: 本用例错误基线
+         xb(64'hD5555555555555FB, 8'h01);
+         td[0]=64'hFEED000000000001; td[1]=64'hFEED000000000009;
+         td[2]=64'hFEED000000000011; td[3]=64'hFEED000000000019;
+@@ -111,12 +118,13 @@ module tb_rx_engine_10g;
+         repeat(20) @(posedge clk);
+         if (!rx_frame_err_o) begin $error("TC-2 FAIL: expected frame_err for short frame"); errors=errors+1; end
+         if (rx_fcs_err_o)   begin $error("TC-2 FAIL: unexpected fcs_err"); errors=errors+1; end
+-        if (errors==0) $display("TC-2 PASS");
++        if (errors==err0) $display("TC-%0d PASS", tn);
+ 
+         //===========================================================
+         // TC-3: 64B frame, WRONG FCS → expect fcs_err
+         //===========================================================
+         tn=3; $display("TC-%0d: 64B frame, wrong FCS", tn);
++        err0 = errors;   // P0-03: 本用例错误基线
+         xb(64'hD5555555555555FB, 8'h01);
+         td[0]=64'hDEAD000000000001; td[1]=64'hDEAD000000000009;
+         td[2]=64'hDEAD000000000011; td[3]=64'hDEAD000000000019;
+@@ -128,12 +136,13 @@ module tb_rx_engine_10g;
+         repeat(3) xi();
+         repeat(20) @(posedge clk);
+         if (!rx_fcs_err_o) begin $error("TC-3 FAIL: expected fcs_err for wrong FCS"); errors=errors+1; end
+-        if (errors==0) $display("TC-3 PASS");
++        if (errors==err0) $display("TC-%0d PASS", tn);
+ 
+         //===========================================================
+         // TC-4: Back-to-back x2, correct FCS
+         //===========================================================
+         tn=4; $display("TC-%0d: Back-to-back x2", tn);
++        err0 = errors;   // P0-03: 本用例错误基线
+         // Frame 1
+         xb(64'hD5555555555555FB, 8'h01);
+         td[0]=64'h1000100010001001; td[1]=64'h1000100010001009;
+@@ -157,12 +166,13 @@ module tb_rx_engine_10g;
+         repeat(20) @(posedge clk);
+         if (rx_fcs_err_o) begin $error("TC-4 FAIL: fcs_err"); errors=errors+1; end
+         if (rx_frame_cnt_o<2) begin $error("TC-4 FAIL: frame_cnt=%0d",rx_frame_cnt_o); errors=errors+1; end
+-        if (errors==0) $display("TC-4 PASS");
++        if (errors==err0) $display("TC-%0d PASS", tn);
+ 
+         //===========================================================
+         // TC-5: RX disable/re-enable (frame after re-enable)
+         //===========================================================
+         tn=5; $display("TC-%0d: RX disable/re-enable", tn);
++        err0 = errors;   // P0-03: 本用例错误基线
+         rx_enable_i=0; repeat(20) @(posedge clk); rx_enable_i=1;
+         xb(64'hD5555555555555FB, 8'h01);
+         td[0]=64'hBEEF000000000001; td[1]=64'hBEEF000000000009;
+@@ -175,13 +185,19 @@ module tb_rx_engine_10g;
+         repeat(3) xi();
+         repeat(20) @(posedge clk);
+         if (rx_fcs_err_o) begin $error("TC-5 FAIL: fcs_err"); errors=errors+1; end
+-        if (errors==0) $display("TC-5 PASS");
++        if (errors==err0) $display("TC-%0d PASS", tn);
+ 
+         //===========================================================
+-        // TC-6: Preamble SFD at wrong lane (SFD=0xD5 at lane 3 not lane 0)
+-        //   → should still detect via ST_PREAMBLE path
++        // TC-6: SFD 不在 lane0 的畸形拍 (SFD=0xD5 落在 lane3)
++        //   P0-03: 原实现此处无条件打印 "TC-6 PASS (alignment not checked)", 属假 PASS。
++        //   XGMII 规定前导/SFD 必须自 lane0 起; rx_engine 仅在 rxc==8'h01 (lane0 控制)
++        //   起帧, 故该畸形帧的唯一正确行为是"丢弃不计帧"。
++        //   这里改为严格校验: 帧计数不得变化, 且不得产生 fcs/frame 错误。
++        //   注意: RX 块对齐本身仍未闭环 (评审 P1-02), 不在本用例判定范围内。
+         //===========================================================
+-        tn=6; $display("TC-%0d: Preamble with SFD at lane 3", tn);
++        tn=6; $display("TC-%0d: malformed SFD lane (must be dropped)", tn);
++        err0 = errors;   // P0-03: 本用例错误基线
++        cnt0 = rx_frame_cnt_o;
+         xb(64'h55555555D5555555, 8'h01);
+         td[0]=64'hCCCC000000000001; td[1]=64'hCCCC000000000009;
+         td[2]=64'hCCCC000000000011; td[3]=64'hCCCC000000000019;
+@@ -192,9 +208,13 @@ module tb_rx_engine_10g;
+         xb({32'h07070707, ~crc_calc[7:0],~crc_calc[15:8],~crc_calc[23:16],~crc_calc[31:24]}, 8'hF0); // MI-061-B1: FCS 拍 lanes4-7=0x07 idle (真实线格式, 覆盖 FCS 剥离路径) // MI-061-B3
+         repeat(3) xi();
+         repeat(20) @(posedge clk);
+-        // SFD at wrong lane: data alignment will be offset, but CRC should still work
+-        // Just verify no simulation crash
+-        $display("TC-6 PASS (alignment not checked)");
++        if (rx_frame_cnt_o != cnt0) begin
++            $error("TC-6 FAIL: 畸形帧被计入帧数 (frame_cnt %0d -> %0d)", cnt0, rx_frame_cnt_o);
++            errors=errors+1;
++        end
++        if (rx_fcs_err_o)   begin $error("TC-6 FAIL: unexpected fcs_err");   errors=errors+1; end
++        if (rx_frame_err_o) begin $error("TC-6 FAIL: unexpected frame_err"); errors=errors+1; end
++        if (errors==err0) $display("TC-%0d PASS", tn);
+ 
+         $display("\n========================================");
+         if (errors==0) begin
+diff --git a/sim/tb_sec_boot_protect_mi062.sv b/sim/tb_sec_boot_protect_mi062.sv
+index 7f3bff5..5001176 100644
+--- a/sim/tb_sec_boot_protect_mi062.sv
++++ b/sim/tb_sec_boot_protect_mi062.sv
+@@ -211,8 +211,8 @@ module tb_sec_boot_protect_mi062;
+ 
+     initial begin
+         #100000;
+-        $display("[FAIL] TB timeout");
+-        $finish;
++        $display("[FAIL] TIMEOUT: TB timeout");
++        $fatal(1, "tb_sec_boot_protect_mi062: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_stats_block_10g.sv b/sim/tb_stats_block_10g.sv
+index 7f032e9..3f31f55 100644
+--- a/sim/tb_stats_block_10g.sv
++++ b/sim/tb_stats_block_10g.sv
+@@ -295,6 +295,8 @@ module tb_stats_block_10g;
+             $display("RESULT: FAIL");
+         else
+             $display("RESULT: PASS");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail != 0 || total == 0) $fatal(1, "tb_stats_block_10g: %0d/%0d test(s) FAILED", fail, total);
+         $finish;
+     end
+ 
+diff --git a/sim/tb_stats_cdc_bridge_mi058c5.sv b/sim/tb_stats_cdc_bridge_mi058c5.sv
+index be263d0..92c4d45 100644
+--- a/sim/tb_stats_cdc_bridge_mi058c5.sv
++++ b/sim/tb_stats_cdc_bridge_mi058c5.sv
+@@ -179,8 +179,8 @@ module tb_stats_cdc_bridge_mi058c5;
+     // 超时保护
+     initial begin
+         #(AXI_CLK_PERIOD*500);
+-        $display("TIMEOUT");
+-        $finish;
++        $display("[FAIL] TIMEOUT");
++        $fatal(1, "tb_stats_cdc_bridge_mi058c5: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_thermal_protect_mi062.sv b/sim/tb_thermal_protect_mi062.sv
+index 1c77320..de1b4e5 100644
+--- a/sim/tb_thermal_protect_mi062.sv
++++ b/sim/tb_thermal_protect_mi062.sv
+@@ -103,13 +103,15 @@ module tb_thermal_protect_mi062;
+         if (fail_cnt == 0) $display("  RESULT: PASS");
+         else $display("  RESULT: FAIL");
+         $display("========================================");
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_thermal_protect_mi062: %0d check(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+     initial begin
+         #100000;
+-        $display("[FAIL] TB timeout");
+-        $finish;
++        $display("[FAIL] TIMEOUT: TB timeout");
++        $fatal(1, "tb_thermal_protect_mi062: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/sim/tb_wdt_hb_monitor_mi062.sv b/sim/tb_wdt_hb_monitor_mi062.sv
+index 728fadf..8ce7fcf 100644
+--- a/sim/tb_wdt_hb_monitor_mi062.sv
++++ b/sim/tb_wdt_hb_monitor_mi062.sv
+@@ -129,8 +129,8 @@ module tb_wdt_hb_monitor_mi062;
+ 
+     initial begin
+         #100000;
+-        $display("[FAIL] TB timeout");
+-        $finish;
++        $display("[FAIL] TIMEOUT: TB timeout");
++        $fatal(1, "tb_wdt_hb_monitor_mi062: TIMEOUT");
+     end
+ 
+ endmodule
+diff --git a/tb/tb_mac_10g_top.sv b/tb/tb_mac_10g_top.sv
+index 96e38d8..5c3c287 100644
+--- a/tb/tb_mac_10g_top.sv
++++ b/tb/tb_mac_10g_top.sv
+@@ -362,6 +362,8 @@ module tb_mac_10g_top;
+             $display("RESULT: %0d TESTS FAILED", fail_cnt);
+             $display("GREEN phase integration verification FAILED");
+         end
++        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
++        if (fail_cnt != 0) $fatal(1, "tb_mac_10g_top: %0d test(s) FAILED", fail_cnt);
+         $finish;
+     end
+ 
+@@ -370,8 +372,8 @@ module tb_mac_10g_top;
+     //=====================================================================
+     initial begin
+         #1000_000_000; // 1 ms
+-        $display("\n[FAIL] Simulation timeout");
+-        $finish;
++        $display("\n[FAIL] TIMEOUT: Simulation timeout");
++        $fatal(1, "tb_mac_10g_top: TIMEOUT (1ms watchdog)");
+     end
+ 
+ endmodule
+-- 
+2.47.3
+
