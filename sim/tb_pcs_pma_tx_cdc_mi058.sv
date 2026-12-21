@@ -335,6 +335,8 @@ module tb_pcs_pma_tx_cdc_mi058;
             $display("结果: 有 FAIL (RED)");
         end
         $display("======================================================");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_pcs_pma_tx_cdc_mi058: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 
@@ -343,8 +345,8 @@ module tb_pcs_pma_tx_cdc_mi058;
     //=========================================================================
     initial begin
         #(XGMII_CLK_PERIOD * 5000);
-        $display("[TIMEOUT] 仿真超时, 强制结束");
-        $finish;
+        $display("[FAIL] TIMEOUT 仿真超时, 强制结束");
+        $fatal(1, "tb_pcs_pma_tx_cdc_mi058: TIMEOUT (仿真超时)");
     end
 
     //=========================================================================

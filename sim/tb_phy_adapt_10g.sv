@@ -1,3 +1,4 @@
+// OBSOLETE (0013): 未被顶层例化，仅自身 TB 使用；已从回归清单移除，勿新增引用。
 // tb_phy_adapt_10g.sv — WBS-5-B.2 RED phase self-checking TB
 // Tests functional requirements. RED stub (all 0) → expected FAIL.
 // ≥10 TCs covering TX/RX DDR-SDR, control mapping, CDC, reset, handshake

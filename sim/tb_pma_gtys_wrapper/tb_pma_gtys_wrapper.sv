@@ -59,8 +59,8 @@ module tb_pma_gtys_wrapper;
 
     initial begin
         #(CLK_PERIOD * TIMEOUT_CYCLES);
-        $display("TIMEOUT after %0d cycles", TIMEOUT_CYCLES);
-        $finish;
+        $display("[FAIL] TIMEOUT after %0d cycles", TIMEOUT_CYCLES);
+        $fatal(1, "tb_pma_gtys_wrapper: TIMEOUT after %0d cycles", TIMEOUT_CYCLES);
     end
 
     integer fail_tc;
@@ -218,6 +218,8 @@ module tb_pma_gtys_wrapper;
         $display("RESULT: TC=6  PASS=%0d  FAIL=%0d", 6 - fail_tc, fail_tc);
         if (fail_tc == 0) $display("ALL TESTS PASSED");
         else              $display("SOME TESTS FAILED");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_tc != 0) $fatal(1, "tb_pma_gtys_wrapper: %0d test(s) FAILED", fail_tc);
         $finish;
     end
 

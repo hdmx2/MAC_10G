@@ -233,8 +233,9 @@
 
 ### 2.5 统计计数器 (0x400 – 0x5FF)
 
-> **原子读取机制**：向 0x5FC (STATS_SNAPSHOT) 写入任意值触发全部计数器锁存到影子寄存器。
-> 影子寄存器冻结后，软件可分次读取各计数器 Hi/Lo 32-bit 而值不变。
+> **原子读取机制**：向 0x5FC (STATS_SNAPSHOT) 或 0x660 bit0 写入触发全部计数器锁存到影子寄存器。
+> 影子寄存器冻结后，软件可分次读取各计数器 Hi/Lo 32-bit 而值不变（MI-067：任何位于 0x400-0x43F 的读也会重新捕获一次影子，保证单次读取内部一致）。
+> **清零机制（MI-067）**：向 0x660 (STATS_CTRL) 写 bit1 清零全部计数器与溢出标志（PCS 域 + MAC 域），写 bit2 只清溢出标志。
 
 #### 0x400 — RX_BLOCK_CNT_LO (RO-SHADOW)
 
@@ -346,6 +347,41 @@
 | 7 | rx_bytes_ovf | RO | 0 | rx_total_bytes 上溢 |
 | 31:8 | — | — | 0 | Reserved |
 
+> MI-067：溢出标志为**粘滞位**，计数器本身仍按回绕语义累加；软件读到置位后应累加 2^32（或 2^64）基数。清除方式：写 0x660 bit2 (CLEAR_OVF) 或 bit1 (CLEAR_ALL)。
+
+#### 0x440 – 0x470 — MAC 统计寄存器（RO-SNAPSHOT，MI-067 新增）
+
+> 数据源为 xgmii_clk 域的 MAC 计数器（`stats_block_10g` 影子 + RX 丢弃计数），经握手 CDC 一次性搬到 s_axi_aclk 域，读取值来自最近一次快照（周期 65536 个 xgmii_clk ≈ 419 µs，或软件写 0x5FC/0x660 bit0 触发）。
+
+| 地址 | 名称 | 说明 |
+|------|------|------|
+| 0x440 | MAC_TX_FRAME_CNT | TX 帧数 |
+| 0x444 | MAC_TX_BYTE_CNT_LO | TX 字节数 [31:0] |
+| 0x448 | MAC_TX_BYTE_CNT_HI | TX 字节数 [47:32]（高 16 位保留为 0） |
+| 0x44C | MAC_TX_PAUSE_CNT | TX PAUSE 帧数 |
+| 0x450 | MAC_RX_FRAME_CNT | RX 帧数 |
+| 0x454 | MAC_RX_BYTE_CNT_LO | RX 字节数 [31:0] |
+| 0x458 | MAC_RX_BYTE_CNT_HI | RX 字节数 [47:32]（高 16 位保留为 0） |
+| 0x45C | MAC_RX_RUNT_JABBER_CNT | [31:16]=jabber 次数, [15:0]=runt 次数 |
+| 0x460 | MAC_RX_FCS_ERR_CNT | FCS 错误帧数 |
+| 0x464 | MAC_RX_PAUSE_CNT | RX PAUSE 帧数 |
+| 0x468 | MAC_RX_GOOD_CNT | 正常接收帧数 |
+| 0x46C | MAC_STATS_OVF | [10:0]=MAC 计数器溢出(饱和)标志, [11]=RX FIFO 整帧丢弃计数溢出。位定义：0=tx_frame 1=tx_byte 2=tx_pause 3=rx_frame 4=rx_byte 5=rx_runt 6=rx_jabber 7=rx_fcs_err 8=rx_pause 9=rx_good |
+| 0x470 | RX_DROP_CNT | RX FIFO 满导致整帧丢弃的帧数（按帧计，非按拍） |
+
+> MAC 计数器为**饱和**计数（到达最大值后停止自增，不再回绕），溢出即"饱和标志"；RX_DROP_CNT 为回绕计数并配 0x46C[11] 溢出位。两者均由 0x660 bit1 (CLEAR_ALL) 清零。
+
+#### 0x660 — STATS_CTRL (R/W，自清，MI-067 实现)
+
+| Bit | Name | Access | Reset | Description |
+|-----|------|--------|-------|-------------|
+| 0 | SNAPSHOT | W1P | 0 | 触发一次统计快照（MAC 域统计锁存 + 握手搬移；PCS 域影子在读取时自动捕获） |
+| 1 | CLEAR_ALL | W1P | 0 | 清零全部统计计数器与溢出标志（PCS 域 + MAC 域，含 RX_DROP_CNT） |
+| 2 | CLEAR_OVF | W1P | 0 | 只清溢出标志（保留计数值）；MAC 侧饱和标志仅由 CLEAR_ALL 清除 |
+| 31:3 | — | — | 0 | Reserved |
+
+> 该寄存器为**自清**：写入后下一拍产生跨时钟域单比特脉冲，随后寄存器回 0，读回恒为 0（读 0 表示无挂起请求）。跨域方式为 `cdc_pulse_sync`（单比特），不引入多比特 CDC。
+
 ---
 
 ## 3. 访问约束
@@ -357,7 +393,7 @@
 | 只写寄存器读返回零 | 对 WO 寄存器的读操作返回 0 |
 | 保留位读返回零 | 所有保留位读操作返回 0 |
 | 未实现地址 | 未映射地址读返回 0，写操作无效果并返回 OKAY |
-| 影子寄存器 | 0x400-0x5FC 读取的是上次 SNAPSHOT 锁存值，非实时计数器 |
+| 影子寄存器 | 0x400-0x5FC 读取的是上次 SNAPSHOT 锁存值，非实时计数器；0x440-0x470 为 MAC 域快照值（MI-067） |
 
 ---
 
