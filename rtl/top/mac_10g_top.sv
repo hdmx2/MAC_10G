@@ -961,6 +961,9 @@ module mac_10g_top (
     logic [31:0] sec_unlock_data;
     logic        sec_access_denied;
     logic [31:0] sec_status;
+    // MI-068-SEC (P1-06): 显式 re-lock 与解锁窗口续期
+    logic        sec_relock;
+    logic        sec_mgmt_wr;
 
     logic        mdio_wr_denied;
 
@@ -1006,7 +1009,10 @@ module mac_10g_top (
         .boot_locked_i      (boot_locked_o),
         .sec_unlock_wr_o    (sec_unlock_wr),
         .sec_unlock_data_o  (sec_unlock_data),
-        .sec_access_denied_o(sec_access_denied)
+        .sec_access_denied_o(sec_access_denied),
+        // MI-068-SEC (P1-06): 显式 re-lock (0xFF4) / 解锁窗口续期
+        .sec_relock_o       (sec_relock),
+        .sec_mgmt_wr_o      (sec_mgmt_wr)
     );
 
     //=====================================================================
@@ -1519,6 +1525,9 @@ module mac_10g_top (
         .vccaux_alarm_i   (vccaux_alarm_sync),
         .sec_unlock_wr_i  (sec_unlock_wr),
         .sec_unlock_data_i(sec_unlock_data),
+        // MI-068-SEC (P1-06): 显式 re-lock / 管理写活动 (解锁窗口续期)
+        .sec_relock_i     (sec_relock),
+        .sec_mgmt_wr_i    (sec_mgmt_wr),
         .boot_locked_o    (boot_locked_o),
         .boot_fail_o      (boot_fail_o),        // MI-065-SEC
         .pcs_lock_o       (pcs_lock_sec),       // MI-065-SEC: 锁 PCS/PMA
