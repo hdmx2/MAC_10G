@@ -1,9 +1,15 @@
 # MAC_10G CI 基线报告（Baseline）
 
-> 生成时间: 2026-12-21 19:07:36 CST  
-> 仓库状态: `fix/p0-06-quality` @ `aadd23e`  
+> 生成时间: 2026-12-21 19:09:02 CST  
+> 仓库状态: `fix/p0-06-quality` @ `9fef0e3`（本地分支；未推送、未打 tag、未动 `master`）  
+> 基线来源: 提交 `64b02cc7e663c5385253dc5486fcc15072dc49f9` + `remediation-base.patch`（sha256 `2f9d245b…7d8d9557`，树 `ba7ce8f0…`，对应 `f427c77`），在此之上叠加本批整改  
 > 运行环境: Python 3.13.5 / Linux  
 > 生成命令: `python3 ci/run_all.py --write-baseline`
+
+> **追溯勘误（P1-09，2026-12-21）**：本报告上一版本头部写 `trae/agent-fba689a2c6824375 @ 524ad7a`，
+> 该提交在本仓库不存在（`git cat-file -t 524ad7a` 返回 `Not a valid object name`），且统计为旧口径
+> 2618（2539 / 0 / 79）。本次改为“基线提交 + 补丁摘要 + 补丁树”的可复现标识，并在整改后的树上重跑，
+> 实测 **2596（2539 / 0 / 57）**。数值差异 22 项全部来自 DD 章节引用修正，未修改任何判定规则。
 
 本报告只做只读检查，检查过程不修改 `rtl/`、`docs/`。**FAIL 表示门禁未通过，是阻断项，不是可接受的“期望基线”**；本报告用于量化当前仓库卫生、参数一致性与文档追溯的存量问题，并作为整改前后差值的比较基准。
 
@@ -11,7 +17,7 @@
 
 | 检查 | 结果 | 发现数 | 关键统计 |
 |---|---|---|---|
-| repo_hygiene | FAIL | 2539 | allowed_log_exceptions=2, artifacts_ignored_but_tracked=351, artifacts_not_ignored=2115, build_artifacts_tracked=2466, hardcoded_doc_files=35, hardcoded_other_files=0, hardcoded_script_files=38, tracked_files=2791, untracked_artifacts=0 |
+| repo_hygiene | FAIL | 2539 | allowed_log_exceptions=2, artifacts_ignored_but_tracked=351, artifacts_not_ignored=2115, build_artifacts_tracked=2466, hardcoded_doc_files=35, hardcoded_other_files=0, hardcoded_script_files=38, tracked_files=2794, untracked_artifacts=0 |
 | param_consistency | PASS | 0 | params=19, params_failed=0, sources=52, sources_matched=52, sources_missing=0, value_mismatches=0 |
 | doc_traceability | FAIL | 57 | dd_headings=196, dd_refs=186, dd_refs_missing=6, rtl_toe_modules=0, rtm_ids=40, rtm_ids_missing_in_prd=15, toe_claims=36 |
 
@@ -35,7 +41,7 @@
 | hardcoded_doc_files | 35 |
 | hardcoded_other_files | 0 |
 | hardcoded_script_files | 38 |
-| tracked_files | 2791 |
+| tracked_files | 2794 |
 | untracked_artifacts | 0 |
 
 ### 失败类别
