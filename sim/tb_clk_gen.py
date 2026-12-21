@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# OBSOLETE (0015): 仅测死模块 clk_gen（顶层未例化），已从回归清单移除，勿再执行。
 """
 TB: clk_gen — 时钟生成模块 cocotb测试
 """

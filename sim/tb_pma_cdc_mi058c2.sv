@@ -70,6 +70,7 @@ module tb_pma_cdc_mi058c2;
         .tx_userrdy_done   (tx_userrdy_done_raw),
         .rx_userrdy_done   (rx_userrdy_done_raw),
         .block_lock        (block_lock_raw),
+        .restart_i         (1'b0),   // 0011: 软复位输入, TB 不触发
         .tx_reset          (tx_reset),
         .rx_reset          (rx_reset),
         .tx_userrdy        (tx_userrdy),
@@ -249,6 +250,8 @@ module tb_pma_cdc_mi058c2;
         else
             $display("结果: 有 FAIL (RED)");
         $display("============================================");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_pma_cdc_mi058c2: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 

@@ -362,6 +362,8 @@ module tb_mac_10g_top;
             $display("RESULT: %0d TESTS FAILED", fail_cnt);
             $display("GREEN phase integration verification FAILED");
         end
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_mac_10g_top: %0d test(s) FAILED", fail_cnt);
         $finish;
     end
 
@@ -370,8 +372,8 @@ module tb_mac_10g_top;
     //=====================================================================
     initial begin
         #1000_000_000; // 1 ms
-        $display("\n[FAIL] Simulation timeout");
-        $finish;
+        $display("\n[FAIL] TIMEOUT: Simulation timeout");
+        $fatal(1, "tb_mac_10g_top: TIMEOUT (1ms watchdog)");
     end
 
 endmodule

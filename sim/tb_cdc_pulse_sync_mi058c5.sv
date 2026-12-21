@@ -117,6 +117,8 @@ module tb_cdc_pulse_sync_mi058c5;
         $display("========================================");
         if (fail == 0) $display("ALL TESTS PASSED");
         else $display("SOME TESTS FAILED");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail != 0) $fatal(1, "tb_cdc_pulse_sync_mi058c5: %0d test(s) FAILED", fail);
         $finish;
     end
 

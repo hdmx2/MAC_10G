@@ -19,6 +19,8 @@ module wdt_hb_monitor #(
     input  wire [31:0] hb_thresh_i,
     input  wire [ 1:0] ctrl_i,          // [0]=reset_en, [1]=irq_en
     output wire        wdt_timeout_o,
+    // MI-065-SEC: 看门狗复位请求 (ctrl_i[0] 使能), 未收到心跳前保持
+    output wire        wdt_reset_o,
     output wire        hb_warning_o,
     output wire [31:0] hb_count_o
 );
@@ -107,9 +109,29 @@ module wdt_hb_monitor #(
     end
 
     //=========================================================================
+    // MI-065-SEC: 看门狗复位请求
+    //   ctrl_i[0]=reset_en: 超时后产生复位请求, 保持到下一条心跳到达
+    //   ctrl_i[1]=irq_en  : 超时中断使能
+    //   原实现 ctrl_i 悬空未使用, 且只有 wdt_timeout_o 一个引脚, 无法真正复位/门控数据面
+    //=========================================================================
+    wire wdt_reset_en = ctrl_i[0];
+    wire wdt_irq_en   = ctrl_i[1];
+    reg  wdt_reset_req;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            wdt_reset_req <= 1'b0;
+        else if (hb_posedge)
+            wdt_reset_req <= 1'b0;
+        else if (wdt_timeout && wdt_reset_en)
+            wdt_reset_req <= 1'b1;
+    end
+
+    //=========================================================================
     // Output assignments
     //=========================================================================
-    assign wdt_timeout_o = wdt_timeout;
+    assign wdt_timeout_o = wdt_timeout & wdt_irq_en;
+    assign wdt_reset_o   = wdt_reset_req;
     assign hb_warning_o  = hb_warning;
     assign hb_count_o    = hb_count;
 
