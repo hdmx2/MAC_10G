@@ -139,13 +139,15 @@ module tb_reset_sync;
         else
             $display("RESULT: FAIL");
         $display("========================================");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (tc_fail != 0) $fatal(1, "tb_reset_sync: %0d test(s) FAILED", tc_fail);
         $finish;
     end
 
     // 超时保护
     initial begin
         #10000;
-        $display("ERROR: Simulation timeout!");
-        $finish;
+        $display("[FAIL] TIMEOUT: Simulation timeout!");
+        $fatal(1, "tb_reset_sync: TIMEOUT (10us watchdog)");
     end
 endmodule

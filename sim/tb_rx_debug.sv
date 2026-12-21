@@ -26,6 +26,9 @@ module tb_rx_debug;
     // MI-061-B1: rx_engine 新增 PAUSE 检测输出端口 (.* 连接需同名信号)
     wire rx_pause_req_o;
     wire [15:0] rx_pause_quanta_o;
+    // MI-064: rx_engine_10g 的帧长输出端口缺同名 net, .* 连接会报
+    //   "could not find connection for implicit named port 'rx_frame_len_o'"
+    wire [15:0] rx_frame_len_o;
 
     rx_engine_10g #(.DATA_WIDTH(64)) dut (.*);
 
@@ -38,7 +41,7 @@ module tb_rx_debug;
     begin crc64b=crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(crc8b(c,d[7:0]),d[15:8]),d[23:16]),d[31:24]),d[39:32]),d[47:40]),d[55:48]),d[63:56]); end
     endfunction
 
-    integer i,tcnt; reg [31:0] sw_crc;
+    integer i,tcnt,err_cnt; reg [31:0] sw_crc;
     // MI-061-B3 / LL-R-017: negedge 驱动 + FCS beat rxc=0xF0 (lanes4-7=控制)
     task automatic xb(input [63:0] d, input [7:0] c);
     begin @(negedge clk); xgmii_rxd_i=d; xgmii_rxc_i=c; xgmii_rx_valid_i=1; end
@@ -78,10 +81,31 @@ module tb_rx_debug;
         $display("=== Results ===");
         $display("fcs_err=%b frame_err=%b frame_cnt=%0d busy=%b crc_reg=%h",
             rx_fcs_err_o, rx_frame_err_o, rx_frame_cnt_o, rx_busy_o, dbg_crc_reg_o);
+        // P0-03: 本 TB 原为纯调试脚手架 (无自检, 恒 exit 0 → 假 PASS 通道)。
+        //   按最小判定强度补失败出口: 期望帧被收到 (frame_cnt>=1), 且无 fcs/frame 错误。
+        //   判定仍弱 (不检查数据内容), 清单 judge 保持 exit, 此处只保证"红灯可见"。
+        err_cnt = 0;
+        if (rx_frame_cnt_o == 0) begin
+            $display("[FAIL] frame_cnt=0 (帧未被接收)");
+            err_cnt = err_cnt + 1;
+        end
+        if (rx_frame_err_o) begin
+            $display("[FAIL] frame_err asserted");
+            err_cnt = err_cnt + 1;
+        end
+        if (rx_fcs_err_o) begin
+            $display("[FAIL] fcs_err asserted");
+            err_cnt = err_cnt + 1;
+        end
+        $display("=== Summary: %0d FAIL ===", err_cnt);
+        if (err_cnt != 0) $fatal(1, "tb_rx_debug: %0d check(s) FAILED", err_cnt);
+        $display("RESULT: PASS");
         $finish;
     end
 
-    initial begin tcnt=0; repeat(5000) begin @(posedge clk); tcnt=tcnt+1; end $display("TIMEOUT"); $finish; end
+    initial begin tcnt=0; repeat(5000) begin @(posedge clk); tcnt=tcnt+1; end
+        $display("[FAIL] TIMEOUT after %0d cycles", tcnt);
+        $fatal(1, "tb_rx_debug: TIMEOUT after %0d cycles", tcnt); end
 
     // Monitor
     always @(posedge clk) begin

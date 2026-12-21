@@ -62,6 +62,7 @@ module tb_stats_cdc_bridge_mi058c5;
     );
 
     // 模拟 stats_collector 响应: 收到 capture → 1 周期后返回数据 + valid
+    // MI-067: 地址按 12-bit 全地址译码 (原只比较 [5:0], 0x400/0x500/0x5F0 会被折叠)
     always @(posedge pcs_clk or negedge rst_n) begin
         if (!rst_n) begin
             stats_rd_data  <= 32'h0;
@@ -69,11 +70,12 @@ module tb_stats_cdc_bridge_mi058c5;
         end else begin
             stats_rd_valid <= 1'b0;
             if (stats_capture) begin
-                // 模拟影子寄存器: 根据 addr 返回不同数据
-                case (stats_addr[5:0])
-                    6'h00: stats_rd_data <= 32'hDEAD_BEEF;
-                    6'h08: stats_rd_data <= 32'h1234_5678;
-                    6'h10: stats_rd_data <= 32'hAAAA_BBBB;
+                // 模拟影子寄存器: 根据 12-bit 地址返回不同数据
+                case (stats_addr[11:0])
+                    12'h400: stats_rd_data <= 32'hDEAD_BEEF;
+                    12'h408: stats_rd_data <= 32'h1234_5678;
+                    12'h410: stats_rd_data <= 32'hAAAA_BBBB;
+                    12'h5F0: stats_rd_data <= 32'h0000_00A5;  // 溢出状态
                     default: stats_rd_data <= 32'h0000_0000;
                 endcase
                 stats_rd_valid <= 1'b1;
@@ -96,10 +98,10 @@ module tb_stats_cdc_bridge_mi058c5;
         @(posedge rst_n);
         #(AXI_CLK_PERIOD*3);
 
-        // === TC1: 读 0x00 → 返回 0xDEAD_BEEF ===
-        $display("\n=== TC1: 读 0x00 → 0xDEAD_BEEF ===");
+        // === TC1: 读 0x400 → 返回 0xDEAD_BEEF ===
+        $display("\n=== TC1: 读 0x400 → 0xDEAD_BEEF ===");
         @(posedge s_axi_aclk);
-        rd_addr = 32'h0000_0000;
+        rd_addr = 32'h0000_0400;
         rd_req  = 1;
         // 等待 ack
         wait(rd_ack);
@@ -109,10 +111,10 @@ module tb_stats_cdc_bridge_mi058c5;
         #(AXI_CLK_PERIOD*3);
         check(rd_ack == 1'b0, "TC1: ack 复位");
 
-        // === TC2: 读 0x08 → 返回 0x1234_5678 ===
-        $display("\n=== TC2: 读 0x08 → 0x1234_5678 ===");
+        // === TC2: 读 0x408 → 返回 0x1234_5678 ===
+        $display("\n=== TC2: 读 0x408 → 0x1234_5678 ===");
         @(posedge s_axi_aclk);
-        rd_addr = 32'h0000_0008;
+        rd_addr = 32'h0000_0408;
         rd_req  = 1;
         wait(rd_ack);
         @(posedge s_axi_aclk);
@@ -123,7 +125,7 @@ module tb_stats_cdc_bridge_mi058c5;
         // === TC3: 连续两次读 ===
         $display("\n=== TC3: 连续两次读 ===");
         @(posedge s_axi_aclk);
-        rd_addr = 32'h0000_0000;
+        rd_addr = 32'h0000_0400;
         rd_req  = 1;
         wait(rd_ack);
         @(posedge s_axi_aclk);
@@ -131,11 +133,22 @@ module tb_stats_cdc_bridge_mi058c5;
         rd_req = 0;
         #(AXI_CLK_PERIOD*2);
         @(posedge s_axi_aclk);
-        rd_addr = 32'h0000_0010;
+        rd_addr = 32'h0000_0410;
         rd_req  = 1;
         wait(rd_ack);
         @(posedge s_axi_aclk);
         check(rd_data == 32'hAAAA_BBBB, "TC3b: 第二次读 = 0xAAAA_BBBB");
+        rd_req = 0;
+        #(AXI_CLK_PERIOD*3);
+
+        // === TC6: 12-bit 全地址 (0x5F0 与 0x430 不再折叠) ===
+        $display("\n=== TC6: 12-bit 全地址 0x5F0 ===");
+        @(posedge s_axi_aclk);
+        rd_addr = 32'h0000_05F0;
+        rd_req  = 1;
+        wait(rd_ack);
+        @(posedge s_axi_aclk);
+        check(rd_data == 32'h0000_00A5, "TC6: 0x5F0 读回溢出状态");
         rd_req = 0;
         #(AXI_CLK_PERIOD*3);
 
@@ -156,15 +169,18 @@ module tb_stats_cdc_bridge_mi058c5;
         $display("stats_cdc_bridge TB: PASS=%0d FAIL=%0d", pass, fail);
         $display("========================================");
         if (fail == 0) $display("ALL TESTS PASSED");
-        else $display("SOME TESTS FAILED");
+        else begin
+            $display("SOME TESTS FAILED");
+            $fatal(1, "stats_cdc_bridge TB: %0d failure(s)", fail);
+        end
         $finish;
     end
 
     // 超时保护
     initial begin
         #(AXI_CLK_PERIOD*500);
-        $display("TIMEOUT");
-        $finish;
+        $display("[FAIL] TIMEOUT");
+        $fatal(1, "tb_stats_cdc_bridge_mi058c5: TIMEOUT");
     end
 
 endmodule

@@ -1,0 +1,1344 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-20",
+  "generator": "MI-064 full-case regression inventory",
+  "repo": "MAC_10G",
+  "baseline": {
+    "commit": "64b02cc",
+    "patch_stack": "0001-0017",
+    "ci_baseline_findings": 2618
+  },
+  "toolchain": {
+    "simulator": "Vivado 2020.2 XSim (xvlog/xelab/xsim)",
+    "vivado_home_env": "XILINX_VIVADO",
+    "vivado_home_default": "C:/Xilinx/Vivado/2020.2",
+    "defines": [
+      "XSIM",
+      "BEHAVIORAL"
+    ],
+    "elab_libraries": [
+      "xil_defaultlib",
+      "unisims",
+      "unimacro",
+      "secureip"
+    ],
+    "elab_timescale": "1ns/1ps",
+    "log_encoding": "utf-8"
+  },
+  "compile": {
+    "package_first": "rtl/mac/mac_10g_pkg.sv",
+    "rtl_dirs": [
+      "rtl/mac",
+      "rtl/cdc",
+      "rtl/interface",
+      "rtl/pcs",
+      "rtl/pma",
+      "rtl/mgmt",
+      "rtl/top"
+    ],
+    "exclude_from_rtl": [
+      "mac_10g_pkg.sv"
+    ],
+    "extra_sources": [
+      "$VIVADO_HOME/data/verilog/src/unisims/IOBUF.v",
+      "$VIVADO_HOME/data/verilog/src/glbl.v"
+    ]
+  },
+  "defaults": {
+    "timeout_sec": 600,
+    "judge": "strict"
+  },
+  "status_legend": {
+    "active": "默认执行 (xsim)",
+    "optional": "默认跳过, 加 -IncludeOptional 执行",
+    "excluded": "不执行, 附带 exclude_code 与原因"
+  },
+  "cases": [
+    {
+      "id": "FC-001",
+      "name": "tb_tx_engine_10g",
+      "top": "tb_tx_engine_10g",
+      "file": "sim/tb_tx_engine_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "tx_engine_10g"
+      ],
+      "notes": "TX 引擎: 帧长/背压/尾拍/FCS 选项"
+    },
+    {
+      "id": "FC-002",
+      "name": "tb_rx_engine_10g",
+      "top": "tb_rx_engine_10g",
+      "file": "sim/tb_rx_engine_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "rx_engine_10g"
+      ],
+      "notes": "RX 引擎: 基本收帧与错误帧"
+    },
+    {
+      "id": "FC-003",
+      "name": "tb_rx_boundary_mi047d",
+      "top": "tb_rx_boundary_mi047d",
+      "file": "sim/tb_rx_boundary_mi047d.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "rx_engine_10g"
+      ],
+      "notes": "RX 边界: 短帧/巨帧/空尾拍"
+    },
+    {
+      "id": "FC-004",
+      "name": "tb_rx_debug",
+      "top": "tb_rx_debug",
+      "file": "sim/tb_rx_debug.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "exit",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "rx_engine_10g"
+      ],
+      "notes": "诊断用 TB: 仅打印波形与 CRC 参考值, 无断言 → 判定强度弱(exit-code)"
+    },
+    {
+      "id": "FC-005",
+      "name": "tb_addr_filter_10g",
+      "top": "tb_addr_filter_10g",
+      "file": "sim/tb_addr_filter_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "addr_filter_10g"
+      ],
+      "notes": "地址过滤: 单播/组播/广播/混杂"
+    },
+    {
+      "id": "FC-006",
+      "name": "tb_crc32_gen_10g",
+      "top": "tb_crc32_gen_10g",
+      "file": "sim/tb_crc32_gen_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "crc32_gen_10g"
+      ],
+      "notes": "CRC32 生成器 vs 软件参考模型"
+    },
+    {
+      "id": "FC-007",
+      "name": "tb_crc32_chk_10g",
+      "top": "tb_crc32_chk_10g",
+      "file": "sim/tb_crc32_chk_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "crc32_chk_10g"
+      ],
+      "notes": "CRC32 校验器 + 残差魔数"
+    },
+    {
+      "id": "FC-008",
+      "name": "tb_flow_ctrl_10g",
+      "top": "tb_flow_ctrl_10g",
+      "file": "sim/tb_flow_ctrl_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 90,
+      "needs_glbl": false,
+      "dut": [
+        "flow_ctrl_10g"
+      ],
+      "notes": "PAUSE 帧生成/解析与暂停定时器"
+    },
+    {
+      "id": "FC-009",
+      "name": "tb_stats_block_10g",
+      "top": "tb_stats_block_10g",
+      "file": "sim/tb_stats_block_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 90,
+      "needs_glbl": false,
+      "dut": [
+        "stats_block_10g"
+      ],
+      "notes": "MAC 统计计数/清零/溢出"
+    },
+    {
+      "id": "FC-010",
+      "name": "tb_vlan_tag_10g",
+      "top": "tb_vlan_tag_10g",
+      "file": "sim/tb_vlan_tag_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "vlan_tag_10g"
+      ],
+      "notes": "VLAN 插入/剥离 (0016/0017 新特性)"
+    },
+    {
+      "id": "FC-011",
+      "name": "tb_mac_10g",
+      "top": "tb_mac_10g",
+      "file": "sim/tb_mac_10g.sv",
+      "category": "mac",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "mac_core_10g"
+      ],
+      "notes": "MAC 核全功能回归 (含 VLAN 事件输出)"
+    },
+    {
+      "id": "FC-012",
+      "name": "tb_reset_sync",
+      "top": "tb_reset_sync",
+      "file": "sim/tb_reset_sync.sv",
+      "category": "cdc",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "reset_sync"
+      ],
+      "notes": "复位同步器"
+    },
+    {
+      "id": "FC-013",
+      "name": "tb_cdc_pulse_sync_mi058c5",
+      "top": "tb_cdc_pulse_sync_mi058c5",
+      "file": "sim/tb_cdc_pulse_sync_mi058c5.sv",
+      "category": "cdc",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_pulse_sync"
+      ],
+      "notes": "脉冲同步器: 窄脉冲不丢失"
+    },
+    {
+      "id": "FC-014",
+      "name": "tb_cdc_handshake_sync",
+      "top": "tb_cdc_handshake_sync",
+      "file": "sim/tb_cdc_handshake_sync.sv",
+      "category": "cdc",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_handshake_sync"
+      ],
+      "notes": "四相握手 CDC (0014 ack 保持修复)"
+    },
+    {
+      "id": "FC-015",
+      "name": "tb_cdc_async_fifo_mi054",
+      "top": "tb_cdc_async_fifo_mi054",
+      "file": "sim/tb_cdc_async_fifo_mi054.sv",
+      "category": "cdc",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_async_fifo"
+      ],
+      "notes": "异步 FIFO: 回绕/满空/数据完整性"
+    },
+    {
+      "id": "FC-016",
+      "name": "tb_pcs_pma_tx_cdc_mi058",
+      "top": "tb_pcs_pma_tx_cdc_mi058",
+      "file": "sim/tb_pcs_pma_tx_cdc_mi058.sv",
+      "category": "cdc",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_async_fifo"
+      ],
+      "notes": "PCS/PMA TX 侧 CDC FIFO"
+    },
+    {
+      "id": "FC-017",
+      "name": "tb_stats_cdc_bridge_mi058c5",
+      "top": "tb_stats_cdc_bridge_mi058c5",
+      "file": "sim/tb_stats_cdc_bridge_mi058c5.sv",
+      "category": "cdc",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "stats_cdc_bridge"
+      ],
+      "notes": "统计快照 CDC 桥"
+    },
+    {
+      "id": "FC-018",
+      "name": "tb_pcs_scrambler",
+      "top": "tb_pcs_scrambler",
+      "file": "sim/tb_pcs_scrambler.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_scrambler"
+      ],
+      "notes": "64B/66B 加扰器 (含 SVA)"
+    },
+    {
+      "id": "FC-019",
+      "name": "tb_pcs_descrambler",
+      "top": "tb_pcs_descrambler",
+      "file": "sim/tb_pcs_descrambler.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_descrambler"
+      ],
+      "notes": "64B/66B 解扰器"
+    },
+    {
+      "id": "FC-020",
+      "name": "tb_pcs_64b66b_enc",
+      "top": "tb_pcs_64b66b_enc",
+      "file": "sim/tb_pcs_64b66b_enc.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_64b66b_enc"
+      ],
+      "notes": "64B/66B 编码 (块类型/同步头)"
+    },
+    {
+      "id": "FC-021",
+      "name": "tb_pcs_64b66b_dec",
+      "top": "tb_pcs_64b66b_dec",
+      "file": "sim/tb_pcs_64b66b_dec.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_64b66b_dec"
+      ],
+      "notes": "64B/66B 解码"
+    },
+    {
+      "id": "FC-022",
+      "name": "tb_pcs_block_sync",
+      "top": "tb_pcs_block_sync",
+      "file": "sim/tb_pcs_block_sync.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_block_sync"
+      ],
+      "notes": "块同步状态机"
+    },
+    {
+      "id": "FC-023",
+      "name": "tb_pcs_block_sync_mi058c6",
+      "top": "tb_pcs_block_sync_mi058c6",
+      "file": "sim/tb_pcs_block_sync_mi058c6.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_block_sync"
+      ],
+      "notes": "块同步 MI-058-C6 加固场景"
+    },
+    {
+      "id": "FC-024",
+      "name": "tb_pcs_gearbox",
+      "top": "tb_pcs_gearbox",
+      "file": "sim/tb_pcs_gearbox.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_gearbox"
+      ],
+      "notes": "Gearbox 位宽转换 (含溢出)"
+    },
+    {
+      "id": "FC-025",
+      "name": "pcs_gearbox_tb",
+      "top": "pcs_gearbox_tb",
+      "file": "sim/pcs_gearbox_tb/pcs_gearbox_tb.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_gearbox"
+      ],
+      "notes": "Gearbox 目录版 TB (与 tb_pcs_gearbox 场景重叠)"
+    },
+    {
+      "id": "FC-026",
+      "name": "tb_pcs_ber_monitor",
+      "top": "tb_pcs_ber_monitor",
+      "file": "sim/tb_pcs_ber_monitor.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_ber_monitor"
+      ],
+      "notes": "BER 监视器 (顶层单元版)"
+    },
+    {
+      "id": "FC-027",
+      "name": "pcs_ber_monitor_tb",
+      "top": "pcs_ber_monitor_tb",
+      "file": "sim/pcs_ber_monitor_tb/pcs_ber_monitor_tb.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_ber_monitor"
+      ],
+      "notes": "BER 监视器目录版 (含超时看护)"
+    },
+    {
+      "id": "FC-028",
+      "name": "tb_pcs_rx_elastic_buffer",
+      "top": "tb_pcs_rx_elastic_buffer",
+      "file": "sim/tb_pcs_rx_elastic_buffer.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_rx_elastic_buffer"
+      ],
+      "notes": "弹性缓冲 (顶层单元版)"
+    },
+    {
+      "id": "FC-029",
+      "name": "pcs_rx_elastic_buffer_tb",
+      "top": "pcs_rx_elastic_buffer_tb",
+      "file": "sim/pcs_rx_elastic_buffer_tb/pcs_rx_elastic_buffer_tb.sv",
+      "category": "pcs",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_rx_elastic_buffer"
+      ],
+      "notes": "弹性缓冲目录版 (含超时看护)"
+    },
+    {
+      "id": "FC-030",
+      "name": "tb_pcs_pma_wrapper",
+      "top": "tb_pcs_pma_wrapper",
+      "file": "sim/tb_pcs_pma_wrapper.sv",
+      "category": "pcs-pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_pma_wrapper"
+      ],
+      "notes": "PCS/PMA 包装层 (顶层单元版)"
+    },
+    {
+      "id": "FC-031",
+      "name": "pcs_pma_wrapper_tb",
+      "top": "pcs_pma_wrapper_tb",
+      "file": "sim/pcs_pma_wrapper_tb/pcs_pma_wrapper_tb.sv",
+      "category": "pcs-pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": true,
+      "dut": [
+        "pcs_pma_wrapper"
+      ],
+      "notes": "PCS/PMA 包装层目录版 (secureip)"
+    },
+    {
+      "id": "FC-032",
+      "name": "tb_pma_qpll_wrapper",
+      "top": "tb_pma_qpll_wrapper",
+      "file": "sim/tb_pma_qpll_wrapper.sv",
+      "category": "pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "pma_qpll_wrapper"
+      ],
+      "notes": "QPLL0 行为模型 (TB 内自带 IBUFDS_GTE4/GTHE4_COMMON 占位模型)"
+    },
+    {
+      "id": "FC-033",
+      "name": "tb_pma_gtys_wrapper",
+      "top": "tb_pma_gtys_wrapper",
+      "file": "sim/tb_pma_gtys_wrapper/tb_pma_gtys_wrapper.sv",
+      "category": "pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "pma_gtys_wrapper"
+      ],
+      "notes": "GTY 包装层 (BEHAVIORAL 行为模型)"
+    },
+    {
+      "id": "FC-034",
+      "name": "tb_pma_reset_controller",
+      "top": "tb_pma_reset_controller",
+      "file": "sim/tb_pma_reset_controller/tb_pma_reset_controller.sv",
+      "category": "pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "pma_reset_controller"
+      ],
+      "notes": "GT 复位控制器状态机"
+    },
+    {
+      "id": "FC-035",
+      "name": "tb_pma_cdc_mi058c2",
+      "top": "tb_pma_cdc_mi058c2",
+      "file": "sim/tb_pma_cdc_mi058c2.sv",
+      "category": "pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "pma_reset_controller"
+      ],
+      "notes": "PMA 复位 CDC"
+    },
+    {
+      "id": "FC-036",
+      "name": "tb_pma_link_monitor",
+      "top": "tb_pma_link_monitor",
+      "file": "sim/tb_pma_link_monitor/tb_pma_link_monitor.sv",
+      "category": "pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 90,
+      "needs_glbl": false,
+      "dut": [
+        "pma_link_monitor"
+      ],
+      "notes": "链路监视/去抖"
+    },
+    {
+      "id": "FC-037",
+      "name": "tb_pma_loopback_mux",
+      "top": "tb_pma_loopback_mux",
+      "file": "sim/tb_pma_loopback_mux/tb_pma_loopback_mux.sv",
+      "category": "pma",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 90,
+      "needs_glbl": false,
+      "dut": [
+        "pma_loopback_mux"
+      ],
+      "notes": "环回选择 (near/far/none)"
+    },
+    {
+      "id": "FC-038",
+      "name": "tb_csr_reg_map",
+      "top": "tb_csr_reg_map",
+      "file": "sim/tb_mgmt/tb_csr_reg_map.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 90,
+      "needs_glbl": false,
+      "dut": [
+        "csr_reg_map"
+      ],
+      "notes": "CSR 寄存器映射 + SVA"
+    },
+    {
+      "id": "FC-039",
+      "name": "tb_intr_ctrl",
+      "top": "tb_intr_ctrl",
+      "file": "sim/tb_mgmt/tb_intr_ctrl.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "intr_ctrl"
+      ],
+      "notes": "中断控制"
+    },
+    {
+      "id": "FC-040",
+      "name": "tb_mdio_master_45",
+      "top": "tb_mdio_master_45",
+      "file": "sim/tb_mgmt/tb_mdio_master_45.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "mdio_master_45"
+      ],
+      "notes": "MDIO Clause45 主机"
+    },
+    {
+      "id": "FC-041",
+      "name": "tb_stats_collector",
+      "top": "tb_stats_collector",
+      "file": "sim/tb_mgmt/tb_stats_collector.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "stats_collector"
+      ],
+      "notes": "统计收集器"
+    },
+    {
+      "id": "FC-042",
+      "name": "tb_clk_gate_ctrl_mi050",
+      "top": "tb_clk_gate_ctrl_mi050",
+      "file": "sim/tb_clk_gate_ctrl_mi050.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "clk_gate_ctrl"
+      ],
+      "notes": "时钟门控"
+    },
+    {
+      "id": "FC-043",
+      "name": "tb_clock_monitor_mi062",
+      "top": "tb_clock_monitor_mi062",
+      "file": "sim/tb_clock_monitor_mi062.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "clock_monitor"
+      ],
+      "notes": "时钟监视 (MI-062)"
+    },
+    {
+      "id": "FC-044",
+      "name": "tb_thermal_protect_mi062",
+      "top": "tb_thermal_protect_mi062",
+      "file": "sim/tb_thermal_protect_mi062.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "thermal_protect"
+      ],
+      "notes": "过温保护 (MI-062)"
+    },
+    {
+      "id": "FC-045",
+      "name": "tb_wdt_hb_monitor_mi062",
+      "top": "tb_wdt_hb_monitor_mi062",
+      "file": "sim/tb_wdt_hb_monitor_mi062.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "wdt_hb_monitor"
+      ],
+      "notes": "看门狗/心跳 (MI-062)"
+    },
+    {
+      "id": "FC-046",
+      "name": "tb_sec_boot_protect_mi062",
+      "top": "tb_sec_boot_protect_mi062",
+      "file": "sim/tb_sec_boot_protect_mi062.sv",
+      "category": "mgmt",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "sec_boot_protect"
+      ],
+      "notes": "安全启动保护 (MI-062)"
+    },
+    {
+      "id": "FC-047",
+      "name": "tb_axi_lite_mi056",
+      "top": "tb_axi_lite_mi056",
+      "file": "sim/tb_axi_lite_mi056.sv",
+      "category": "interface",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 90,
+      "needs_glbl": false,
+      "dut": [
+        "axi_lite_if"
+      ],
+      "notes": "AXI4-Lite 从接口"
+    },
+    {
+      "id": "FC-048",
+      "name": "tb_mac_pcs_loopback",
+      "top": "tb_mac_pcs_loopback",
+      "file": "sim/tb_mac_pcs_loopback.sv",
+      "category": "integration",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "mac_core_10g",
+        "pcs_pma_wrapper"
+      ],
+      "notes": "MAC↔PCS 回环 (0013 新增)"
+    },
+    {
+      "id": "FC-049",
+      "name": "tb_mac_10g_fullchain",
+      "top": "tb_mac_10g_fullchain",
+      "file": "sim/tb_fullchain/tb_mac_10g_fullchain.sv",
+      "category": "integration",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_64b66b_enc",
+        "pcs_64b66b_dec",
+        "pcs_block_sync",
+        "pma_gtys_wrapper",
+        "pma_link_monitor"
+      ],
+      "notes": "PCS/PMA 全链路"
+    },
+    {
+      "id": "FC-050",
+      "name": "tb_mac_10g_top_integ",
+      "top": "tb_mac_10g_top_integ",
+      "file": "sim/tb_mac_10g_top_integ.sv",
+      "category": "integration",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 900,
+      "est_sec": 240,
+      "needs_glbl": true,
+      "dut": [
+        "mac_10g_top"
+      ],
+      "notes": "顶层集成 (SC-1.. 数据通路 + VLAN 回读), 需 glbl (IOBUF)"
+    },
+    {
+      "id": "FC-051",
+      "name": "tb_mac_10g_top",
+      "top": "tb_mac_10g_top",
+      "file": "tb/tb_mac_10g_top.sv",
+      "category": "integration",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": true,
+      "dut": [
+        "mac_10g_top"
+      ],
+      "notes": "顶层 TC1-TC4 (复位/时钟/AXI 读写), ps1 遗漏补入, 需 glbl (IOBUF)"
+    },
+    {
+      "id": "FC-052",
+      "name": "tb_min",
+      "top": "tb_min",
+      "file": "sim/tb_min.sv",
+      "category": "smoke",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "exit",
+      "timeout_sec": 120,
+      "est_sec": 30,
+      "needs_glbl": false,
+      "dut": [],
+      "notes": "最小连通性冒烟 (无自检, 仅验证 xvlog/xelab/xsim 链路)"
+    },
+    {
+      "id": "FC-053",
+      "name": "tb_clock_monitor_legacy",
+      "top": "clock_monitor_tb",
+      "file": "tb/clock_monitor_tb/clock_monitor_tb.sv",
+      "category": "mgmt",
+      "status": "optional",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "clock_monitor"
+      ],
+      "reason": "tb/ 下 WBS 早期副本, 与 sim/tb_clock_monitor_mi062.sv 覆盖同一模块且判定较弱(无 RESULT 行); 默认不跑"
+    },
+    {
+      "id": "FC-054",
+      "name": "tb_thermal_protect_legacy",
+      "top": "thermal_protect_tb",
+      "file": "tb/thermal_protect_tb/thermal_protect_tb.sv",
+      "category": "mgmt",
+      "status": "optional",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "thermal_protect"
+      ],
+      "reason": "tb/ 下 WBS-5-C.2 RED 阶段副本, 与 sim/tb_thermal_protect_mi062.sv 重复; 默认不跑"
+    },
+    {
+      "id": "FC-055",
+      "name": "tb_wdt_hb_monitor_legacy",
+      "top": "wdt_hb_monitor_tb",
+      "file": "tb/wdt_hb_monitor_tb/wdt_hb_monitor_tb.sv",
+      "category": "mgmt",
+      "status": "optional",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 300,
+      "est_sec": 60,
+      "needs_glbl": false,
+      "dut": [
+        "wdt_hb_monitor"
+      ],
+      "reason": "tb/ 下早期副本, 与 sim/tb_wdt_hb_monitor_mi062.sv 重复; 默认不跑"
+    },
+    {
+      "id": "FC-056",
+      "name": "tb_phy_adapt_10g",
+      "top": "tb_phy_adapt_10g",
+      "file": "sim/tb_phy_adapt_10g.sv",
+      "category": "mac",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "phy_adapt_10g"
+      ],
+      "exclude_code": "deprecated-rca-dead-module",
+      "reason": "RTL 死模块: rtl/pcs/phy_adapt_10g.sv 未被顶层例化 (mac_10g_top.sv:710 明确排除 32b DDR ↔ 64b SDR 位宽不匹配); ps1 自 0013 起已移出"
+    },
+    {
+      "id": "FC-057",
+      "name": "phy_adapt_10g_tb",
+      "top": "phy_adapt_10g_tb",
+      "file": "sim/phy_adapt_10g_tb/phy_adapt_10g_tb.sv",
+      "category": "mac",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "phy_adapt_10g"
+      ],
+      "exclude_code": "deprecated-rca-dead-module",
+      "reason": "同上: 死模块 phy_adapt_10g 的 TB, ps1 自 0013 起已移出"
+    },
+    {
+      "id": "FC-058",
+      "name": "tb_pcs_csr_if",
+      "top": "tb_pcs_csr_if",
+      "file": "sim/tb_mgmt/tb_pcs_csr_if.sv",
+      "category": "mgmt",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_csr_if"
+      ],
+      "exclude_code": "deprecated-rca-dead-module",
+      "reason": "RTL 死模块: rtl/mgmt/pcs_csr_if.sv 在 rtl/ 内无任何例化 (grep 无命中); ps1 自 0015 起已移出"
+    },
+    {
+      "id": "FC-059",
+      "name": "pcs_gearbox_tb_min",
+      "top": "pcs_gearbox_tb_min",
+      "file": "sim/pcs_gearbox_tb/pcs_gearbox_tb_min.sv",
+      "category": "pcs",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "pcs_gearbox"
+      ],
+      "exclude_code": "deprecated-helper",
+      "reason": "_min 辅助桩 (42 行), 无判定; ps1 以 _min$ 规则排除, 正体为 pcs_gearbox_tb"
+    },
+    {
+      "id": "FC-060",
+      "name": "dbg_vlan",
+      "top": "dbg_vlan",
+      "file": "sim/mi061_work/dbg_vlan.sv",
+      "category": "mac",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "vlan_tag_10g"
+      ],
+      "exclude_code": "deprecated-scratch-stale-ports",
+      "reason": "MI-061 调试草稿 (scratch): 0016 VLAN 改造后端口名 (insert_en_i/strip_en_i/s_tdata…) 已不存在, pyslang 报 21 处 implicit named port 错误; 不在 ps1 清单"
+    },
+    {
+      "id": "FC-061",
+      "name": "dbg_vlan2",
+      "top": "dbg_vlan2",
+      "file": "sim/mi061_work/dbg_vlan2.sv",
+      "category": "mac",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "vlan_tag_10g"
+      ],
+      "exclude_code": "deprecated-scratch-stale-ports",
+      "reason": "同上 (dbg_vlan 的第二版草稿), 21 处端口错误"
+    },
+    {
+      "id": "FC-062",
+      "name": "mac_10g_top_tb",
+      "top": "mac_10g_top_tb",
+      "file": "tb/mac_10g_top_tb/mac_10g_top_tb.sv",
+      "category": "integration",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "mac_10g_top"
+      ],
+      "exclude_code": "deprecated-stale-ports",
+      "reason": "tb/ 早期顶层 TB, 端口表已过时: gt_refclk/gty_tx_data_o/gty_tx_charisk_o/gty_rx_data_i/gty_rx_charisk_i 在当前 mac_10g_top 中不存在 (pyslang 5 处 PortDoesNotExist), 无法编译; 由 sim/tb_mac_10g_top_integ.sv 取代"
+    },
+    {
+      "id": "FC-063",
+      "name": "tb_min_legacy",
+      "top": "tb_min",
+      "file": "tb/tb_min.sv",
+      "category": "smoke",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [],
+      "exclude_code": "deprecated-stale-ports",
+      "reason": "tb/ 早期冒烟 TB, 对 mac_10g_top 使用位置式/缺端口连接, pyslang 报 25 处端口缺失, 无法编译; sim/tb_min.sv 已修复版取代"
+    },
+    {
+      "id": "FC-064",
+      "name": "run_xsim_tdd",
+      "top": "",
+      "file": "sim/run_xsim_tdd.py",
+      "category": "tooling",
+      "status": "excluded",
+      "runner": "none",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [],
+      "exclude_code": "deprecated-tooling",
+      "reason": "0013 已标记 DEPRECATED: TB_WRAPPERS 引用的 10 个 *_wrap.sv 全部缺失, 顶层源文件清单缺 rtl/mac|pcs|pma|mgmt, 包路径指向不存在的 rtl/top/; 回归入口统一为 run_regression_mi059b.ps1 / run_all_cases.ps1"
+    },
+    {
+      "id": "FC-065",
+      "name": "tb_cdc_sync_2ff_cocotb",
+      "top": "",
+      "file": "sim/tb_cdc_sync_2ff.py",
+      "category": "cdc",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_sync_2ff"
+      ],
+      "tests": 5,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-066",
+      "name": "tb_cdc_async_fifo_cocotb",
+      "top": "",
+      "file": "sim/tb_cdc_async_fifo.py",
+      "category": "cdc",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_async_fifo"
+      ],
+      "tests": 7,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-067",
+      "name": "tb_cdc_handshake_sync_cocotb",
+      "top": "",
+      "file": "sim/tb_cdc_handshake_sync.py",
+      "category": "cdc",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_handshake_sync"
+      ],
+      "tests": 4,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-068",
+      "name": "tb_reset_sync_cocotb",
+      "top": "",
+      "file": "sim/tb_reset_sync.py",
+      "category": "cdc",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "reset_sync"
+      ],
+      "tests": 2,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-069",
+      "name": "tb_clk_gen_cocotb",
+      "top": "",
+      "file": "sim/tb_clk_gen.py",
+      "category": "cdc",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "clk_gen"
+      ],
+      "tests": 2,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-070",
+      "name": "tb_axi_lite_if_cocotb",
+      "top": "",
+      "file": "sim/tb_axi_lite_if.py",
+      "category": "interface",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "axi_lite_if"
+      ],
+      "tests": 2,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-071",
+      "name": "tb_axis_if_rx_cocotb",
+      "top": "",
+      "file": "sim/tb_axis_if_rx.py",
+      "category": "interface",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "axis_if_rx"
+      ],
+      "tests": 3,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-072",
+      "name": "tb_axis_if_tx_cocotb",
+      "top": "",
+      "file": "sim/tb_axis_if_tx.py",
+      "category": "interface",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "axis_if_tx"
+      ],
+      "tests": 2,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-073",
+      "name": "tb_xgmii_if_cocotb",
+      "top": "",
+      "file": "sim/tb_xgmii_if.py",
+      "category": "interface",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "xgmii_if"
+      ],
+      "tests": 3,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-074",
+      "name": "tb_mac_10g_top_cocotb",
+      "top": "",
+      "file": "sim/tb_mac_10g_top.py",
+      "category": "integration",
+      "status": "excluded",
+      "runner": "cocotb",
+      "judge": "none",
+      "timeout_sec": 0,
+      "est_sec": 0,
+      "needs_glbl": false,
+      "dut": [
+        "mac_10g_top"
+      ],
+      "tests": 2,
+      "exclude_code": "unsupported-cocotb",
+      "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    }
+  ]
+}

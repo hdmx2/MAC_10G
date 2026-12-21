@@ -6,9 +6,48 @@
 
 package mac_10g_pkg;
 
-    // IEEE 802.3 CRC32 polynomial and init
-    localparam logic [31:0] CRC32_POLY = 32'h04C11DB7;
+    // IEEE 802.3 CRC32 polynomial and init (reflected form)
+    //   反射 CRC-32: 0xEDB88320 = bit-reverse(0x04C11DB7)
+    //   以太网 FCS 使用 LSB-first 反射算法, 输出取反后按小端序发送
+    localparam logic [31:0] CRC32_POLY = 32'hEDB88320;
     localparam logic [31:0] CRC32_INIT = 32'hFFFFFFFF;
+
+    //=========================================================================
+    // 0015: 数据面公共常量 — 单一来源 (原分散在 top/rx_engine/crc32_chk)
+    //   数值与既有实现保持一致, 不得在此处改变语义
+    //=========================================================================
+    localparam int XGMII_DATA_W      = 64;     // XGMII 数据位宽 (8 字节)
+    localparam int XGMII_CTRL_W      = 8;      // XGMII 控制位宽 (1 bit/lane)
+    localparam int TX_CDC_FIFO_DEPTH = 8192;   // MAC→PCS TX CDC 深度 (73bit 条目)
+    localparam int RX_CDC_FIFO_DEPTH = 16384;  // PCS→MAC RX CDC 深度 (73bit 条目)
+
+    //=========================================================================
+    // XGMII 控制码 (IEEE 802.3 Clause 46, txc bit0 = lane0)
+    //   txc[i]=1 表示 lane i 为控制字符, 数据字节为 8'h00 时表示纯数据
+    //=========================================================================
+    localparam logic [7:0] XGMII_TXC_DATA     = 8'h00;  // 8 data lanes
+    localparam logic [7:0] XGMII_TXC_START    = 8'h01;  // lane0 = /S/
+    localparam logic [7:0] XGMII_TXC_TERM_4B  = 8'hF0;  // lanes0-3 data, lane4 = /T/
+    localparam logic [7:0] XGMII_TXC_TERM_3B  = 8'hF8;  // lanes0-2 data, lane3 = /T/
+    localparam logic [7:0] XGMII_TXC_TERM_2B  = 8'hFC;  // lanes0-1 data, lane2 = /T/
+    localparam logic [7:0] XGMII_TXC_TERM_1B  = 8'hFE;  // lane0   data, lane1 = /T/
+    localparam logic [7:0] XGMII_TXC_TERM_5B  = 8'hE0;  // lanes0-4 data, lane5 = /T/
+    localparam logic [7:0] XGMII_TXC_TERM_6B  = 8'hC0;  // lanes0-5 data, lane6 = /T/
+    localparam logic [7:0] XGMII_TXC_TERM_7B  = 8'h80;  // lanes0-6 data, lane7 = /T/
+    localparam logic [7:0] XGMII_TXC_IDLE     = 8'hFF;  // 8 control lanes
+
+    localparam logic [7:0] XGMII_CHAR_START   = 8'hFB;  // /S/
+    localparam logic [7:0] XGMII_CHAR_TERM    = 8'hFD;  // /T/
+    localparam logic [7:0] XGMII_CHAR_IDLE    = 8'h07;  // /I/
+    localparam logic [7:0] XGMII_CHAR_ORDERED = 8'h9C;  // /O/
+
+    // 终止拍判定: lane n=/T/, lanes n+1..7=/I/ (n=1..4 为本 MAC 实际产生的尾拍)
+    function automatic logic xgmii_is_term(input logic [7:0] txc);
+        return (txc == XGMII_TXC_TERM_4B) || (txc == XGMII_TXC_TERM_3B) ||
+               (txc == XGMII_TXC_TERM_2B) || (txc == XGMII_TXC_TERM_1B) ||
+               (txc == XGMII_TXC_TERM_5B) || (txc == XGMII_TXC_TERM_6B) ||
+               (txc == XGMII_TXC_TERM_7B);
+    endfunction
 
     //=========================================================================
     // MI-056 (CRT-107 P0-014): 安全解锁码集中化 + 混淆存储
@@ -22,19 +61,21 @@ package mac_10g_pkg;
     localparam logic [31:0] SEC_UNLOCK_CODE = SEC_UNLOCK_KEY ^ SEC_UNLOCK_MASK;
 
     //=========================================================================
-    // IEEE 802.3 CRC32: 8-bit parallel, MSB-first
+    // IEEE 802.3 CRC32: 8-bit parallel, reflected (LSB-first)
+    //   crc = (crc >> 1) ^ POLY  when (crc[0] ^ d[i]) == 1
     //=========================================================================
     function automatic logic [31:0] crc8b(input [31:0] c, input [7:0] d);
         integer i;
         begin
             crc8b = c;
             for (i = 0; i < 8; i++)
-                crc8b = (crc8b[31] ^ d[7-i]) ? {crc8b[30:0], 1'b0} ^ CRC32_POLY : {crc8b[30:0], 1'b0};
+                crc8b = (crc8b[0] ^ d[i]) ? {1'b0, crc8b[31:1]} ^ CRC32_POLY
+                                          : {1'b0, crc8b[31:1]};
         end
     endfunction
 
     //=========================================================================
-    // IEEE 802.3 CRC32: 64-bit parallel, MSB-first
+    // IEEE 802.3 CRC32: 64-bit parallel, reflected (lane0 先处理)
     //=========================================================================
     function automatic logic [31:0] crc64b(input [31:0] c, input [63:0] d);
         begin
@@ -65,11 +106,18 @@ package mac_10g_pkg;
     endfunction
 
     //=========================================================================
-    // MI-061-B3 / CRT-201: 非反射 CRC32 数据+FCS 残差魔数
-    //   独立参考实现证实: M + FCS(大端补码序, ~crc[31:24] 先送入) 的残差
-    //   恒为 0xC704DD7B (= rev32(0xDEBB20E3), 以太网标准魔数)
-    //   旧值 0x6904BB59 为错误魔数, 导致所有正确 FCS 帧误判 fcs_err
+    // 以太网 CRC32 残差魔数 (反射算法, 数据 + 小端 FCS 后)
+    //   反射寄存器残差为 0xDEBB20E3; 位反转后为以太网标准魔数 0xC704DD7B。
+    //   RX 在比较前调用 crc32_reverse()，以 0xC704DD7B 作为统一判据。
     //=========================================================================
     localparam logic [31:0] CRC32_MAGIC = 32'hC704DD7B;
+
+    function automatic logic [31:0] crc32_reverse(input logic [31:0] v);
+        integer i;
+        begin
+            for (i = 0; i < 32; i++)
+                crc32_reverse[i] = v[31 - i];
+        end
+    endfunction
 
 endpackage

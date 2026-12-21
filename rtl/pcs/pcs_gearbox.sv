@@ -1,7 +1,15 @@
 `timescale 1ns / 1ps
 // pcs_gearbox.sv — GREEN: 66-bit↔32-bit gearbox (WBS-5-A.1, DD §5)
 // TX: 66-bit → 32-bit word stream (ratio 33:16)
-// RX: 32-bit word stream → 66-bit block extraction
+// RX: 32-bit word stream → 66-bit block extraction
+//
+// P1-02(b): 删除 block_sync_offset_i / block_lock_i 与失锁自由计数 offset_cnt。
+//   对齐职责唯一化在 pcs_block_sync: 本模块只做"位连续"的 32→66 重组, 输出
+//   66-bit 字的字边界与真实块边界无关, pcs_block_sync 在其 131-bit 窗口上做
+//   0..65 偏移搜索并锁定真实块边界 (见 pcs_block_sync.sv 块1/1.5/3)。
+//   把 block_sync_offset 反灌回本模块会造成"二次纠偏": block_sync 锁定态仍按
+//   原偏移校验, 一旦本模块整体滑位, 校验必然失败并反复失锁/重锁。
+//   原端口无功能 (offset_cnt 仅在 !block_lock 时 0..31 循环), 属误导性死逻辑。
 
 module pcs_gearbox #(
     parameter TX_FIFO_DEPTH = 16,
@@ -14,12 +22,12 @@ module pcs_gearbox #(
     output logic        tx_ready_o,
     output logic [31:0] tx_data_o,
     output logic        tx_valid_o,
+    output logic        tx_overflow_o,   // 0012: 窗口满时输入被丢弃 → 单拍脉冲
+    output logic [15:0] tx_ovf_cnt_o,     // 0012: 溢出累计数 (饱和)
     input  logic [31:0] rx_data_i,
     input  logic        rx_valid_i,
     output logic [65:0] rx_block_o,
-    output logic        rx_valid_o,
-    input  logic [6:0]  block_sync_offset_i,  // MI-058-C6/P1-017: 6-bit→7-bit 与 pcs_block_sync 一致
-    input  logic        block_lock_i
+    output logic        rx_valid_o
 );
 
     // ==================== TX: 66→32 ====================
@@ -28,6 +36,24 @@ module pcs_gearbox #(
 
     wire tx_can_accept = (tx_bits <= 8'd100);
     assign tx_ready_o = tx_can_accept;
+
+    // 0012: 窗口满 (tx_bits>100) 时输入被丟弃 — 原实现静默丢失, 现上报
+    wire tx_drop = tx_valid_i && !tx_can_accept;
+
+    logic [15:0] tx_ovf_cnt;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            tx_overflow_o <= 1'b0;
+            tx_ovf_cnt    <= 16'd0;
+        end else begin
+            tx_overflow_o <= tx_drop;
+            if (tx_drop && tx_ovf_cnt != 16'hFFFF)
+                tx_ovf_cnt <= tx_ovf_cnt + 16'd1;
+        end
+    end
+
+    assign tx_ovf_cnt_o = tx_ovf_cnt;
 
     wire [131:0] tx_sr_loaded;
     wire [7:0]   tx_bits_loaded;
@@ -59,7 +85,6 @@ module pcs_gearbox #(
     // ==================== RX: 32→66 ====================
     logic [131:0] rx_sr;
     logic [7:0]   rx_bits;
-    logic [5:0]   offset_cnt;
 
     wire [131:0] rx_sr_loaded;
     wire [7:0]   rx_bits_loaded;
@@ -74,7 +99,6 @@ module pcs_gearbox #(
             rx_bits    <= 8'd0;
             rx_block_o <= 66'd0;
             rx_valid_o <= 1'b0;
-            offset_cnt <= 6'd0;
         end else begin
             rx_valid_o <= 1'b0;
 
@@ -84,8 +108,6 @@ module pcs_gearbox #(
                 rx_sr      <= rx_sr_loaded >> 8'd66;
                 rx_bits    <= rx_bits_loaded - 8'd66;
 
-                if (!block_lock_i)
-                    offset_cnt <= (offset_cnt == 6'd31) ? 6'd0 : offset_cnt + 6'd1;
             end else begin
                 rx_sr   <= rx_sr_loaded;
                 rx_bits <= rx_bits_loaded;
