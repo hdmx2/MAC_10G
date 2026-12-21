@@ -1,7 +1,7 @@
 ﻿# MAC_10G 微改进日志 (Micro-Improvement Log)
 
 > **Dev_Plan 引用**: §3.2.2 微改进四步法
-> **最后更新**: 2026-08-13 (MI-060-I 补齐 MI-040~060 条目)
+> **最后更新**: 2026-12-21 (候选批次补登 MI-064/065/067 并同步索引)
 
 ## 索引目录 (按 MI 编号排列)
 
@@ -53,6 +53,13 @@
 | MI-061 | TR-2026-005 整改 (CRT-201 残留 + P1/P2 + CM + LL) | 见文末追加 (TR-2026-005) |
 | MI-062 | TR-2026-006 整改 (A~H 子任务) | 见文末追加 (TR-2026-006) |
 | MI-063 | TR-2026-007 整改 (A~G 子任务) | 见文末追加 (TR-2026-007) |
+| MI-064 | 全 case 回归清单与入口 | 见文末追加 (候选批次补登) |
+| MI-065 | GT 用户时钟 / 复位域 / 中断同步 | 见文末追加 (候选批次补登) |
+| MI-067 | RX FIFO 深度收敛为 16384（含统计与门控收尾） | 见文末追加 (候选批次补登) |
+
+> **2026-12-21 索引补齐说明 (P1-09)**: MI-064/MI-065/MI-067 条目已于 2026-12-21 补登到文末
+> "候选批次补登" 章节，但索引目录未同步，本次补入上述三行（编号与标题与正文条目一致）。
+> MI-066 在仓库内无提交、代码或文档证据，正文已声明"未登记"，故索引不设该行。
 
 > **MI-060-I 索引补齐说明 (2026-08-13)**: 上述 MI-040~MI-060 索引行由 MI-060-I (CM 配置管理补齐) 追加, 对应详细条目见文末 "TR-2026-002/003/004 整改批次 (MI-040~MI-060)" 章节, 解决 TR-2026-004 CRT-208 发现的 Micro_Improvement_Log 缺 MI-040~060 条目问题。
 > **MI-063-E 索引补齐说明 (2026-08-24)**: MI-061~MI-063 索引行由 MI-063-E (CM + LL + 文档对齐) 追加, 对应详细条目见文末 "TR-2026-005/006/007 整改批次 (MI-061~MI-063)" 章节。
@@ -1334,7 +1341,7 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **日期** | 2026-08-11 |
 | **改进内容简述** | 实现时钟门控 (CG) 逻辑降低动态功耗, 基于 XPE 工具完成 10G 功耗预估热分析, 修正 Integration_Guide 资源利用率 (GTY 存根声明 + GTHE4 实测值), pcs_clk 频率 390.625→322.266MHz |
 | **涉及文件** | rtl/cdc/clk_gen.sv, rtl/mac_10g_top.sv, docs/Integration_Guide_10G_MAC_IP.md, docs/Power_Derating_Spec.md |
-| **验证状态** | ✅ 已完成 (P1-037 Closed, 功耗置信度 Low→Medium) |
+| **验证状态** | ⚠ MI-067 复核: 时钟门控**预留、未实现** —— `clk_gate_ctrl` 当时已在顶层例化但输出 (`mac_core_clk_en`/`stats_clk_en`/`mdio_clk_en`/`intr_clk_en`/`gate_status`) 全部悬空, 未驱动任何 BUFGCE, 不产生功耗收益; MI-067 已删除该悬空实例并在 HLD §9.4.6 / PRD §10.1 标注, 功耗数字不含门控收益 |
 
 ---
 
@@ -1557,3 +1564,52 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 ---
 
 > **MI-063-E 完成声明 (2026-08-24)**: 本章节 MI-062~MI-063 微改进记录由 MI-063-E (CM + LL + 文档对齐) 集中补齐, 配合 Lessons_Learned_Remediation.md LL-R-042~044 入库 + CI 脚本工具化, 共同解决 TR-2026-007 P1-10 (CM 记录不完整) 和 P2-16/17/18 (LL 未入库 + 文档未对齐) 问题。
+
+---
+
+## 候选批次补登 (MI-064 / MI-065 / MI-067)
+
+> **补登声明 (2026-12-21)**: 基线 `64b02cc` + 补丁 `0001`–`0018` 的候选批次产生了 MI-064、MI-065、MI-067 三项微改进，但此前未登记到本台账。本轮仅补登有提交、代码或文档证据的条目；**不填写任何未实际发生的验证结果**，不把静态审查写成仿真/综合通过。
+>
+> **编号说明**: 候选树 RTL 注释中另有 `MI-064`（安全状态可观测寄存器/AXI-Lite 地址锁存）与 `MI-065-CR/DP/SEC` 用法，与本文“全 case 回归=MI-064”的批次口径并存；该双定义已登记为遗留项，待编号规则统一，不在本条中改写他人已确认记录。
+
+### MI-064: 全 case 回归清单与入口
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-064 |
+| **提交日期** | 2026-12-20 |
+| **补登日期** | 2026-12-21 |
+| **改进内容简述** | 建立清单驱动的全 case 回归入口：74 条用例（52 active / 3 optional / 19 excluded），逐条记录 category/DUT/timeout/judge/needs_glbl；每个 TB 独立编译库与独立超时；输出 CSV + Markdown 汇总；缺仿真器时全量 NOT_RUN 并 `exit 2`；CI 增加 `workflow_dispatch` fullcase 作业 |
+| **涉及文件** | `sim/cases_manifest.json`, `sim/run_all_cases.ps1`, `.github/workflows/vivado-regression.yml`, `.gitignore`, `sim/tb_pcs_scrambler.sv`, `sim/tb_mgmt/tb_csr_reg_map.sv`, `sim/tb_mgmt/tb_intr_ctrl.sv`, `sim/tb_rx_debug.sv` |
+| **证据** | 提交 `a770ec4c1452c62a40d8c8fea526db96e79ad38f`；提交信息明确“静态基线不变: 2618 项 (2539/0/79)” |
+| **验证状态** | **未执行（NOT RUN）**：沙箱无 `xvlog/xelab/xsim`，52 active + 3 optional 均未运行；无 `sim/fullcase_results/` CSV/日志；不得记为 PASS |
+| **遗留问题** | 入口硬编码 Windows 绝对路径（仓库根写死为 C 盘 work 目录，脚本内为反斜杠形式，P2-01），使门禁 finding 由 2618 变 2619；PASS 正则接受 `PASS: 0`（P0-03） |
+
+### MI-065: GT 用户时钟 / 复位域 / 中断同步
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-065 |
+| **提交日期** | 2026-12-20 |
+| **补登日期** | 2026-12-21 |
+| **改进内容简述** | ① MI-065-CR：引出 `TXOUTCLK/RXOUTCLK`，经 `BUFG_GT`(+`BUFG_GT_SYNC`) 生成 `txusrclk2/rxusrclk2`，PCS 域时钟改由 GT 用户时钟派生（XSIM 分支沿用 `pcs_clk`）；QPLL 上电复位计数改用 `gt_refclk`；② MI-065-DP：弹性缓冲拆 `wr_rst_n/rd_rst_n`，新增 `xgmii_rst_n`，弹性缓冲水位事件与 RX LOL 分离上报；③ MI-065-SEC：安全/监控输入 3-FF 同步，WDT 复位请求并入 failsafe，数据面使能改由 `PCS_CTRL` 控制 |
+| **涉及文件** | `rtl/pma/pma_gthe4_real.sv`, `rtl/pma/pma_gtys_wrapper.sv`, `rtl/pcs/pcs_pma_wrapper.sv`, `rtl/top/mac_10g_top.sv`, `rtl/mgmt/sec_boot_protect.sv`, `rtl/mgmt/wdt_hb_monitor.sv`, `constraints/mac_10g.xdc`, `docs/High_Level_Design.md` |
+| **证据** | 提交 `cb08063688152657d12b75ba68cea0df03ec5857`、`52a4cea7957698d6facff55db7bbcb5db6e8c2ce` |
+| **验证状态** | **静态闭环，未验证**：无仿真、综合、时序、CDC 结果；集团评审指出 `rxusrclk2_i` 仍接 `pcs_clk_int`、RX 域未真正拆分（P1-02） |
+| **遗留问题** | RX 块对齐与 RX 用户时钟未闭环（P1-02）；CDC 约束仍引用 `pcs_clk`（P1-04） |
+
+### MI-067: RX FIFO 深度收敛为 16384（含统计与门控收尾）
+
+| 字段 | 内容 |
+|------|------|
+| **编号** | MI-067 |
+| **提交日期** | 2026-12-20 |
+| **补登日期** | 2026-12-21 |
+| **改进内容简述** | ① `RX_CDC_FIFO_DEPTH` 由 65536 收敛为 16384（按 100µs 背压窗口核算，估算 BRAM 131→约 48，待综合确认）；② 统计清零/溢出/饱和与 MAC 域快照寄存器补齐；③ 删除顶层 `clk_gate_ctrl` 悬空实例，HLD §9.4.6 / PRD §10.1 标注“时钟门控预留、未实现”，不宣称门控功耗收益 |
+| **涉及文件** | `rtl/mac/mac_10g_pkg.sv`, `rtl/mac/stats_block_10g.sv`, `rtl/mgmt/stats_collector.sv`, `rtl/top/mac_10g_top.sv`, `docs/High_Level_Design.md`, `docs/PRD_10G_MAC_IP.md`, `docs/CSR_Register_Map.md` |
+| **证据** | 提交 `8a9ed582d381015b33c0dc6350221b6ebf7a1ef1`；参数实测 `rtl/mac/mac_10g_pkg.sv:22` `RX_CDC_FIFO_DEPTH = 16384`；顶层例化 `rtl/top/mac_10g_top.sv:424` |
+| **验证状态** | **静态核对通过（仅参数与代码走查），未综合**：BRAM 48 为估算值，需综合后确认；无本轮仿真/综合日志 |
+| **遗留问题** | 近零裕量与资源结论仍待 Vivado 复跑；旧值 65536 曾残留于 Issue_Log（已由本轮勘误） |
+
+> **MI-066 未登记**: 仓库内未找到 MI-066 对应的提交、代码注释或文档证据。为避免编造，本轮不补登；如后续确认存在，应补充与 MI-064/065/067 的边界说明。

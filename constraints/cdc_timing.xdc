@@ -71,13 +71,13 @@ set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_rx_cdc/u_rptr_s
 #   已删除: u_ack_sync, u_req_sync 的 ASYNC_REG 约束
 #   如 Phase 2 引入 cdc_handshake_sync, 需恢复此处约束
 
-# 3e. MI-054 新增: pcs_rx_elastic_buffer 3-FF 同步链 ASYNC_REG 备份
-#     wr_ptr_bin (wr_clk/pcs_clk域) → wr_sync_1/wr_sync_2/wr_ptr_synced (rd_clk/xgmii_clk域)
+# 3e. MI-054 / P1-03: pcs_rx_elastic_buffer 3-FF 格雷码同步链 ASYNC_REG 备份
+#     wr_ptr_gray (wr_clk/PCS 域) → wr_gray_s1/wr_gray_s2/wr_gray_s3 → gray2bin (rd_clk/xgmii_clk 域)
 #     实例层次: u_pcs_pma/u_elastic_buf
 #     RTL 已标注 ASYNC_REG, 此处为 XDC 备份 (defense-in-depth, GJB 7400)
-set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_elastic_buf/wr_sync_1_reg*}] -quiet
-set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_elastic_buf/wr_sync_2_reg*}] -quiet
-set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_elastic_buf/wr_ptr_synced_reg*}] -quiet
+set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_elastic_buf/wr_gray_s1_reg*}] -quiet
+set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_elastic_buf/wr_gray_s2_reg*}] -quiet
+set_property ASYNC_REG TRUE [get_cells -hier -filter {NAME =~ *u_elastic_buf/wr_gray_s3_reg*}] -quiet
 
 # 3f. MI-058-C1 更新: pcs_pma_wrapper TX CDC 异步 FIFO 内部同步链 ASYNC_REG 备份
 #     OLD (MI-054-H): 73 位总线 2 级同步器 (xgmii_txd_s1/s2, ...) — 已替换

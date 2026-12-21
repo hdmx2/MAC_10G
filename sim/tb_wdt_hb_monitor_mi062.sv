@@ -16,6 +16,8 @@ module tb_wdt_hb_monitor_mi062;
     logic [31:0] hb_thresh_i;
     logic [1:0] ctrl_i;
     logic wdt_timeout_o;
+    // MI-065-SEC: 看门狗复位请求 (ctrl_i[0] 使能)
+    logic wdt_reset_o;
     logic hb_warning_o;
     logic [31:0] hb_count_o;
 
@@ -33,6 +35,7 @@ module tb_wdt_hb_monitor_mi062;
         .hb_thresh_i    (hb_thresh_i),
         .ctrl_i         (ctrl_i),
         .wdt_timeout_o  (wdt_timeout_o),
+        .wdt_reset_o    (wdt_reset_o),
         .hb_warning_o   (hb_warning_o),
         .hb_count_o     (hb_count_o)
     );
@@ -93,21 +96,41 @@ module tb_wdt_hb_monitor_mi062;
         #1 heartbeat_i = 1'b0;
         repeat(5) @(posedge clk);
         check(wdt_timeout_o === 1'b0, "SC-3: WDT timeout cleared after heartbeat resume");
+        check(wdt_reset_o === 1'b0, "SC-3: WDT reset request cleared after heartbeat resume");
+
+        //=== MI-065-SEC: ctrl_i 门控语义 ===
+        $display("\n=== SC-4: ctrl_i[1]=0 (irq 关闭) → 超时不上报 wdt_timeout_o ===");
+        ctrl_i = 2'b10;                       // irq_en=0, reset_en=1
+        heartbeat_i = 1'b0;
+        repeat(150) @(posedge clk);
+        check(wdt_timeout_o === 1'b0, "SC-4: irq 关闭时 wdt_timeout_o 保持 0");
+        check(wdt_reset_o === 1'b1, "SC-4: reset_en=1 时超时产生 wdt_reset_o");
+
+        $display("\n=== SC-5: ctrl_i[0]=0 (复位关闭) → 只上报 irq, 不请求复位 ===");
+        ctrl_i = 2'b01;                       // irq_en=1, reset_en=0
+        @(posedge clk); #1 heartbeat_i = 1'b1;
+        @(posedge clk); #1 heartbeat_i = 1'b0;
+        repeat(150) @(posedge clk);
+        check(wdt_timeout_o === 1'b1, "SC-5: irq 使能时超时上报 wdt_timeout_o");
+        check(wdt_reset_o === 1'b0, "SC-5: reset 关闭时不产生复位请求");
 
         $display("\n========================================");
         $display("  MI-062-F tb_wdt_hb_monitor SUMMARY");
         $display("  PASS: %0d / FAIL: %0d", pass_cnt, fail_cnt);
         $display("========================================");
         if (fail_cnt == 0) $display("  RESULT: PASS");
-        else $display("  RESULT: FAIL");
+        else begin
+            $display("  RESULT: FAIL");
+            $fatal(1, "tb_wdt_hb_monitor_mi062: %0d failure(s)", fail_cnt);
+        end
         $display("========================================");
         $finish;
     end
 
     initial begin
         #100000;
-        $display("[FAIL] TB timeout");
-        $finish;
+        $display("[FAIL] TIMEOUT: TB timeout");
+        $fatal(1, "tb_wdt_hb_monitor_mi062: TIMEOUT");
     end
 
 endmodule

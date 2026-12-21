@@ -29,6 +29,9 @@ module pma_reset_controller #(
     input  logic        rx_userrdy_done,
     input  logic        block_lock,
 
+    // 0011: PMA_CTRL[0] 软复位 — 单拍脉冲, 强制 FSM 回 IDLE 重跑完整复位序列
+    input  logic        restart_i,
+
     output logic        tx_reset,
     output logic        rx_reset,
     output logic        tx_userrdy,
@@ -117,10 +120,10 @@ module pma_reset_controller #(
             pma_rst_cnt     <= '0;
             sync_timeout_cnt <= '0;
         end else begin
-            state <= next_state;
+            state <= restart_i ? IDLE : next_state;   // 0011: 软复位立即回 IDLE
 
-            // Timer management
-            case (next_state)
+            // Timer management (0011: 软复位按 IDLE 清计时器)
+            case (restart_i ? IDLE : next_state)
                 WAIT_PLL: begin
                     pll_timeout_cnt <= pll_timeout_cnt + 1'b1;
                     pma_rst_cnt     <= '0;

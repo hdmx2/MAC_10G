@@ -62,9 +62,11 @@ module tb_mac_10g;
     logic          jumbo_enable;
     logic [7:0]    ifg_delay;
 
-    // VLAN
-    logic [1:0]    vlan_mode;
-    logic [15:0]   vlan_tag;
+    // VLAN (0016: VLAN_CTRL[0]=insert, [1]=strip, [2]=passthru / VLAN_TCI)
+    logic          vlan_insert_en;
+    logic          vlan_strip_en;
+    logic          vlan_passthru_en;
+    logic [15:0]   vlan_tci;
 
     // Address filter
     logic [47:0]   mac_addr;
@@ -86,6 +88,8 @@ module tb_mac_10g;
     logic [15:0]   rx_fcs_err_cnt;
     logic [31:0]   rx_pause_cnt;
     logic [31:0]   rx_good_cnt;
+    // MI-067: 统计计数器溢出(饱和)标志
+    logic [10:0]   stats_ovf;
 
     // Status
     logic          pause_active;
@@ -148,9 +152,11 @@ module tb_mac_10g;
         .max_frame_len_i  (max_frame_len),
         .jumbo_enable_i   (jumbo_enable),
         .ifg_delay_i      (ifg_delay),
-        // VLAN
-        .vlan_mode_i      (vlan_mode),
-        .vlan_tag_i       (vlan_tag),
+        // VLAN (0016)
+        .vlan_insert_en_i   (vlan_insert_en),
+        .vlan_strip_en_i    (vlan_strip_en),
+        .vlan_passthru_en_i (vlan_passthru_en),
+        .vlan_tci_i         (vlan_tci),
         // Address filter
         .mac_addr_i       (mac_addr),
         .hash_table_i     (hash_table),
@@ -170,6 +176,7 @@ module tb_mac_10g;
         .rx_fcs_err_cnt_o (rx_fcs_err_cnt),
         .rx_pause_cnt_o   (rx_pause_cnt),
         .rx_good_cnt_o    (rx_good_cnt),
+        .stats_ovf_o      (stats_ovf),
         // Flow control
         .pause_active_o   (pause_active),
         // Status
@@ -222,10 +229,11 @@ module tb_mac_10g;
     always_ff @(posedge clk) begin
         tx_state_prev <= dut.u_tx_engine.state;
         if ($time > 0 && dut.u_tx_engine.state != tx_state_prev)
-            $display("[DBG-TX] %0t: %s → %s  (byte_cnt=%0d, frame_valid=%0b)",
+            // 0016: frame_valid 已在 tx_engine 中移除, 改为观测 s_tready 反压
+            $display("[DBG-TX] %0t: %s → %s  (byte_cnt=%0d, tready=%0b)",
                      $time, tx_state_name(tx_state_prev),
                      tx_state_name(dut.u_tx_engine.state),
-                     dut.u_tx_engine.byte_cnt, dut.u_tx_engine.frame_valid);
+                     dut.u_tx_engine.byte_cnt, dut.u_tx_engine.axis_tready_o);
     end
 
     // Monitor RX FSM transitions
@@ -516,8 +524,10 @@ module tb_mac_10g;
         max_frame_len = 16'd1518;
         jumbo_enable  = 1'b0;
         ifg_delay     = 8'd12;
-        vlan_mode     = 2'b00;  // pass-through
-        vlan_tag      = 16'h0;
+        vlan_insert_en  = 1'b0;   // 0016: VLAN 默认关闭 (透传)
+        vlan_strip_en   = 1'b0;
+        vlan_passthru_en = 1'b0;
+        vlan_tci        = 16'h0;
         mac_addr      = 48'hDEAD_BEEF_CAFE;
         hash_table    = 64'hFFFF_FFFF_FFFF_FFFF;
         unicast_en    = 1'b1;
@@ -545,6 +555,7 @@ module tb_mac_10g;
         tc4_back_to_back_5();
         tc5_pause_flow_ctrl();
         tc6_vlan_tagged();
+        tc7_vlan_strip_stats();
 
         // ── Final report ─────────────────────────────────────────────────
         $display("╔══════════════════════════════════════════════╗");
@@ -557,6 +568,8 @@ module tb_mac_10g;
         else
             $display("RESULT: FAIL");
 
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_mac_10g: %0d test(s) FAILED", fail_cnt);
         $finish;
     end
 
@@ -806,8 +819,9 @@ module tb_mac_10g;
         test_num  = 6;
         $display("=== %s ===", test_name);
 
-        // Set VLAN mode to pass-through (00)
-        vlan_mode = 2'b00;
+        // 0016: VLAN 插入/剥离均关闭, 验证透传
+        vlan_insert_en = 1'b0;
+        vlan_strip_en  = 1'b0;
 
         // Build a regular frame (no VLAN tag)
         // VLAN tag itself would be between SA[5] and Type in real traffic
@@ -834,6 +848,99 @@ module tb_mac_10g;
             return;
         end
 
+        tc_pass();
+    endtask
+
+    // ════════════════════════════════════════════════════════════════════
+    // TC-7 (0017): VLAN 剥离 — AXI-S 长度 / 内容 / 统计字节数
+    //   入帧: DA+SA+0x8100(字节 12,13)+payload (共 78B), 线上再加 4B FCS
+    //   出帧: 剥离 4B 标签 → 74B
+    //   统计: rx_frame_len_adj = 78 (82 - 4, 含 FCS) 与 AXI-S 帧长(不含 FCS)一致;
+    //         rx_byte_cnt = 78 (不含标签); rx_frame_cnt = 1
+    // ════════════════════════════════════════════════════════════════════
+    task automatic tc7_vlan_strip_stats();
+        int rlen;
+        int i;
+        int mism;
+        test_name = "TC7-VLAN-STRIP-STATS";
+        test_num  = 7;
+        $display("=== %s ===", test_name);
+
+        vlan_insert_en   = 1'b0;
+        vlan_strip_en    = 1'b1;
+        vlan_passthru_en = 1'b0;
+        vlan_tci         = 16'h0000;
+
+        // 统计清零, 使 rx_frame_cnt / rx_byte_cnt 从 0 起算
+        stats_clear = 1'b1;
+        @(posedge clk);
+        #1ps;
+        stats_clear = 1'b0;
+        @(posedge clk);
+        #1ps;
+
+        // 带 TPID 的帧 (字节 12,13 = 0x81,0x00)
+        build_frame(48'hFFFF_FFFF_FFFF, mac_addr, 16'h8100, 64, 400);
+
+        fork
+            send_frame(tx_buf, tx_len);
+            recv_frame(rlen, 20000);
+        join
+        wait_idle(500);
+
+        if (rlen <= 0) begin
+            tc_fail("no RX frame received");
+            return;
+        end
+
+        // 1) 长度: 剥离后少 4 字节
+        if (rlen != tx_len - 4) begin
+            tc_fail($sformatf("length mismatch: tx=%0d rx=%0d (期望 %0d)",
+                              tx_len, rlen, tx_len - 4));
+            return;
+        end
+
+        // 2) 内容: 字节 12..15 (标签) 被删除, 其余逐字节一致
+        mism = 0;
+        for (i = 0; i < rlen; i++) begin
+            if (rx_buf[i] !== tx_buf[(i < 12) ? i : (i + 4)]) begin
+                if (mism < 4)
+                    $display("[TC7] byte %0d: rx=%02h exp=%02h", i, rx_buf[i],
+                             tx_buf[(i < 12) ? i : (i + 4)]);
+                mism++;
+            end
+        end
+        if (mism != 0) begin
+            tc_fail($sformatf("payload mismatch after strip (%0d bytes)", mism));
+            return;
+        end
+
+        // 3) 统计: 快照后读取帧长修正值与字节计数
+        stats_snapshot = 1'b1;
+        @(posedge clk);
+        #1ps;
+        stats_snapshot = 1'b0;
+        repeat (3) @(posedge clk);
+        #1ps;
+
+        if (dut.rx_frame_len_adj !== 16'(tx_len)) begin
+            tc_fail($sformatf("rx_frame_len_adj=%0d 期望 %0d (含 FCS 82 - 标签 4)",
+                              dut.rx_frame_len_adj, tx_len));
+            return;
+        end
+
+        if (rx_byte_cnt !== 48'(tx_len)) begin
+            tc_fail($sformatf("rx_byte_cnt=%0d 期望 %0d (不含 4B 标签)", rx_byte_cnt, tx_len));
+            return;
+        end
+
+        if (rx_frame_cnt !== 32'd1) begin
+            tc_fail($sformatf("rx_frame_cnt=%0d 期望 1", rx_frame_cnt));
+            return;
+        end
+
+        // 恢复默认 (透传), 避免影响后续用例
+        vlan_strip_en = 1'b0;
         tc_pass();
     endtask
 

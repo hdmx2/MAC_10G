@@ -1,3 +1,5 @@
+// MI-064: 补齐时间精度声明 (与其他 TB 一致), 避免混合 timescale 报错
+`timescale 1ns / 1ps
 //===========================================================================
 // Testbench:  tb_csr_reg_map
 // Phase:      REFACTOR — SVA + cover properties, regression verify
@@ -161,6 +163,16 @@ module tb_csr_reg_map;
         end
 
         // ---------------------------------------------------
+        // TC02b (0011): sw_reset_pcs (bit5) 自清 — 写 1 后读回 0
+        // ---------------------------------------------------
+        begin
+            logic [31:0] rdata;
+            bus_write(ADDR_PCS_CTRL, 32'h0000_0020);
+            bus_read(ADDR_PCS_CTRL, rdata);
+            check("TC02b", rdata[5] == 1'b0, "PCS_CTRL[5] sw_reset self-clears");
+        end
+
+        // ---------------------------------------------------
         // TC03: PCS_STATUS mirrors live inputs
         // ---------------------------------------------------
         begin
@@ -314,6 +326,8 @@ module tb_csr_reg_map;
 
         $display("=== RESULT: %0d PASS, %0d FAIL ===", pass_cnt, fail_cnt);
         $display("GREEN PHASE: All tests should PASS");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_csr_reg_map: %0d check(s) FAILED", fail_cnt);
         $finish;
     end
 

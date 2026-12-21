@@ -19,6 +19,39 @@ create_clock -period 10.000 -name s_axi_aclk [get_ports s_axi_aclk]
 create_clock -period 6.400 -name gt_refclk [get_ports gt_refclk_p]
 
 #---------------------------------------------------------------------
+# 1a. MI-065-CR / P1-04: PCS 域真实时钟 = txusrclk2 (BUFG_GT(TXOUTCLK))
+#     - 综合/实现阶段 pcs 域工作时钟 = u_bufg_gt_txusrclk2/O (BUFG_GT DIV=1)
+#       = 10.3125 Gbps ÷ 32 (GTHE4 内部数据宽度) = 322.265625 MHz, 周期 3.103 ns
+#     - 上方 pcs_clk 端口时钟只服务 XSIM 分支与 clock_monitor 的 clock-as-data 采样
+#     - P1-04: 下面所有 CDC set_max_delay / hold uncertainty 必须引用 txusrclk2,
+#       引用 pcs_clk 时在综合/实现阶段不命中 (pcs_clk 只驱动 monitor 采样路径)
+#     - P1-02: 采用统一用户时钟 (TXUSRCLK2 = RXUSRCLK2), 不再生成 rxusrclk2 时钟;
+#       RX 侧 ppm 补偿由 GTHE4 RXBUF (RXBUF_EN="TRUE") 完成
+#     - 用 get_nets/get_pins -quiet + llength 保护: 综合早期网表可能尚未展开
+#---------------------------------------------------------------------
+set _gt_txoutclk [get_nets   -quiet gty_txoutclk]
+set _txusrclk2   [get_pins   -quiet u_bufg_gt_txusrclk2/O]
+# P1-04: 网表被扁平化/改名时, 回退用 GTHE4_CHANNEL 的 TXOUTCLK 引脚作时钟源
+if {![llength $_gt_txoutclk]} {
+    set _gt_txoutclk [get_pins -quiet -hier *u_gthe4_channel/TXOUTCLK]
+}
+
+if {[llength $_gt_txoutclk] && [llength $_txusrclk2]} {
+    create_clock -period 3.103 -name gt_txoutclk $_gt_txoutclk
+    create_generated_clock -name txusrclk2 -source $_gt_txoutclk -divide_by 1 $_txusrclk2
+}
+
+# P1-04: PCS 域时钟源选择 — 生成时钟可用时用 txusrclk2, 否则回退 pcs_clk 端口时钟
+#   (回退分支只应出现在网表尚未展开的极早期; 正式综合/实现必须是 txusrclk2)
+set _pcs_domain_clk "pcs_clk"
+if {[llength [get_clocks -quiet txusrclk2]]} {
+    set _pcs_domain_clk "txusrclk2"
+    puts "\[INFO\] P1-04: PCS 域 CDC 约束使用生成时钟 txusrclk2"
+} else {
+    puts "\[WARNING\] P1-04: txusrclk2 未生成, CDC 约束回退 pcs_clk (仅早期网表)"
+}
+
+#---------------------------------------------------------------------
 # 2. CDC Constraints — MI-044 修复: 移除 set_clock_groups 避免与 set_max_delay 冲突
 #    set_clock_groups 优先级高于 set_max_delay, 会覆盖更精确的 CDC 约束
 #    改为仅使用 set_max_delay -datapath_only (第9节)
@@ -41,8 +74,8 @@ create_clock -period 6.400 -name gt_refclk [get_ports gt_refclk_p]
 # 4. AXI4-Lite Input Delays
 #---------------------------------------------------------------------
 # MI-044 修复: 已删除 m_axis_rx_tuser 的 input_delay 约束
-#   m_axis_rx 是输出端口, 不应使用 input_delay (RTL 中无 tuser 端口)
-#   输出端口的 delay 应在 output_delay 中设置 (见第5节)
+#   m_axis_rx 是输出端口, 不应使用 input_delay; 输出 delay 见第5节
+#   P1-05: RTL 补齐 m_axis_rx_tuser 后, 第5节输出约束已同步包含该端口
 set_input_delay -clock s_axi_aclk -max 2.0 [get_ports {s_axi_awaddr[*] s_axi_awvalid s_axi_wdata[*] s_axi_wstrb[*] s_axi_wvalid s_axi_bready s_axi_araddr[*] s_axi_arvalid s_axi_rready}]
 set_input_delay -clock s_axi_aclk -min 1.0 [get_ports {s_axi_awaddr[*] s_axi_awvalid s_axi_wdata[*] s_axi_wstrb[*] s_axi_wvalid s_axi_bready s_axi_araddr[*] s_axi_arvalid s_axi_rready}]
 
@@ -64,8 +97,8 @@ set_output_delay -clock s_axi_aclk -min 1.0 [get_ports {s_axi_awready s_axi_wrea
 #---------------------------------------------------------------------
 # 5. AXI-Stream RX Output Delays (m_axis_rx_* are outputs, s_axi_aclk domain)
 #---------------------------------------------------------------------
-set_output_delay -clock s_axi_aclk -max 2.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast}]
-set_output_delay -clock s_axi_aclk -min 1.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast}]
+set_output_delay -clock s_axi_aclk -max 2.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast m_axis_rx_tuser}]
+set_output_delay -clock s_axi_aclk -min 1.0 [get_ports {m_axis_rx_tdata[*] m_axis_rx_tkeep[*] m_axis_rx_tvalid m_axis_rx_tlast m_axis_rx_tuser}]
 
 #---------------------------------------------------------------------
 # 5a. AXI-Stream TX ready Output Delay (s_axis_tx_tready is output, s_axi_aclk domain)
@@ -129,12 +162,14 @@ set_false_path -from [get_ports rst_n]
 #---------------------------------------------------------------------
 # 9. CDC Max Delay Constraints (multi-bit paths)
 # MI-051-B 修复: 整合 cdc_timing.xdc 的 CDC 约束 (单一来源)
+# P1-04 修复: PCS 域改用综合后真实时钟 $_pcs_domain_clk (= txusrclk2),
+#             原引用 pcs_clk 在综合/实现阶段不命中 → pcs↔xgmii/s_axi 实为无约束
 #---------------------------------------------------------------------
-# TX FIFO: xgmii_clk → pcs_clk
-set_max_delay -datapath_only -from [get_clocks xgmii_clk] -to [get_clocks pcs_clk] 3.000
+# TX FIFO: xgmii_clk → PCS 域
+set_max_delay -datapath_only -from [get_clocks xgmii_clk] -to [get_clocks $_pcs_domain_clk] 3.000
 
-# RX FIFO: pcs_clk → xgmii_clk
-set_max_delay -datapath_only -from [get_clocks pcs_clk] -to [get_clocks xgmii_clk] 3.000
+# RX FIFO: PCS 域 → xgmii_clk
+set_max_delay -datapath_only -from [get_clocks $_pcs_domain_clk] -to [get_clocks xgmii_clk] 3.000
 
 # AXI → XGMII
 set_max_delay -datapath_only -from [get_clocks s_axi_aclk] -to [get_clocks xgmii_clk] 5.000
@@ -142,9 +177,9 @@ set_max_delay -datapath_only -from [get_clocks s_axi_aclk] -to [get_clocks xgmii
 # XGMII → AXI
 set_max_delay -datapath_only -from [get_clocks xgmii_clk] -to [get_clocks s_axi_aclk] 5.000
 
-# AXI ↔ PCS (MI-051-B 补充, 原 cdc_timing.xdc)
-set_max_delay -datapath_only -from [get_clocks s_axi_aclk] -to [get_clocks pcs_clk] 5.000
-set_max_delay -datapath_only -from [get_clocks pcs_clk] -to [get_clocks s_axi_aclk] 5.000
+# AXI ↔ PCS 域 (MI-051-B 补充, 原 cdc_timing.xdc)
+set_max_delay -datapath_only -from [get_clocks s_axi_aclk] -to [get_clocks $_pcs_domain_clk] 5.000
+set_max_delay -datapath_only -from [get_clocks $_pcs_domain_clk] -to [get_clocks s_axi_aclk] 5.000
 
 # MI-051-B: clock_monitor clock-as-data CDC (pcs_clk/xgmii_clk 作为数据被采样)
 # u_clk_monitor 同步链已标注 ASYNC_REG (RTL + cdc_timing.xdc 第3d节 defense-in-depth)
@@ -163,23 +198,24 @@ set_false_path -quiet -from [get_ports xgmii_clk] -to [get_cells -hier -filter {
 # 10. MI-048-A: 安全端口约束 (安全启动/防篡改/故障注入防护)
 #    引脚分配待 PCB 设计确定后补充
 #---------------------------------------------------------------------
-# 安全输入端口: 异步输入, 需同步处理 (sec_boot_protect 内部已有同步逻辑)
-# cfg_done_i / sec_boot_ok_i: 来自 FPGA 配置/PMU, 慢速信号
+# 安全/监控输入端口: 板级异步输入, MI-065-SEC 起在 mac_10g_top 内统一做 3-FF 同步
+#   (cfg_done_i / sec_boot_ok_i / tamper_detect_i / vccint_alarm_i / vccaux_alarm_i
+#    → *_sync, heartbeat_i → heartbeat_sync), 因此端口到首级同步器之间无时序关系,
+#   用 set_false_path -from 表达"异步输入"依据 (而非 input_delay)。
+#   注意: 同步器之后的路径仍有正常时序, false_path 只作用于 -from 端口 → 首级 FF。
+#---------------------------------------------------------------------
 set_false_path -from [get_ports cfg_done_i]
 set_false_path -from [get_ports sec_boot_ok_i]
-
-# tamper_detect_i: 来自 Zynq Tamper Monitor, 异步告警
 set_false_path -from [get_ports tamper_detect_i]
-
-# 电压告警: 来自电源监测 IC, 异步告警
 set_false_path -from [get_ports vccint_alarm_i]
 set_false_path -from [get_ports vccaux_alarm_i]
 
-# MI-061-G (P1-001): 新增慢速监测输入端口约束 — 消除 TIMING-18×17
-# temp_sensor_i [15:0] (16 端点): 外部温度传感器 0.1°C 单位数据, 慢速异步
-# heartbeat_i (1 端点): 板级系统心跳 WDT 监控源, 慢速异步
-# 与 cfg_done_i/vccint_alarm_i 同类 (慢速异步监测输入), 采用 false_path -from
-# RTL 内部 thermal_protect/wdt 模块均有同步逻辑, 无需 input_delay 时序约束
+# MI-061-G (P1-001) / MI-065-SEC: 慢速监测输入 — 消除 TIMING-18×17
+# temp_sensor_i [15:0] (16 端点): 外部温度传感器 0.1°C 单位数据, 慢速异步;
+#   RTL 内为 3 级寄存器稳定采样 (stage1/stage2 双拍一致才提交 temp_stable),
+#   多比特撕裂只会产生"拒绝本次采样", 不会把错误值送进热保护比较器。
+# heartbeat_i (1 端点): 3-FF 同步后送 wdt_hb_monitor。
+#   两者均为异步监测输入, 端口处无时序要求, 采用 false_path -from。
 set_false_path -from [get_ports {temp_sensor_i[*]}]
 set_false_path -from [get_ports heartbeat_i]
 
@@ -188,6 +224,8 @@ set_false_path -to [get_ports boot_locked_o]
 set_false_path -to [get_ports tamper_alarm_o]
 set_false_path -to [get_ports glitch_alarm_o]
 set_false_path -to [get_ports sec_fault_o]
+set_false_path -to [get_ports boot_fail_o]
+set_false_path -to [get_ports wdt_reset_o]
 
 #---------------------------------------------------------------------
 # 11. MI-051-B: 保持时间裕量优化 (MAJ-007)
@@ -221,10 +259,14 @@ set_false_path -to [get_ports sec_fault_o]
 #           - s_axi_aclk (100MHz, 10ns) 和 xgmii_clk (156.25MHz, 6.4ns)
 #             频率较低, hold 裕量充足, 无需强制 uncertainty
 #           - 避免钝器掩盖其他域的真实 hold 问题 (GJB 5310 裕量)
+#     P1-04: 上述 "pcs_clk 域" 在综合/实现阶段实为 txusrclk2 (BUFG_GT(TXOUTCLK));
+#           pcs_clk 端口只在 XSIM 分支与 clock_monitor 采样路径上出现。
 #---------------------------------------------------------------------
-set_clock_uncertainty -hold 0.200 [get_clocks pcs_clk]
+set_clock_uncertainty -hold 0.200 [get_clocks $_pcs_domain_clk]
 set_clock_uncertainty -hold 0.200 [get_clocks s_axi_aclk]
 set_clock_uncertainty -hold 0.200 [get_clocks xgmii_clk]
+# P1-04: 原第一行引用 pcs_clk (综合后无寄存器负载) → 真实 PCS 域 hold 无 uncertainty;
+#        现引用 $_pcs_domain_clk (= txusrclk2), 与第 9 节 CDC 约束同源。
 # MI-059-F: 恢复全局施加 (MI-058-C6 移除导致 s_axi_aclk WHS=0.012ns, xgmii_clk WHS=0.037ns 回归)
 # LL-R-036: hold uncertainty 必须覆盖所有时钟域, 非仅根因域
 

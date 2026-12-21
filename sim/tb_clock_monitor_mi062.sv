@@ -92,13 +92,15 @@ module tb_clock_monitor_mi062;
         if (fail_cnt == 0) $display("  RESULT: PASS");
         else $display("  RESULT: FAIL");
         $display("========================================");
+        // P0-03: 失败必须以非零退出码上报 ($finish 恒 exit 0, 会被回归误判 PASS)
+        if (fail_cnt != 0) $fatal(1, "tb_clock_monitor_mi062: %0d check(s) FAILED", fail_cnt);
         $finish;
     end
 
     initial begin
         #100000;
-        $display("[FAIL] TB timeout");
-        $finish;
+        $display("[FAIL] TIMEOUT: TB timeout");
+        $fatal(1, "tb_clock_monitor_mi062: TIMEOUT");
     end
 
 endmodule
