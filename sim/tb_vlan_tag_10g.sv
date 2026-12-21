@@ -15,8 +15,19 @@
 //   TC8 TX passthru   : 已带标签帧 + passthru_en=1 → 不重复插入
 //   TC9 背压          : m_tready 50% 占空比, 插入/剥离结果仍正确
 //   TC10 无气泡       : 帧内输出拍必须满 8 字节 (仅帧尾拍可 tkeep<全 1)
+//   TC11 TX 插入 (24B) : 最短的"插入点在帧中"帧, 仅 1 个后转拍 → P1-01 定点用例
+//   TC12 TX 插入 (128B): 长帧, 后转 (carry) 持续 14 拍, 逐字节比对
+//   TC13 TX 插入 (1500B): 标准最大帧, 后转持续 186 拍, 逐字节比对
 //
-// 判定: 任一 TC 失败 → "RESULT: FAIL" + $fatal; 全通过 → "RESULT: PASS"
+// P1-01 回归要点: 后转拍 (carry_mode) 的 m_keep 必须与实际有效字节一致。
+//   修复前 rtl/mac/vlan_tag_10g.sv 的 `[2:0] nb3 = 3'd8` 被截断为 0,
+//   carry_mode 下 tot=4 → m_keep=0x0F, 每拍丢 4 字节; >20B 帧必现。
+//   因此 TC11~TC13 同时做三件事: 字节流逐字节比对、拍数比对、
+//   keep 掩码合法性 (必须是连续低位掩码) 与帧内整拍检查。
+//
+// 判定: 任一 TC 失败 (err_cnt/bad_total/bad_keep_total 非 0) →
+//   "RESULT: FAIL" + $fatal(1) (非零退出); 全部通过 → "RESULT: PASS"。
+//   不存在"打了 FAIL 仍打印 PASS"的路径。
 //=============================================================================
 module tb_vlan_tag_10g;
 
@@ -120,6 +131,7 @@ module tb_vlan_tag_10g;
     int          rx_bad_beats;    // 帧内 (非 tlast) 不满 8 字节的拍数
     int          rx_frames;
     int          bad_total = 0;   // 全测试期内帧内不满 8 字节的输出拍总数
+    int          bad_keep_total = 0;  // keep 不是"连续低位掩码"的输出拍总数
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -134,6 +146,13 @@ module tb_vlan_tag_10g;
             if (!m_tlast && (m_tkeep != 8'hFF)) begin
                 rx_bad_beats <= rx_bad_beats + 1;
                 bad_total    = bad_total + 1;
+            end
+            // P1-01: keep 必须是"低 lane 连续"掩码 (0x0F/0x1F/0x3F/.../0xFF)。
+            //   典型故障形态是数据 8 字节有效却给 keep=0x0F (高 4 lane 被丢),
+            //   这类"keep 比数据窄"的错误在此统计, 并与逐字节比对互相印证。
+            if ((m_tkeep & (m_tkeep + 8'h1)) != 8'h0) begin
+                bad_keep_total = bad_keep_total + 1;
+                $display("[FAIL] keep 掩码非连续低 lane: keep=%02h (time=%0t)", m_tkeep, $time);
             end
             if (m_tlast) rx_frames <= rx_frames + 1;
         end
@@ -208,6 +227,8 @@ module tb_vlan_tag_10g;
     // 逐字节比对
     task automatic cmp_bytes(input byte exp_bytes[$], input string tag);
         string got;
+        int    err0;
+        err0 = err_cnt;                       // P1-01: 按本用例基线判定, 不依赖全局累计
         `CHK(rx_bytes.size() == exp_bytes.size(),
              $sformatf("%s 字节数不符: exp=%0d got=%0d", tag, exp_bytes.size(), rx_bytes.size()))
         for (int i = 0; i < exp_bytes.size() && i < rx_bytes.size(); i++) begin
@@ -217,7 +238,7 @@ module tb_vlan_tag_10g;
                 i = exp_bytes.size();
             end
         end
-        if (err_cnt != 0) begin
+        if (err_cnt != err0) begin
             got = "";
             for (int i = 0; i < rx_bytes.size() && i < 24; i++)
                 got = {got, $sformatf("%02h ", rx_bytes[i])};
@@ -419,20 +440,94 @@ module tb_vlan_tag_10g;
         `CHK(ins_cnt == 16'd1, "TC9 背压下仍应插入一次")
 
         //==============================================================
-        // TC10 无气泡: 帧内输出拍必须满 8 字节
+        // TC11 TX 插入 24B (P1-01 定点用例: 最短的后转 carry 帧)
+        //   24B = 3 满拍: beat0(pos0) 透传, beat1(pos8) 插入, beat2(pos16)
+        //   进入 carry_mode (r0_nb=8) → 修复前 tot=4+0=4/m_keep=0x0F 丢 4B
+        //==============================================================
+        tc_num = 11;
+        reset_bus();
+        insert_en = 1'b1;
+        tci       = 16'h3064;
+        build_frame(pkt, 10, 16'h0800, 1'b0, 16'h0, 1'b0);    // 14+10 = 24B
+        `CHK(pkt.size() == 24, "TC11 帧构造长度应为 24")
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);
+        exp.push_back(8'h81); exp.push_back(8'h00);
+        exp.push_back(8'h30); exp.push_back(8'h64);
+        for (int i = 12; i < 24; i++) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC11 24B 插入");
+        `CHK(rx_bytes.size() == 28, $sformatf("TC11 插入后应为 28B, got=%0d", rx_bytes.size()))
+        // 24+4 = 28B → 3 满拍 + 1 个 4B 尾拍
+        `CHK(rx_beats == 4, $sformatf("TC11 输出拍数应为 4, got=%0d", rx_beats))
+        `CHK(ins_cnt == 16'd1, $sformatf("TC11 插入计数应为 1, got=%0d", ins_cnt))
+        `CHK(rx_frames == 1, $sformatf("TC11 应输出 1 帧, got=%0d", rx_frames))
+
+        //==============================================================
+        // TC12 TX 插入 128B: 16 拍帧, 后转 (carry) 覆盖 beat2~beat15 共 14 拍
+        //==============================================================
+        tc_num = 12;
+        reset_bus();
+        insert_en = 1'b1;
+        tci       = 16'h7FFF;
+        build_frame(pkt, 114, 16'h0800, 1'b0, 16'h0, 1'b0);   // 14+114 = 128B
+        `CHK(pkt.size() == 128, "TC12 帧构造长度应为 128")
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);
+        exp.push_back(8'h81); exp.push_back(8'h00);
+        exp.push_back(8'h7F); exp.push_back(8'hFF);
+        for (int i = 12; i < 128; i++) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC12 128B 插入");
+        `CHK(rx_bytes.size() == 132, $sformatf("TC12 插入后应为 132B, got=%0d", rx_bytes.size()))
+        `CHK(rx_beats == 17, $sformatf("TC12 输出拍数应为 17, got=%0d", rx_beats))
+        `CHK(ins_cnt == 16'd1, $sformatf("TC12 插入计数应为 1, got=%0d", ins_cnt))
+        `CHK(rx_frames == 1, $sformatf("TC12 应输出 1 帧, got=%0d", rx_frames))
+
+        //==============================================================
+        // TC13 TX 插入 1500B: 标准最大帧 (188 拍), 后转覆盖 beat2~beat187 共 186 拍
+        //   修复前该用例丢 740B, 是 P1-01 最直观的放大样本
+        //==============================================================
+        tc_num = 13;
+        reset_bus();
+        insert_en = 1'b1;
+        tci       = 16'h1234;
+        build_frame(pkt, 1486, 16'h0800, 1'b0, 16'h0, 1'b0);  // 14+1486 = 1500B
+        `CHK(pkt.size() == 1500, "TC13 帧构造长度应为 1500")
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);
+        exp.push_back(8'h81); exp.push_back(8'h00);
+        exp.push_back(8'h12); exp.push_back(8'h34);
+        for (int i = 12; i < 1500; i++) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done(20000);
+        cmp_bytes(exp, "TC13 1500B 插入");
+        `CHK(rx_bytes.size() == 1504, $sformatf("TC13 插入后应为 1504B, got=%0d", rx_bytes.size()))
+        // 1500+4 = 1504B → 188 个满拍 (1504 % 8 == 0, 末拍即 tlast)
+        `CHK(rx_beats == 188, $sformatf("TC13 输出拍数应为 188, got=%0d", rx_beats))
+        `CHK(ins_cnt == 16'd1, $sformatf("TC13 插入计数应为 1, got=%0d", ins_cnt))
+        `CHK(rx_frames == 1, $sformatf("TC13 应输出 1 帧, got=%0d", rx_frames))
+
+        //==============================================================
+        // TC10 无气泡 / keep 一致性 (全测试期累计, 放在最后)
         //==============================================================
         tc_num = 10;
         `CHK(bad_total == 0,
              $sformatf("TC10 帧内出现 %0d 个不满 8 字节的输出拍 (气泡)", bad_total))
+        `CHK(bad_keep_total == 0,
+             $sformatf("TC10 出现 %0d 个 keep 非连续低 lane 的输出拍", bad_keep_total))
 
         //==============================================================
-        // 汇总
+        // 汇总 (唯一 PASS 出口: 三项计数全为 0)
         //==============================================================
         repeat (5) @(posedge clk);
-        if (err_cnt == 0) begin
-            $display("RESULT: PASS (tb_vlan_tag_10g: 10 TC)");
+        if (err_cnt == 0 && bad_total == 0 && bad_keep_total == 0) begin
+            $display("RESULT: PASS (tb_vlan_tag_10g: 13 TC)");
         end else begin
-            $display("RESULT: FAIL (%0d errors)", err_cnt);
+            $display("RESULT: FAIL (errors=%0d, bad_beats=%0d, bad_keep=%0d)",
+                     err_cnt, bad_total, bad_keep_total);
             $fatal(1, "tb_vlan_tag_10g FAILED");
         end
         $finish;
@@ -440,7 +535,7 @@ module tb_vlan_tag_10g;
 
     // 全局超时保护
     initial begin
-        #2_000_000;
+        #5_000_000;
         $display("RESULT: FAIL (timeout)");
         $fatal(1, "tb_vlan_tag_10g TIMEOUT");
     end

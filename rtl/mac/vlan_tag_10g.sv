@@ -39,9 +39,16 @@
 // 假设 (AXI-Stream 标准): 只有帧尾拍 (tlast) 允许 tkeep 非全 1; 因此帧内字节
 //   偏移 12 恒位于 pos==8 的拍的 lane 4..5。SVA 在 XSIM 下检查该前提与
 //   "帧内输出拍 tkeep 全 1"(即无气泡的半拍)。
+//   P1-01: 该前提只对 TX 插入路径成立。RX 侧上游 rx_engine_10g 在 fcs_strip_i=1
+//   时以 4 字节 FCS 尾缓冲整体后移数据流, 帧首拍恒为 4 字节 (keep=0x0F, tlast=0),
+//   本模块的 pos==8 定位在该流下无法命中 (Q-in-Q/0x88A8 之外的 VLAN 剥离失效),
+//   列为遗留 P1-01-R1, 需架构决策 (rx_engine 输出 8 字节对齐 vs 本模块支持任意
+//   lane 偏移) 后整改; 因此两条整拍 SVA 已限定为 ins_mode。
 //
-// 验证状态: 静态审查 + PySlang 解析通过; XSim 仿真需回 Vivado 2020.2 环境执行
-//   `cd sim && make test_vlan` (本沙箱无 xsim).
+// 验证状态: 静态审查 (PySlang) + 修复后 Verilator 5.055 C++ 模型实跑
+//   (tb_vlan_tag_10g 13 TC 全通过; 修复前同一 TB 在 TC2/TC3/TC9/TC11~TC13 失败);
+//   XSim 仿真仍属 NOT RUN, 需回 Vivado 2020.2 环境执行
+//   `cd sim && make test_vlan`。
 //=============================================================================
 module vlan_tag_10g (
     input  logic        clk,
@@ -182,16 +189,20 @@ module vlan_tag_10g (
     //   sliced : 本拍输出数据 (插入时含标签, 剥离时删除标签)
     //   tot    : 窗口内有效字节数;  ov : 超出 8 字节需跨拍保持的字节数
     //==================================================================
-    wire [2:0]  nb3    = (r0_nb >= 5'd8) ? 3'd8 : r0_nb[2:0];
+    // P1-01: 原 `wire [2:0] nb3 = (r0_nb>=8)?3'd8:r0_nb[2:0]` 把 3'd8 截断成 0,
+    //   使 carry_mode 下 tot=4+0=4、sh=4、m_keep=0x0F, 而 b0 实际含 8 字节有效数据
+    //   → 每个后转拍丢掉 r0_data[63:32] 的 4 字节 (>20B 帧必然触发)。
+    //   r0_nb 由 popc8(r0_keep) 产生, 天然 ≤8, 直接用 5 bit 承载即可。
+    wire [4:0]  nb3    = r0_nb;
     wire [63:0] b0     = {r0_data[31:0], r0_ff};   // 后转态: r0_ff 在前
     wire [63:0] b1     = {tci_i[7:0], tci_i[15:8], VLAN_TPID[7:0], VLAN_TPID[15:8],
                           r0_data[31:0]};          // 插入拍: {TAG, 原字节 8..11}
     wire [63:0] sliced = ins_fire ? b1
                        : (carry_mode ? b0
                          : (str_here ? {16'h0, r0_data[31:0]} : r0_data));
-    wire [4:0]  tot    = ins_fire ? 5'd8
-                       : (str_here ? 5'd4
-                         : (carry_mode ? (5'd4 + {2'b0, nb3}) : {2'b0, nb3}));
+    wire [4:0]  tot    = ins_fire   ? 5'd8
+                       : (str_here  ? 5'd4
+                         : (carry_mode ? (5'd4 + nb3) : nb3));
     // 溢出字节数: 插入拍 / 后转态把本拍高半拍 (nb-4) 挤到下一拍; 其余无溢出
     wire        ff_mode = ins_fire || carry_mode;
     wire [4:0]  ov     = (ff_mode && (r0_nb > 5'd4)) ? (r0_nb - 5'd4) : 5'd0;
@@ -458,17 +469,25 @@ module vlan_tag_10g (
     // SVA: 输入前提 / 无气泡不变量 / 配置合法性
     //==================================================================
     // 帧内拍必须满 8 字节 (AXI-Stream 标准: 只有 tlast 拍允许 tkeep 非全 1)
+    // P1-01: 该前提只对 TX 插入路径成立 (上游为用户 AXI-S 主设备, 遵守
+    //   "仅 last 拍可稀疏 keep")。RX 路径的上游 rx_engine_10g 在 fcs_strip_i=1
+    //   时用 4 字节 FCS 尾缓冲把数据流整体后移 4 字节, 帧首拍固定输出
+    //   4 字节 (keep=0x0F) 且 tlast=0 —— 属该级固有行为, 不是本模块的气泡,
+    //   故输入/输出整拍断言限定在 ins_mode。RX 侧的拍对齐问题见 P1-01-R1
+    //   (剥离路径按 frame 内字节偏移==8 定位 TPID, 4 字节偏移流下无法命中),
+    //   需架构决策后单独整改, 不在本断言范围内掩盖。
     property p_s_full_beat;
         @(posedge clk) disable iff (!rst_n)
-        (s_tvalid && !s_tlast) |-> (&s_tkeep);
+        (ins_mode && s_tvalid && !s_tlast) |-> (&s_tkeep);
     endproperty
     assert property (p_s_full_beat)
         else $error("SVA FAIL: 帧内输入拍 tkeep 非全 1 (pos=%0d)", s_pos);
 
     // 帧内输出拍必须满 8 字节 → 数据通路不产生半拍/空拍 (无气泡)
+    // 同上: 仅对 TX 插入路径 (本模块自己产生拍边界) 成立。
     property p_m_full_beat;
         @(posedge clk) disable iff (!rst_n)
-        (m_tvalid && !m_tlast) |-> (&m_tkeep);
+        (ins_mode && m_tvalid && !m_tlast) |-> (&m_tkeep);
     endproperty
     assert property (p_m_full_beat)
         else $error("SVA FAIL: 帧内输出拍 tkeep 非全 1 (半拍气泡)");
