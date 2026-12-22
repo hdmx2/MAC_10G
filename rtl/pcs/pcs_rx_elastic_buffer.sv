@@ -21,7 +21,7 @@
 //      未读数据 (drift 模型可复现)。修正后每次删除净排空 1 条, ±ppm 有界。
 //
 //   删除阈值约束: OVERFLOW_THRESHOLD + 3 (3-FF 同步滞后) + 1 <= FIFO_DEPTH
-//     N=8  → OVERFLOW_THRESHOLD <= 4
+//     N=8  → OVERFLOW_THRESHOLD <= 4   (本轮取 2, 稳态驻留 ≈3 条)
 //     N=16 → OVERFLOW_THRESHOLD <= 12
 //   sim/latency/eb_drift_check.py 已按 ±100/±200 ppm、1e6 列核对。
 
@@ -30,7 +30,7 @@ import mac_10g_pkg::*;
 module pcs_rx_elastic_buffer #(
     parameter FIFO_DEPTH            = 8,
     parameter HALF_FULL_THRESHOLD   = 4,
-    parameter OVERFLOW_THRESHOLD    = 4,
+    parameter OVERFLOW_THRESHOLD    = 2,
     parameter UNDERFLOW_THRESHOLD   = 2,
     parameter SETTLE_CYCLES         = 2
 ) (
@@ -191,6 +191,37 @@ module pcs_rx_elastic_buffer #(
     // COVER: 读侧删除 IDLE (正频偏补偿生效)
     cover_idle_delete: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
         del_idle);
+
+    // SVA-EB-04: 水位边界 —— 运行期读侧水位不得超过 FIFO 深度
+    //   (指针按 2^PT_W 回绕, 读侧水位只可能 0..FIFO_DEPTH; 出现更大值说明
+    //    读指针越过同步写指针, 即已读到未写数据)
+    property p_level_bounded;
+        @(posedge rd_clk) disable iff(!rd_rst_n)
+        startup_done |-> (rd_level_wire <= FIFO_DEPTH[PT_W-1:0]);
+    endproperty
+    a_level_bounded: assert property(p_level_bounded)
+        else $error("SVA-EB-04 FAIL: 读侧水位超出 FIFO_DEPTH (读指针越界)");
+
+    // SVA-EB-05: 删除 IDLE 拍必须同拍输出下一条目 (不丢数据, 不空转一拍)
+    property p_del_outputs_data;
+        @(posedge rd_clk) disable iff(!rd_rst_n)
+        del_idle_d |-> rd_valid_o;
+    endproperty
+    a_del_outputs_data: assert property(p_del_outputs_data)
+        else $error("SVA-EB-05 FAIL: 删除 IDLE 拍没有同时输出下一条目");
+
+    // SVA-EB-06: 插入 IDLE 拍输出必须是 IDLE 条目且读指针不动
+    //   (指针不动由 SVA-EB-02 覆盖, 这里只查输出内容)
+    property p_ins_outputs_idle;
+        @(posedge rd_clk) disable iff(!rd_rst_n)
+        ins_idle_d |-> (rd_valid_o && (rd_data_o == EB_IDLE_ENTRY));
+    endproperty
+    a_ins_outputs_idle: assert property(p_ins_outputs_idle)
+        else $error("SVA-EB-06 FAIL: 插入拍输出不是 IDLE 条目");
+
+    // COVER: 水位触到删除阈值 (阈值是否过低/过高的覆盖证据)
+    cover_ovf_threshold: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
+        startup_done && (rd_level_wire >= OVERFLOW_THRESHOLD));
 
     // COVER: overflow detected
     cover_overflow: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
