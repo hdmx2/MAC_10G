@@ -226,7 +226,8 @@ class ElasticBuffer:
 
 class RxPath:
     def __init__(self, eb_depth=32, eb_half=16, eb_ovf=30, ppm=0.0, seed=0,
-                 settle=20, cdc_depth=16384, level_fix=False, del_mode='legacy'):
+                 settle=20, cdc_depth=16384, level_fix=False, del_mode='legacy',
+                 axis_reg=True):
         rnd = random.Random(seed)
         self.t_pcs = T_PCS * (1.0 - ppm * 1e-6)
         self.t_xgmii = T_XGMII
@@ -256,6 +257,7 @@ class RxPath:
         self.cdc_r = 0
         self.cs1 = self.cs2 = self.cs3 = 0
         self.cdc_overflow = 0
+        self.axis_reg = axis_reg
         # axis_if_rx
         self.ax_valid = 0
         self.ax_keep_nz = 0
@@ -342,6 +344,17 @@ class RxPath:
     def saxi_step(self, tready=1):
         self.cs1, self.cs2, self.cs3 = self.cdc_w, self.cs1, self.cs2
         empty = (self.cdc_r == self.cs3)
+        if not self.axis_reg:
+            # PERF-RX-LAT-64NS: axis_if_rx 取消输出寄存, tvalid = !empty,
+            # 数据 = FIFO show-ahead 头字, rd_en = tvalid && tready
+            if not empty:
+                nk, nl, nf = self.cdc[self.cdc_r % self.cdc_depth]
+                self.ax_valid, self.ax_keep_nz, self.ax_last, self.ax_fid = 1, nk, nl, nf
+                if tready:
+                    self.cdc_r += 1
+            else:
+                self.ax_valid, self.ax_keep_nz, self.ax_last, self.ax_fid = 0, 0, 0, None
+            return
         pop = (not empty) and ((not self.ax_valid) or tready)
         nv, nk, nl = self.ax_valid, self.ax_keep_nz, self.ax_last
         nf = self.ax_fid
@@ -375,12 +388,12 @@ def to_words(cols):
 
 
 def run_latency(frames, eb_depth, eb_half, eb_ovf, ppm=0.0, seed=0, settle=20,
-                level_fix=False, del_mode='legacy'):
+                level_fix=False, del_mode='legacy', axis_reg=True):
     cols, meta = build_line(frames, isolated=True)
     words = to_words(cols)
     p = RxPath(eb_depth=eb_depth, eb_half=eb_half, eb_ovf=eb_ovf, ppm=ppm,
                seed=seed, settle=settle, level_fix=level_fix,
-               del_mode=del_mode)
+               del_mode=del_mode, axis_reg=axis_reg)
     t_xgmii, t_block, t_line = {}, {}, {}
     block_idx = 0
     word_time = []     # 每个 32-bit 字被 pcs 沿采样的时刻
@@ -435,14 +448,23 @@ def run_latency(frames, eb_depth, eb_half, eb_ovf, ppm=0.0, seed=0, settle=20,
                 p.cdc_w += 1
             p.next_xgmii += p.t_xgmii
         else:
+            # axis_if_rx 输出级:
+            #   axis_reg=True  → m_axis_* 为寄存器输出, 本沿更新后要到下一 s_axi 沿
+            #                    才对端口可见, 因此采样"本沿之前的寄存器值";
+            #   axis_reg=False → tvalid=tvalid_comb(!empty)、数据=FIFO show-ahead 头字,
+            #                    与 FIFO 头字同沿可见, 采样本沿之后的值 (少 1 拍 = 10ns)。
+            pv, pk, pf = p.ax_valid, p.ax_keep_nz, p.ax_fid
             p.saxi_step()
-            if p.ax_valid and p.ax_keep_nz and expect_first and p.ax_fid is not None:
+            if p.axis_reg:
+                cv, ck, cf = pv, pk, pf
+            else:
+                cv, ck, cf = p.ax_valid, p.ax_keep_nz, p.ax_fid
+            if cv and ck and expect_first and cf is not None:
                 expect_first = False
-                fid = p.ax_fid
-                if fid not in axis_first:
-                    axis_first[fid] = t
+                if cf not in axis_first:
+                    axis_first[cf] = t
                     n_axis_frames += 1
-            if p.ax_valid and p.ax_last:
+            if cv and p.ax_last:
                 expect_first = True
             p.next_saxi += p.t_saxi
         guard += 1
@@ -484,7 +506,7 @@ def pct(vals, q):
 
 
 def run_drift(cycles, ppm, depth, half, ovf, settle=20, level_fix=False,
-              del_mode='legacy'):
+              del_mode='legacy', axis_reg=True):
     rnd = random.Random(7)
     frames = []
     total = 0
@@ -495,7 +517,8 @@ def run_drift(cycles, ppm, depth, half, ovf, settle=20, level_fix=False,
     cols, meta = build_line(frames, ifg_scale=1.0)
     words = to_words(cols)
     p = RxPath(eb_depth=depth, eb_half=half, eb_ovf=ovf, ppm=ppm, seed=11,
-               settle=settle, level_fix=level_fix, del_mode=del_mode)
+               settle=settle, level_fix=level_fix, del_mode=del_mode,
+               axis_reg=axis_reg)
 
     tag_seq = [c[2] for c in cols]
     expect = [(c[0], c[1]) for c in cols]
@@ -639,6 +662,10 @@ def main():
     ap.add_argument('--del-mode', default='legacy',
                     choices=['legacy', 'skip'],
                     help='skip: 删除 IDLE 的同拍输出下一条并 +2 (本轮 RTL 修正)')
+    ap.add_argument('--axis-reg', dest='axis_reg', action='store_true', default=True,
+                    help='axis_if_rx 保留 1 拍输出寄存 (旧实现)')
+    ap.add_argument('--no-axis-reg', dest='axis_reg', action='store_false',
+                    help='axis_if_rx 取消输出寄存 (本轮: show-ahead 直驱)')
     ap.add_argument('--level-fix', action='store_true',
                     help='EB 水位回绕补偿改用 2^PT_W（修正 RTL 的 DEPTH+1）')
     ap.add_argument('--json', default='')
@@ -670,7 +697,8 @@ def main():
             for seed in range(a.seeds):
                 r = run_latency([length] * a.frames, dep, half, ovf,
                                 ppm=a.ppm, seed=seed, settle=st,
-                                level_fix=a.level_fix, del_mode=a.del_mode)
+                                level_fix=a.level_fix, del_mode=a.del_mode,
+                                axis_reg=a.axis_reg)
                 for k in agg:
                     agg[k].extend(r['samples'][k])
                 ebstat = r['eb']
