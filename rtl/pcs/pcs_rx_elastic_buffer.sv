@@ -12,8 +12,9 @@
 //   1) 深度/阈值 N=32 → N=8 (全部参数化, 默认 8), 水位回绕按 2^PT_W 计算
 //      (原实现回绕分支用 FIFO_DEPTH+1 补偿, 与 PT_W 位指针空间不一致,
 //       wr<rd 时水位恒被高估 ≥ FIFO_DEPTH+1, 导致误删/误报 overflow)
-//   2) 启动屏蔽窗口 SETTLE_CYCLES 参数化, 默认 20 → 4
-//      (只需覆盖 3-FF 写指针同步链 + 1 拍预取, 原 20 拍纯属余量, 直接计入延迟)
+//   2) 启动屏蔽窗口 SETTLE_CYCLES 参数化, 默认 20 → 2 (本轮 4 → 2)
+//      (只需覆盖 3-FF 写指针同步链 + 1 拍预取, 原 20 拍纯属余量, 直接计入延迟;
+//       窗口内只预取不输出, 提前退出最坏后果是多插几个 IDLE 列, 不丢数据)
 //   3) 删除 IDLE 拍改为「删除 + 同拍输出下一条目, 指针 +2」
 //      原实现删除拍不输出、指针只 +1, 与普通读拍消耗的条目数相同, 对水位没有
 //      任何收敛作用: 读侧恒速自由走时, +ppm 频偏下水位数只增不减, 最终溢出覆盖
@@ -31,7 +32,7 @@ module pcs_rx_elastic_buffer #(
     parameter HALF_FULL_THRESHOLD   = 4,
     parameter OVERFLOW_THRESHOLD    = 4,
     parameter UNDERFLOW_THRESHOLD   = 2,
-    parameter SETTLE_CYCLES         = 4
+    parameter SETTLE_CYCLES         = 2
 ) (
     input  logic        wr_clk,
     input  logic        rd_clk,
