@@ -1356,6 +1356,24 @@
         "mac_10g_top"
       ],
       "notes": "PERF-RX-LAT-64NS: RX 延迟守卫。XGMII RX 首列(/S/) → m_axis_rx 首拍, 64/512/1518 各 1000 帧, 断言 max<=64ns; 记录 fifo_level 直方图与 EB overflow/underflow 事件; 需 PCS_CTRL=0x00010041 (tx/rx enable + PCS_NEAR loopback)"
+    },
+    {
+      "id": "FC-076",
+      "name": "tb_axis_if_rx",
+      "top": "tb_axis_if_rx",
+      "file": "sim/tb_axis_if_rx.sv",
+      "category": "interface",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "fatal",
+      "timeout_sec": 600,
+      "est_sec": 120,
+      "needs_glbl": false,
+      "dut": [
+        "cdc_async_fifo",
+        "axis_if_rx"
+      ],
+      "notes": "PERF-RX-LAT-64NS: axis_if_rx show-ahead 直驱 + AXI-Stream 背压语义。随机 tready、单拍帧、最大帧(DEPTH拍)、复位中途、tlast/tkeep 一致性; 失败 $fatal"
     }
   ]
 }

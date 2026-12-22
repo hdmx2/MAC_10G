@@ -19,11 +19,13 @@
 //   需先写 0xFF0 解锁, 再写 PCS_CTRL = tx_enable[0] | rx_enable[16] | loopback[7:6]=01
 //   (复位值 0, PRD S-002.4; 见 rtl/top/mac_10g_top.sv:335/770)
 //
-// 测量口径 (与 DD §8.7 一致)
-//   起点: XGMII RX 首列 (/S/) 所在 xgmii_clk 沿
-//   终点: m_axis_rx_tvalid && tkeep!=0 的首拍所在 s_axi_aclk 沿
-//   注: MAC RX 会剥掉前导/SFD, AXIS 首字节是 DA; 两者相差不足 1 个 XGMII 列,
-//       因此该口径等价于"弹性缓冲输出列 → AXIS 首拍", 与 PRD 定义一致。
+// 测量口径 (两种, 均记录)
+//   XGMII 口径 = PRD 口径: 起点 XGMII RX 首列 (/S/) 所在 xgmii_clk 沿,
+//                          终点 m_axis_rx_tvalid && tkeep!=0 的首拍 s_axi 沿
+//   GTY 线侧口径: 起点 = 含 /S/ 的 66-bit 块中第一个 32-bit 字进入 RX gearbox
+//                 的 pcs 沿 (层次化探针 u_pcs_pma.u_gearbox.rx_data_i/rx_valid_i,
+//                 块首字序号 = 66*b/32, 与模型 P_line 一致),
+//                 终点同上。比 XGMII 口径多出 gearbox 组块 (结构性 6.4ns)。
 //
 // 帧间隔
 //   每帧发完后等待 (拍数×10ns + 200ns) 再发下一帧, 保证 RX CDC FIFO 在下一帧
@@ -32,7 +34,7 @@
 //   若背靠背连发, 队列积压会把排队时延混进测量结果。
 //
 // 判定 (任一不满足即 FAIL)
-//   J1: 每个帧长的 latency max <= 64 ns
+//   J1: 每个帧长 × 每种口径的 latency max <= 64 ns
 //   J2: RX 帧数 == TX 帧数 (无丢帧/无重复)
 //   J3: 弹性缓冲 overflow/underflow 事件计数 == 0 (本场景为无频偏、单帧流)
 //
@@ -230,11 +232,13 @@ module tb_rx_latency_64ns;
     real   t_xgmii_start [0:N_FRAMES*4-1];
     int    n_xgmii_start = 0;
 
-    // 延迟样本 (按帧长分组)
-    real   lat_64   [0:N_FRAMES-1];
-    real   lat_512  [0:N_FRAMES-1];
-    real   lat_1518 [0:N_FRAMES-1];
-    int    n_lat_64 = 0, n_lat_512 = 0, n_lat_1518 = 0;
+    // 时间戳队列: GTY 线侧 (RX gearbox 输入 32-bit 字流) 首字 → 帧序号
+    real   t_line_start [0:N_FRAMES*4-1];
+    int    n_line_start = 0;
+
+    // 延迟样本 (三段帧长连续存放: [0,N)=64B, [N,2N)=512B, [2N,3N)=1518B)
+    real   lat_x [0:3*N_FRAMES-1];   // XGMII RX 首列 → AXIS 首拍 (PRD 口径)
+    real   lat_l [0:3*N_FRAMES-1];   // GTY 线侧首字 → AXIS 首拍 (线侧口径)
 
     // fifo_level 直方图 (0..63)
     int    level_hist [0:63];
@@ -281,6 +285,38 @@ module tb_rx_latency_64ns;
     end
 
     //=========================================================================
+    // GTY 线侧探针: RX gearbox 输入 32-bit 字流的"块首字"时间戳 (pcs_clk 域)
+    //   口径与模型 P_line 一致: 含 /S/ 的 66-bit 块, 其第一个 32-bit 字进入
+    //   RX gearbox 的 pcs 沿 (66bit/块 需 3 个 32-bit 字, 故块首字序号 = 66*b/32)
+    //=========================================================================
+    int  gb_w_cnt = 0;                 // 进入 RX gearbox 的 32-bit 字数
+    int  gb_b_cnt = 0;                 // RX gearbox 已输出块数
+    real gb_w_time [0:15];             // 最近 16 个字的到达时刻 (环形)
+
+    always @(posedge pcs_clk) begin
+        if (rst_n) begin
+            if (dut.u_pcs_pma.u_gearbox.rx_valid_i) begin
+                gb_w_time[gb_w_cnt % 16] = $realtime;
+                gb_w_cnt = gb_w_cnt + 1;
+            end
+            if (dut.u_pcs_pma.u_gearbox.rx_valid_o) begin
+                // 含 /S/ 的块: 同步头 2'b01 且 lane0 = 0xFB (payload[7:0])
+                if ((dut.u_pcs_pma.u_gearbox.rx_block_o[1:0] == 2'b01) &&
+                    (dut.u_pcs_pma.u_gearbox.rx_block_o[9:2] == 8'hFB)) begin
+                    int widx;
+                    widx = (66 * gb_b_cnt) / 32;
+                    if (((gb_w_cnt - widx) <= 16) && (widx >= 0)) begin
+                        if (n_line_start < N_FRAMES*4)
+                            t_line_start[n_line_start] = gb_w_time[widx % 16];
+                        n_line_start = n_line_start + 1;
+                    end
+                end
+                gb_b_cnt = gb_b_cnt + 1;
+            end
+        end
+    end
+
+    //=========================================================================
     // AXI-Stream RX 首拍探针 (s_axi_clk 域)
     //=========================================================================
     logic rx_in_frame = 1'b0;
@@ -288,15 +324,10 @@ module tb_rx_latency_64ns;
     always @(posedge s_axi_aclk) begin
         if (rst_n && m_axis_rx_tvalid && (m_axis_rx_tkeep != 8'h00)) begin
             if (!rx_in_frame) begin
-                real lat;
-                lat = $realtime - t_xgmii_start[rx_frames_done];
-                // 按发帧顺序归档 (发送器按 64 → 512 → 1518 三段)
-                if (rx_frames_done < N_FRAMES)
-                    lat_64[rx_frames_done] = lat;
-                else if (rx_frames_done < 2*N_FRAMES)
-                    lat_512[rx_frames_done - N_FRAMES] = lat;
-                else if (rx_frames_done < 3*N_FRAMES)
-                    lat_1518[rx_frames_done - 2*N_FRAMES] = lat;
+                if (rx_frames_done < 3*N_FRAMES) begin
+                    lat_x[rx_frames_done] = $realtime - t_xgmii_start[rx_frames_done];
+                    lat_l[rx_frames_done] = $realtime - t_line_start[rx_frames_done];
+                end
                 rx_frames_done = rx_frames_done + 1;
             end
             if (m_axis_rx_tlast) rx_in_frame <= 1'b0;
@@ -350,39 +381,44 @@ module tb_rx_latency_64ns;
     endtask
 
     //=========================================================================
-    // 统计工具
+    // 统计工具: 对全局样本数组的 [base, base+n) 段求分位数/最大值
     //=========================================================================
-    function automatic real pctl(input int n, input real arr [0:N_FRAMES-1],
-                                 input real q);
-        real tmp [0:N_FRAMES-1];
+    function automatic real pctl_seg(input int base, input int n,
+                                     input real arr [0:3*N_FRAMES-1],
+                                     input real q);
+        real tmp [0:3*N_FRAMES-1];
         int  i, j, k;
         real key;
         begin
-            for (i = 0; i < n; i = i + 1) tmp[i] = arr[i];
-            // 插入排序 (n<=1000, 仅收尾统计用)
-            for (i = 1; i < n; i = i + 1) begin
-                key = tmp[i];
-                j = i - 1;
-                while (j >= 0 && tmp[j] > key) begin
-                    tmp[j+1] = tmp[j];
-                    j = j - 1;
+            if (n <= 0) begin
+                pctl_seg = 0.0;
+            end else begin
+                for (i = 0; i < n; i = i + 1) tmp[i] = arr[base + i];
+                for (i = 1; i < n; i = i + 1) begin
+                    key = tmp[i];
+                    j = i - 1;
+                    while (j >= 0 && tmp[j] > key) begin
+                        tmp[j+1] = tmp[j];
+                        j = j - 1;
+                    end
+                    tmp[j+1] = key;
                 end
-                tmp[j+1] = key;
+                k = (n - 1) * q;
+                if (k < 0) k = 0;
+                if (k > n - 1) k = n - 1;
+                pctl_seg = tmp[k];
             end
-            k = (n - 1) * q;
-            if (k < 0) k = 0;
-            if (k > n - 1) k = n - 1;
-            pctl = tmp[k];
         end
     endfunction
 
-    function automatic real amax(input int n, input real arr [0:N_FRAMES-1]);
+    function automatic real amax_seg(input int base, input int n,
+                                     input real arr [0:3*N_FRAMES-1]);
         real m;
         int i;
         begin
             m = 0.0;
-            for (i = 0; i < n; i = i + 1) if (arr[i] > m) m = arr[i];
-            amax = m;
+            for (i = 0; i < n; i = i + 1) if (arr[base + i] > m) m = arr[base + i];
+            amax_seg = m;
         end
     endfunction
 
@@ -462,52 +498,39 @@ module tb_rx_latency_64ns;
         // 等待尾部排空
         repeat (2000) @(posedge s_axi_aclk);
 
-        n_lat_64   = (rx_frames_done > N_FRAMES)      ? N_FRAMES : rx_frames_done;
-        n_lat_512  = (rx_frames_done > 2*N_FRAMES)    ? N_FRAMES :
-                     (rx_frames_done > N_FRAMES)      ? (rx_frames_done - N_FRAMES) : 0;
-        n_lat_1518 = (rx_frames_done > 2*N_FRAMES)    ? (rx_frames_done - 2*N_FRAMES) : 0;
-        if (n_lat_1518 > N_FRAMES) n_lat_1518 = N_FRAMES;
-
-        $display("----------------------------------------------------------------");
-        $display(" RX 延迟 (ns)        样本    P50      P99      max    预算");
-        if (n_lat_64 > 0) begin
-            p50 = pctl(n_lat_64, lat_64, 0.50);
-            p99 = pctl(n_lat_64, lat_64, 0.99);
-            mx  = amax(n_lat_64, lat_64);
-            $display("  64B 帧            %5d  %7.2f  %7.2f  %7.2f  %6.1f",
-                     n_lat_64, p50, p99, mx, LAT_BUDGET_NS);
-            check(mx <= LAT_BUDGET_NS,
-                  $sformatf("J1a: 64B 帧 max=%0.2fns <= %0.1fns", mx, LAT_BUDGET_NS));
-        end else begin
-            check(1'b0, "J1a: 64B 帧无样本 (RX 通路未通, 检查 loopback/PCS_CTRL)");
-        end
-        if (n_lat_512 > 0) begin
-            p50 = pctl(n_lat_512, lat_512, 0.50);
-            p99 = pctl(n_lat_512, lat_512, 0.99);
-            mx  = amax(n_lat_512, lat_512);
-            $display("  512B 帧           %5d  %7.2f  %7.2f  %7.2f  %6.1f",
-                     n_lat_512, p50, p99, mx, LAT_BUDGET_NS);
-            check(mx <= LAT_BUDGET_NS,
-                  $sformatf("J1b: 512B 帧 max=%0.2fns <= %0.1fns", mx, LAT_BUDGET_NS));
-        end else begin
-            check(1'b0, "J1b: 512B 帧无样本");
-        end
-        if (n_lat_1518 > 0) begin
-            p50 = pctl(n_lat_1518, lat_1518, 0.50);
-            p99 = pctl(n_lat_1518, lat_1518, 0.99);
-            mx  = amax(n_lat_1518, lat_1518);
-            $display("  1518B 帧          %5d  %7.2f  %7.2f  %7.2f  %6.1f",
-                     n_lat_1518, p50, p99, mx, LAT_BUDGET_NS);
-            check(mx <= LAT_BUDGET_NS,
-                  $sformatf("J1c: 1518B 帧 max=%0.2fns <= %0.1fns", mx, LAT_BUDGET_NS));
-        end else begin
-            check(1'b0, "J1c: 1518B 帧无样本");
+        //--- 统计与判定: 两种口径 × 三段帧长 ---
+        for (i = 0; i < 3; i = i + 1) begin
+            int base, cnt, len;
+            real px, lx, ll;
+            case (i)
+                0:       begin base = 0;          len = 64;   end
+                1:       begin base = N_FRAMES;   len = 512;  end
+                default: begin base = 2*N_FRAMES; len = 1518; end
+            endcase
+            cnt = rx_frames_done - base;
+            if (cnt > N_FRAMES) cnt = N_FRAMES;
+            if (cnt < 0) cnt = 0;
+            if (cnt > 0) begin
+                px = pctl_seg(base, cnt, lat_x, 0.50);
+                p99 = pctl_seg(base, cnt, lat_x, 0.99);
+                mx  = amax_seg(base, cnt, lat_x);
+                lx  = pctl_seg(base, cnt, lat_l, 0.50);
+                ll  = amax_seg(base, cnt, lat_l);
+                $display("  %4dB 帧 xgmii口径: n=%4d P50=%7.2f P99=%7.2f max=%7.2f | 线侧口径: P50=%7.2f max=%7.2f",
+                         len, cnt, px, p99, mx, lx, ll);
+                check(mx <= LAT_BUDGET_NS,
+                      $sformatf("J1[%0dB,XGMII口径] max=%0.2fns <= %0.1fns", len, mx, LAT_BUDGET_NS));
+                check(ll <= LAT_BUDGET_NS,
+                      $sformatf("J1[%0dB,GTY线侧] max=%0.2fns <= %0.1fns", len, ll, LAT_BUDGET_NS));
+            end else begin
+                check(1'b0, $sformatf("J1[%0dB] 无样本 (RX 通路未通, 检查 loopback/PCS_CTRL)", len));
+            end
         end
 
         //--- J2: 无丢帧/重复 ---
         $display("----------------------------------------------------------------");
-        $display(" TX 帧数 %0d / RX 帧数 %0d / XGMII 首列 %0d",
-                 tx_frames_done, rx_frames_done, n_xgmii_start);
+        $display(" TX 帧数 %0d / RX 帧数 %0d / XGMII 首列 %0d / 线侧首字 %0d",
+                 tx_frames_done, rx_frames_done, n_xgmii_start, n_line_start);
         check(rx_frames_done == tx_frames_done,
               $sformatf("J2: RX 帧数(%0d) == TX 帧数(%0d)", rx_frames_done, tx_frames_done));
 
