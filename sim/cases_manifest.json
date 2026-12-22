@@ -1339,6 +1339,23 @@
       "tests": 2,
       "exclude_code": "unsupported-cocotb",
       "reason": "cocotb 运行器未接入: sim/Makefile 无 cocotb target, runner 无 cocotb/make; 另 tb_mac_10g_top.py 使用 dut.sys_clk / dut.rst_n 等端口, 与当前 mac_10g_top 端口表 (xgmii_clk/pcs_clk/s_axi_aclk) 不一致, 需先修 TB 才能运行"
+    },
+    {
+      "id": "FC-075",
+      "name": "tb_rx_latency_64ns",
+      "top": "tb_rx_latency_64ns",
+      "file": "sim/tb_rx_latency_64ns.sv",
+      "category": "integration",
+      "status": "active",
+      "runner": "xsim",
+      "judge": "strict",
+      "timeout_sec": 1800,
+      "est_sec": 600,
+      "needs_glbl": false,
+      "dut": [
+        "mac_10g_top"
+      ],
+      "notes": "PERF-RX-LAT-64NS: RX 延迟守卫。XGMII RX 首列(/S/) → m_axis_rx 首拍, 64/512/1518 各 1000 帧, 断言 max<=64ns; 记录 fifo_level 直方图与 EB overflow/underflow 事件; 需 PCS_CTRL=0x00010041 (tx/rx enable + PCS_NEAR loopback)"
     }
   ]
 }
