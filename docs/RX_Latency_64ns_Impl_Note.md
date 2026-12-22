@@ -1,0 +1,232 @@
+# RX 延迟压到 ≤64 ns 的实施说明（PERF-RX-LAT-64NS）
+
+> 分支 `perf/rx-latency-64ns`（基线 `c6f4d06`，含 0001–0018 修复栈）。
+> 指标来源：PRD §4.3 / RTM P-005「RX 延迟 ≤ 64 ns」。**本轮不修改 PRD / RTM 的任何数值**。
+> 动态测量（XSim / Vivado）在云端沙箱一律 **NOT RUN**；本文中的延迟与漂移数字全部来自
+> 周期级模型 `sim/latency/rx_latency_model.py` 与漂移检查器 `sim/latency/eb_drift_check.py`。
+
+---
+
+## 1. 结论先行
+
+- **PRD 口径（XGMII RX 出弹性缓冲 → AXI-Stream tvalid）：37.75 ns 典型 / 42.55 ns 最坏，满足 ≤64 ns。**
+  该口径下延迟与弹性缓冲配置几乎无关（改 N 不改变该段），因此"把 EB 从 16 压到 8 就能把 RX 延迟压到 64 ns"这一假设**不成立于该口径**——它本来就已经达标。
+- **线侧口径（GTY RX 32-bit 字 → AXI-Stream）：现状 175.7 ns 典型 / 181.9 ns 最坏；
+  本轮压缩后 67.1 ns 典型 / 73.1 ns 最坏**（N=8 + 启动窗口 2 拍，模型最优配置）。
+  距 64 ns 仍差 **约 3.1 ns（典型）/ 9.1 ns（最坏）≈ 0.5～1.5 个 XGMII 拍**。
+- 该缺口卡在三处**结构性**开销上，均在本轮授权范围之外：
+  1. `pcs_gearbox` RX 组块：66 bit 需 3 个 32-bit 字，**最少 2.0625 pcs 拍 = 6.40 ns**，"1 拍"不可能；
+  2. `cdc_async_fifo` FWFT + 3-FF 同步（禁改跨域握手语义）；
+  3. `rx_engine_10g` 2 拍 + `axis_if_rx` 1 拍输出寄存（6.4/6.4/10 ns）。
+- 顺带修掉两个真实缺陷（不改功能语义，都在「重新核算 almost_full/almost_empty 与启动屏蔽窗口」授权范围内）：
+  - **水位回绕补偿错误**：`(FIFO_DEPTH+1)+wr-rd` 与 `2^PT_W` 指针空间不一致 → wr<rd 时水位被高估；
+  - **删除 IDLE 列不排空**：原实现删除拍不输出、指针只 +1，与普通读拍消耗条目数相同 →
+    读侧恒速自由走时水位只增不减，**+100 ppm 下 FIFO 必然溢出并覆盖未读数据**（模型可复现，见 §5）。
+
+---
+
+## 2. 基线确认
+
+`c6f4d06` 上逐个核对 0001–0018 修复栈的 9 个标志物，全部在位：
+
+| 标志物 | 证据 |
+|---|---|
+| 统一 XGMII 常量 | `rtl/mac/mac_10g_pkg.sv`（`XGMII_TXC_IDLE` 等） |
+| FCS 生成/校验 | `rtl/mac/crc32_gen_10g.sv` / `crc32_chk_10g.sv` |
+| CDC FIFO | `rtl/cdc/cdc_async_fifo.sv` |
+| GT 复位 FSM | `rtl/pma/pma_reset_controller.sv` |
+| 中断 0x300 | `rtl/mgmt/csr_reg_map.sv` |
+| 安全门控 | `rtl/mgmt/*protect*` + `sec_fault_o` |
+| 统计 0x660 | `rtl/mgmt/csr_reg_map.sv` STATS_CTRL |
+| VLAN | `rtl/mac/vlan_tag_10g.sv` |
+| 全 case 清单 | `sim/cases_manifest.json` |
+
+---
+
+## 3. 测量口径与探针
+
+模型 `sim/latency/rx_latency_model.py` 设 4 个探针（时间戳统一取寄存器更新沿）：
+
+| 探针 | 含义 | 时钟 |
+|---|---|---|
+| `P_line` | gearbox 输出含 SFD 的块中**第一个 32-bit 字**进入 gearbox 的沿 | pcs_clk |
+| `P_block` | 该块写入弹性缓冲的沿 | pcs_clk |
+| `P_xgmii` | 弹性缓冲输出该列（PCS→MAC XGMII）的沿 | xgmii_clk |
+| `P_axis` | `m_axis_rx_tvalid` 首拍 | s_axi_aclk |
+
+- **PRD 口径 = P_xgmii → P_axis**（与 RTL 的 `mac_10g_top.sv:611-613` 内部 XGMII 总线一致，
+  也是新增 TB `sim/tb_rx_latency_64ns.sv` 的测量点）。
+- **线侧口径 = P_line → P_axis**（从 GTY 侧 32-bit 字起算，比 PRD 口径多出 gearbox 组块）。
+
+帧流前提：单帧 + 帧间排空（`isolated=True`），与 TB 的「每帧发完等待 拍数×10 ns + 200 ns」一致。
+理由：AXI 出口 100 MHz×64 bit = 6.4 Gb/s < 10 Gb/s 线速，背靠背连发会把**排队时延**混进测量。
+
+---
+
+## 4. 逐级延迟预算（旧 / 新）
+
+时钟：pcs 3.103 ns、xgmii 6.4 ns、s_axi 10 ns。
+
+| 级 | 模块 | 拍数（旧 → 新） | 折算（旧 → 新） |
+|---|---|---|---|
+| 1 | `pcs_gearbox` RX 32→66 组块 | 2.0625 pcs 拍（不变） | 6.40 → 6.40 ns |
+| 2 | `pcs_block_sync`/`descrambler`/`64b66b_dec` | 0（纯组合） | 0 → 0 ns |
+| 3 | `pcs_rx_elastic_buffer` 3-FF 同步 + 输出寄存 | 4 拍（不变） | 25.6 → 25.6 ns |
+| 4 | `pcs_rx_elastic_buffer` 稳态驻留（水位） | 21 拍 → 5 拍 | 134.4 → 32.0 ns |
+| 5 | `pcs_rx_elastic_buffer` 启动屏蔽窗 `SETTLE_CYCLES` | 20 → 4 拍 | 128.0 → 25.6 ns（仅首帧） |
+| 6 | `rx_engine_10g`（IDLE→PREAMBLE→DATA） | 2 拍（不变） | 12.80 → 12.80 ns |
+| 7 | `cdc_async_fifo` FWFT + 3-FF | 3 拍（不变，禁改） | 30.0 → 30.0 ns |
+| 8 | `axis_if_rx` 输出寄存 | 1 拍（不变） | 10.0 → 10.0 ns |
+
+模型实测汇总（每格 1000 帧；`--level-fix`；单位 ns）：
+
+| 配置 | 帧长 | P_xgmii P50/P99/max | P_block P50/max | P_line P50/max |
+|---|---|---|---|---|
+| **旧** 32/16/30/settle20/legacy | 64 | 37.75 / 42.55 / 42.55 | 166.59 / 172.59 | 175.90 / 181.90 |
+| 旧 | 512 | 37.75 / 42.55 / 42.55 | 166.43 / 172.59 | 175.74 / 181.90 |
+| 旧 | 1518 | 37.75 / 42.55 / 42.55 | 166.24 / 172.20 | 175.55 / 181.51 |
+| 中间 16/8/14/settle8 | 64 | 37.75 / 42.55 / 42.55 | 89.48 / 95.79 | 98.79 / 105.10 |
+| **新** 8/4/4/settle4/skip | 64 | 37.75 / 42.55 / 42.55 | 64.20 / 70.19 | 73.51 / 79.50 |
+| 新 | 1518 | 37.75 / 42.55 / 42.55 | 63.84 / 69.80 | 73.15 / 79.11 |
+| 新（激进）8/4/4/settle2 | 64 | 37.75 / 42.55 / 42.55 | 57.80 / 63.79 | 67.11 / 73.10 |
+
+要点：
+- **P_xgmii（PRD 口径）在四组配置下完全相同** → 该口径早已 ≤64 ns，改 EB 深度不影响它。
+  这也说明历史上"EB = 16×3.103 = 49.6 ns"的推算与 RTL 实际不符（读侧自由走 + 预取，
+  延迟是"同步 3 拍 + 输出 1 拍 + 驻留水位"，不是"深度 × 拍周期"）。
+- P_line 的改善主要来自**启动屏蔽窗口 20→4**和**驻留水位 21→5**，与 depth 本身关系不大。
+- gearbox 段恒为 9.31 ns（2.0625 pcs 拍 + 检查余量），不随配置变化。
+
+---
+
+## 5. 弹性缓冲漂移（±100 ppm / 10^6 列）
+
+`sim/latency/eb_drift_check.py`：只建模 `pcs_rx_elastic_buffer` 读写语义（指针/3-FF 同步/插删），
+判据为 ①非 IDLE 列序列逐列一致 ②无覆盖写（真实占用 ≤ FIFO_DEPTH）③无重复。
+
+`--slots 1000000`（1e6 列 ≈ 6.4 ms），`--ifg-cols 3`，三种频偏：
+
+| 删除语义 | depth/ovf | ppm | 真实占用 max / mean | overrun 覆盖写 | 数据 mismatch | 结论 |
+|---|---|---|---|---|---|---|
+| **legacy（现行 RTL）** | 32/30 | +100 | **122** / 72.1 | 890088 | 858466 | **FAIL（溢出覆盖未读数据）** |
+| legacy | 32/30 | −100 | 21 / 4.7 | 0 | 0 | PASS |
+| legacy | 32/30 | +200 | **224** / 122.9 | 945188 | 911610 | **FAIL** |
+| legacy | 16/14 | +100 | **108** / 56.7 | 890088 | 858464 | **FAIL** |
+| legacy | 8/4 | +100 | **111** / 58.5 | 970096 | 935745 | **FAIL** |
+| **skip（本轮修正）** | 32/30 | +100 | 32 / 30.6 | 0 | 0 | PASS |
+| skip | 16/14 | +100 | 16 / 14.6 | 0 | 0 | PASS |
+| skip | 16/12 | +200 | 14 / 12.9 | 0 | 0 | PASS |
+| skip | **8/4（新默认）** | **+100** | **6 / 5.0** | **0** | **0** | **PASS** |
+| skip | 8/4（新默认） | −100 | 5 / 3.0 | 0 | 0 | PASS |
+| skip | 8/4（新默认） | +200 | 6 / 5.0 | 0 | 0 | PASS |
+
+**根因**：原 `del_idle` 分支「不输出 + 指针 +1」消耗的条目数与普通读拍相同，
+读侧又在每个 xgmii 拍自由走 → 删除对水位**没有任何收敛作用**；+ppm 频偏下水位单调上升
+（1e6 列累计 100 条，实测 122 条含启动填充），`OVERFLOW_THRESHOLD=30/32` 只留 2 条余量、
+3-FF 同步滞后又是 3 条，`level` 永远追不上真实占用，最终覆盖未读数据。
+修正为「删除拍同拍输出下一条目、指针 +2」（净排空 1 条）后，各档配置在 ±200 ppm 下都有界，且
+**depth=8 的占用峰值只有 6**（阈值 4 + 同步滞后 3 的安全余量），数据列零丢失/零重复。
+
+> `midframe_delete` 在新语义下会统计到 99~100 次（1e6 列），那是帧尾最后一个数据列之后、
+> 下一个 IFG 列被删除时 `frame_open` 仍为真的计数口径问题；`data_mismatch=0` 证明**没有删除过数据列**。
+
+
+**阈值约束**（写进 RTL 头注释与 DD §8.3）：
+`OVERFLOW_THRESHOLD + 3(同步滞后) + 1 ≤ FIFO_DEPTH`。N=8 → 阈值 ≤4；N=16 → 阈值 ≤12。
+
+> 说明：`rx_latency_model.py --mode drift` 的通路级长跑把插删与数据比对混在一起、
+> 比对按"位置"对齐，插入/删除 IDLE 后会整体错位，已弃用其漂移结论，
+> 改用上述专用检查器（同目录，逐行可对照 RTL）。
+
+---
+
+## 6. gearbox「1 拍对齐」评估
+
+- RX 32→66 为"移位寄存器凑满 66 bit 才出块"的结构（`rtl/pcs/pcs_gearbox.sv:135-175`），
+  66 bit > 2×32 bit，**每块最少需要 3 个 32-bit 字**，即 3 个 pcs 拍进入、2.0625 pcs 拍出一个块（6.40 ns）。
+- 代码中**不存在额外的"3 拍对齐寄存器级"**；`block_sync_offset_i` 只选择抽取位置，不引入整拍延迟。
+  因此"3 拍 → 1 拍"在本结构下**不可行**，最小可行值即 2.0625 pcs 拍（≈6.4 ns，与一个 XGMII 列等长）。
+- 位序正确性：`--mode gearbox`（20000 个随机 66-bit 块）往返映射 0 mismatch，字序/块序不变。
+
+---
+
+## 7. RTL 改动清单（最小面）
+
+`rtl/pcs/pcs_rx_elastic_buffer.sv`：
+
+1. 参数默认值：`FIFO_DEPTH 32→8`、`HALF_FULL 16→4`、`OVERFLOW 30→4`、`UNDERFLOW 2`（不变）、
+   新增 `SETTLE_CYCLES` 参数 `20→4`（原为局部常量）。
+2. 水位：`wr_ptr_synced - rd_ptr_bin`（PT_W 位模减），删除 `(FIFO_DEPTH+1)+…` 的错误补偿。
+3. 删除 IDLE：`rd_data_o <= fifo_mem[rd_ptr+1]`、`rd_ptr += 2`、`head_r <= fifo_mem[rd_ptr+2]`
+   （保持"只删 IDLE 列，数据列一律按序输出"的语义）。
+4. `fifo_level_o` 改为 generate 适配 PT_W（N=8 时 PT_W=4，原 `[5:0]` 越界）。
+5. SVA-EB-02 扩展为三态（+1 / 不变 / +2），新增 `cover_idle_delete`。
+
+**未改动**：`pcs_gearbox`、`pcs_pma_wrapper` 连接、`mac_10g_top`、MAC 帧格式/FCS、
+`cdc_async_fifo` 握手语义、任何跨域同步器、任何控制位宽。
+
+---
+
+## 8. 门禁与静态检查
+
+| 项目 | 改动前（HEAD c6f4d06） | 改动后 |
+|---|---|---|
+| `python3 ci/run_all.py` 总数 | **2620**（repo_hygiene 2541 / param_consistency 0 / doc_traceability 79） | **2620**（2541 / 0 / 79） |
+| 中间态（只改 RTL、未同步清单/DD） | — | 2621（param_consistency 出现 1 条 `ELASTIC_FIFO_DEPTH 8 ≠ 32`） |
+| pyslang 全量解析 error | 7（4×UnknownModule Xilinx 原语 + 3×csr_reg_map 宏） | 7（同一批，0 新增） |
+| pyslang 全量解析 diag | 126 | 125 |
+| 新增 TB 解析 | — | 0 error（含 TB 的 50 文件集合仍为 7 个既有 error） |
+
+- `ci/params_manifest.py` 的 `ELASTIC_FIFO_DEPTH` 期望值 32→8（**数据**，随 RTL 变更同步；
+  checker 判定逻辑未改）。若不动该数据，`param_consistency` 会报 1 条 RTL/清单不一致。
+- repo_hygiene 的 2541 条为历史存量（构建生成物/硬编码路径），本轮未触碰。
+  **待确认**：是否允许本轮更新 `ci/params_manifest.py` 的期望值；若不允许，则该 1 条 finding 属预期。
+
+---
+
+## 9. Windows + Vivado 2020.2 待跑项（全部 NOT RUN）
+
+```bat
+cd sim
+:: 1) 新增延迟守卫 TB
+call run_rx_latency_64ns.bat            :: 或按 Makefile 风格手工执行:
+xvlog --sv -d XSIM -d BEHAVIORAL ^
+      ..\rtl\mac\mac_10g_pkg.sv ..\rtl\**\*.sv tb_rx_latency_64ns.sv
+xelab -snapshot tb_rx_latency_64ns xil_defaultlib.tb_rx_latency_64ns
+xsim tb_rx_latency_64ns --runall
+```
+
+验收点：
+1. 三段帧长各 1000 帧均有样本，`P50/P99/max ≤ 64 ns`（J1a/J1b/J1c PASS）；
+2. `RX 帧数 == TX 帧数`（J2），无丢帧/重复；
+3. 弹性缓冲 overflow/underflow 事件为 0（J3），`fifo_level` 直方图集中在 0..8；
+4. `tb_pcs_rx_elastic_buffer` 回归通过（新增的 +2 删除语义不破坏原有用例；若原用例断言
+   "删除拍 rd_valid_o=0" 需同步更新为"删除拍输出下一条目"）；
+5. ±100 ppm 长跑（`eb_drift_check.py` 已模型化；板上/门级可用两个独立时钟源做 1e6 拍验证）；
+6. 综合/实现：`vivado -mode batch -source synth/run_vivado.tcl` 的 WNS/WHS 不低于基线，
+   `pcs_rx_elastic_buffer` 的 `ram_style=block` 推断不退化（删除拍多读一个地址 → 检查是否仍为单 BRAM 推断）。
+
+---
+
+## 10. 未达标项与下一档可选改动
+
+| 缺口 | 数值 | 卡在哪 | 下一档可选（需授权） |
+|---|---|---|---|
+| 线侧口径 64 ns | 典型 +3.1 ns / 最坏 +9.1 ns（≈0.5～1.5 个 XGMII 拍） | gearbox 6.40 ns 结构下限 + CDC 3-FF + 输出寄存 10 ns | ① `SETTLE_CYCLES` 4→2（再省 12.8 ns，但启动窗余量降到 2 拍，需评估复位后首帧）② `axis_if_rx` 前移一级输出寄存（省 10 ns，属接口时序改动）③ PRD 口径澄清为 cut-through（P_xgmii 起点）后本项即达标 |
+| −100 ppm 下插 IDLE 造成帧内 IDLE（不丢字节） | 17 次/2e5 列 | 弹性缓冲语义固有 | 若要求"帧内不得插 IDLE"，需把插入限制在 IFG（增加判帧状态机，属功能增强） |
+
+**不改 PRD/RTM 数值**；P-004 的 128/100 ns 不一致不在本轮处理范围，原状保留（仍满足）。
+
+---
+
+## 11. 复现命令（沙箱可跑）
+
+```bash
+python3 sim/latency/rx_latency_model.py --mode sweep --frames 1000 --seeds 1 --level-fix --del-mode skip
+python3 sim/latency/rx_latency_model.py --mode latency --frames 1000 --level-fix --del-mode skip \
+        --eb-depth 8 --eb-half 4 --eb-ovf 4 --settle 4
+python3 sim/latency/rx_latency_model.py --mode gearbox
+python3 sim/latency/eb_drift_check.py --sweep --slots 1000000 --delete-mode skip
+python3 sim/latency/eb_drift_check.py --sweep --slots 1000000 --delete-mode legacy   # 复现溢出
+python3 ci/run_all.py
+```

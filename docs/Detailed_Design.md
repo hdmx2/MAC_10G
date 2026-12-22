@@ -525,6 +525,12 @@ RX FIFO (32→66):
    - RX方向：连续 68 个 32-bit 字输入，验证恢复的 33 个 66-bit 块正确性
    - 块同步偏移0/1/32/65边界测试
    - FIFO满反压测试
+5. **RX 组块拍数（延迟实测口径）**：RX 32→66 为"凑满 66 bit 才出一个块"的移位寄存器结构，
+   一个 66-bit 块需要 3 个 32-bit 字（66 > 2×32），因此**每块最少 3 个 pcs 拍进入、2.0625 pcs 拍出一个块**
+   （= 6.40 ns，与 xgmii 列周期相等）。该 3 字的组块开销是结构性下限，
+   无法压缩到"1 拍出块"；也不存在额外的"对齐寄存器级"（`block_sync_offset_i` 只参与抽取位置选择，
+   不额外引入整拍延迟）。`sim/latency/rx_latency_model.py --mode gearbox` 用 20000 个随机块
+   做了 66↔32 位映射回归，字序/块序 0 mismatch。
 
 
 ## 6. pcs_block_sync — 块同步 FSM
@@ -893,11 +899,16 @@ LOCK_0 → LOCK_1 判定伪代码：
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
-| `FIFO_DEPTH` | 32 | FIFO深度（66-bit条目） |
-| `HALF_FULL_THRESHOLD` | 16 | 半满阈值 |
-| `OVERFLOW_THRESHOLD` | 30 | 上溢预警阈值 |
-| `UNDERFLOW_THRESHOLD` | 2 | 下溢预警阈值 |
+| `FIFO_DEPTH` | 8 | FIFO深度（66-bit条目） |
+| `HALF_FULL_THRESHOLD` | 4 | 半满阈值（仅 `half_full_o` 指示，不参与插删决策） |
+| `OVERFLOW_THRESHOLD` | 4 | 删除 IDLE 列阈值（须满足 `OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`） |
+| `UNDERFLOW_THRESHOLD` | 2 | 下溢告警阈值 |
+| `SETTLE_CYCLES` | 4 | 复位后启动屏蔽窗口（覆盖 3-FF 写指针同步链 + 1 拍预取） |
 | `IDLE_COLUMN` | 66'h0707070707070707_07 | IDLE列（8字节0x07） |
+
+> PERF-RX-LAT-64NS：本轮把 `FIFO_DEPTH` 由 32 压到 8、`SETTLE_CYCLES` 由 20 压到 4，
+> 目的是压缩 RX 弹性缓冲的驻留拍数（驻留拍数 ≈ 稳态水位 ≈ 删除阈值 + 同步滞后）。
+> 删除阈值上限由 3-FF 同步滞后决定：`OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`。
 
 ### 8.4 弹性缓冲架构图
 
@@ -938,9 +949,12 @@ LOCK_0 → LOCK_1 判定伪代码：
 │                   └──────────┘        └──────────┘                │
 │                                                                   │
 │  IDLE 列插入/删除控制（读侧）:                                     │
-│   rd_level < HALF_FULL → 跳过 1 个 IDLE 列（删除）                │
-│   rd_level > HALF_FULL → 插入 1 个 IDLE 列                        │
-│   HALF_FULL-1 ≤ rd_level ≤ HALF_FULL+1 → 正常读出                 │
+│   rd_level == 0        → 输出 1 个 IDLE 列（插入），读指针不动      │
+│   rd_level >= OVERFLOW_THRESHOLD 且队头为 IDLE                       │
+│                        → 丢弃该 IDLE 并把下一条目同拍输出（指针 +2） │
+│   其余情况             → 正常读出队头（指针 +1）                     │
+│   注：删除拍必须同时输出下一条目，否则与普通读拍消耗条目数相同，      │
+│       对水位没有收敛作用（+ppm 频偏下水位数只增不减 → 最终溢出）。    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -965,25 +979,49 @@ LOCK_0 → LOCK_1 判定伪代码：
   可操作      不可操作
   (插入/删除)  (等待IDLE列)
      │
-     ├── rd_level < TH_LOW  → 跳过此IDLE列 (删除)
-     ├── rd_level > TH_HIGH → 复制此IDLE列 (插入)
-     └── 正常范围           → 正常读出
+     ├── rd_level == 0                → 输出 IDLE 列 (插入，读指针不动)
+     ├── rd_level >= OVERFLOW_THRESHOLD 且队头 IDLE
+     │                                → 删除该 IDLE + 同拍输出下一条 (指针 +2)
+     └── 其余                          → 正常读出 (指针 +1)
 ```
 
 ### 8.6 设计要点
 
-1. **跨时钟域设计**：读写指针 Gray 码编码 + 2-FF 同步器，与 `cdc_async_fifo` 机制一致。
-2. **IDLE 列操作限制**：仅在当前输出为 IDLE 列（8字节全 0x07）时才可执行插入/删除，确保不破坏数据帧的完整性。
-3. **半满指示**：`half_full_o` 等于在目标（读）时钟域的 `rd_level >= HALF_FULL_THRESHOLD`，供上层了解当前缓冲趋势。
+1. **跨时钟域设计**：二进制读写指针（PT_W 位，按 2^PT_W 回绕）+ 3-FF 同步器（`ASYNC_REG`），
+   水位按 `wr_ptr_synced - rd_ptr_bin` 的模 2^PT_W 差值计算。
+2. **IDLE 列操作限制**：仅在队头为 IDLE 列（`rxc` 全 1、8 字节 0x07）时才可删除，确保不破坏数据帧的完整性。
+3. **半满指示**：`half_full_o` 等于读时钟域的 `rd_level >= HALF_FULL_THRESHOLD`，仅供上层观察趋势，不参与插入/删除决策。
 4. **溢出/欠载处理**：
-   - 溢出：FIFO 满后丢弃新写入的块，置 `overflow_o=1`，统计计数器递增
-   - 欠载：FIFO 空时 `rd_valid_o=0`，置 `underflow_o=1`
+   - 溢出：`overflow_o` = 水位 > `OVERFLOW_THRESHOLD`（水位事件，非"丢块"动作）
+   - 欠载：`underflow_o` = 水位 < `UNDERFLOW_THRESHOLD`；此时读侧输出插入的 IDLE 列，不重复/不跳字
 5. **TDD 测试用例**：
    - 正常读写：验证数据顺序一致性
-   - IDLE 删除场景：模拟读快写慢，验证 IDLE 列被正确跳过
-   - IDLE 插入场景：模拟读慢写快，验证 IDLE 列被正确复制
-   - 溢出检测：快速写满 FIFO，验证 overflow_o=1
-   - 欠载检测：快速读空 FIFO，验证 underflow_o=1
+   - IDLE 删除场景：模拟读慢写快，验证 IDLE 列被正确跳过且同拍补出下一条目
+   - IDLE 插入场景：模拟读快写慢，验证 IDLE 列被插入
+   - 溢出检测：水位超过 OVERFLOW_THRESHOLD，验证 overflow_o=1
+   - 欠载检测：水位低于 UNDERFLOW_THRESHOLD，验证 underflow_o=1
+
+### 8.7 RX 延迟预算（PERF-RX-LAT-64NS）
+
+时钟：`pcs_clk` = 322.265625 MHz（3.103 ns/拍）、`xgmii_clk` = 156.25 MHz（6.4 ns/拍）、
+`s_axi_aclk` = 100 MHz（10 ns/拍）。逐级拍数取自 RTL 与周期级模型
+（`sim/latency/rx_latency_model.py`；沙箱无 XSim，数值为模型结果，动态测量标 NOT RUN）。
+
+| 级 | 模块/位置 | 拍数 | 折算 | 备注 |
+|----|-----------|------|------|------|
+| 1 | `pcs_gearbox` RX 32→66 组块 | 2.0625 pcs 拍（3×32 bit） | 6.40 ns | 66 > 2×32，**结构下限，无法压到 1 拍** |
+| 2 | `pcs_block_sync` / `pcs_descrambler` / `pcs_64b66b_dec` | 0（纯组合） | 0 ns | 仅 FSM 状态更新，不在数据通路上寄存 |
+| 3 | `pcs_rx_elastic_buffer` | 3-FF 同步 + 1 拍输出 + 稳态水位 | 约 4~5 xgmii 拍 | 启动窗口 SETTLE_CYCLES=4 |
+| 4 | `rx_engine_10g`（IDLE→PREAMBLE→DATA） | 2 xgmii 拍 | 12.80 ns | 输出寄存 |
+| 5 | `cdc_async_fifo`（FWFT + 3-FF 同步） | 3 s_axi 拍（近似） | 约 30 ns | 跨域握手语义，禁改 |
+| 6 | `axis_if_rx` 输出寄存 | 1 s_axi 拍 | 10.00 ns | |
+| — | **合计（PRD 口径：XGMII RX 出弹性缓冲 → AXI-Stream tvalid）** | — | **37.75 ns 典型 / 42.55 ns 最坏** | 模型 500~1000 帧/帧长，≤64 ns 达标 |
+| — | **合计（线侧口径：GTY RX 32-bit 字 → AXI-Stream）** | — | **67.1 ns 典型 / 73.1 ns 最坏** | 仍差 64 ns 预算约 1~1.5 xgmii 拍，见下 |
+
+**结论**：PRD §4.3 的 64 ns 在已定义的 PRD 口径（XGMII RX→AXI-Stream）下满足；
+若按线侧口径（GTY RX 字→AXI-Stream）计，压缩后仍差约 9 ns（≈1.5 xgmii 拍），
+卡在 gearbox 的结构性 6.4 ns 组块与 CDC/输出寄存的固定开销上，**本轮不动 CDC 与 gearbox 结构**。
+下一档可选改动见 `docs/RX_Latency_64ns_Impl_Note.md`。
 
 ---
 

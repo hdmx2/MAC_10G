@@ -189,7 +189,8 @@ PARAMS = [
     {
         "id": "ELASTIC_FIFO_DEPTH",
         "title": "PCS RX 弹性缓冲深度",
-        "expected": 32,
+        # PERF-RX-LAT-64NS: 32 → 8 (压缩 RX 延迟, 见 docs/Detailed_Design.md §8.3/§8.7)
+        "expected": 8,
         "kind": "int",
         "unit": "条目",
         "sources": [
