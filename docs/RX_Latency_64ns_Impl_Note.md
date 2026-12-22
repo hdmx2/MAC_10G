@@ -230,3 +230,143 @@ python3 sim/latency/eb_drift_check.py --sweep --slots 1000000 --delete-mode skip
 python3 sim/latency/eb_drift_check.py --sweep --slots 1000000 --delete-mode legacy   # 复现溢出
 python3 ci/run_all.py
 ```
+
+---
+
+# 追加轮：`axis_if_rx` 前移一级 + `SETTLE` 4→2（目标 GTY 线侧 ≤64 ns）
+
+## 12.1 `axis_if_rx` 的 1 拍到底是什么
+
+前移前的 RX 出口链（`rtl/top/mac_10g_top.sv:425-455`）：
+
+```
+u_rx_cdc (cdc_async_fifo, FWFT=1)
+   rd_data <= mem[rd_addr_next]        ← BRAM 输出寄存器, 头字 show-ahead
+   empty   <= (rptr_gray_next == wptr_sync)   ← 寄存器版本, 与头字同沿
+        │
+        ▼
+u_axis_if_rx
+   valid_r/data_r/keep_r/last_r  ← 第 2 级寄存器 (MI-051-D 加的那一级)
+        │
+        ▼
+m_axis_rx_tdata/tkeep/tlast/tvalid (顶层端口)
+```
+
+结论：这 10 ns **是纯输出寄存**，不是 FIFO 读延迟，也不是组合路径——
+`cdc_async_fifo` 的 FWFT 已把 BRAM 输出打了一级（`rd_data <= mem[...]`），
+`empty` 也是寄存器输出；`axis_if_rx` 的寄存器是在这之后**再加**的 1 级。
+
+前移前逐级（上一轮口径）：gearbox 2.0625 pcs 拍 → EB(3-FF + 输出 + 驻留) → rx_engine 2 → CDC 3 s_axi 拍 → **axis_if_rx 1 拍** → 端口。
+
+## 12.2 改动（最小面）
+
+`rtl/interface/axis_if_rx.sv` 去掉该级寄存器，改为 show-ahead 直驱：
+
+```systemverilog
+assign m_axis_tdata  = fifo_rd_data[63:0];
+assign m_axis_tkeep  = fifo_rd_data[71:64];
+assign m_axis_tlast  = fifo_rd_data[72];
+assign m_axis_tvalid = !fifo_empty;
+assign fifo_rd_en    = !fifo_empty && m_axis_tready;
+```
+
+背压语义逐条成立：
+- `tready` 低 → 不 pop → `rd_data` 与 `empty` 都不变 → `tvalid/tdata/tkeep/tlast` 自然保持；
+- 空 FIFO → `tvalid=0`、不 pop（`empty` 由 FIFO 内部 `rptr_gray_next` 计算，pop 当拍即反映，无下溢）；
+- 复位 → `empty` 复位值 1 → `tvalid=0`，无假拍；
+- `tlast/tkeep` 与 `tdata` 同源同拍，不会失配。
+
+新增 SVA：`p_hold_under_backpressure`（反压期间四信号保持）、`p_pop_data_expected`
+（pop 拍数据必须等于 FIFO 头字）。
+
+**时序风险**：MI-051-D 当年加这一级的原因是 `BRAM→端口` 6.794 ns / WNS −1.802 ns。
+现在 FIFO 的 `rd_data` 已是寄存器输出，路径变为 `BRAM→rd_data 寄存器→端口`，
+不再存在 BRAM 直通端口的长路径；但"`rd_data` 寄存器→顶层端口"仍是单级，
+**必须在 Vivado 2020.2 实现后复核 WNS**（见 §12.6）。
+
+`rtl/pcs/pcs_rx_elastic_buffer.sv`：`SETTLE_CYCLES` 4 → 2（授权范围内；窗口内只预取不输出，
+提前退出的最坏后果是多插几个 IDLE 列，不丢数据）。
+
+## 12.3 延迟（模型 1000 帧/段，ns）
+
+> **模型校准修正**：上一轮模型在 s_axi 采样点取了"寄存器更新后"的值，漏计 `axis_if_rx`
+> 那 1 拍。本轮改为：`axis_reg=1` 采样本沿之前的寄存器值（+1 s_axi 周期），
+> `axis_reg=0`（直驱）采样同沿组合值。因此**上一轮报的旧基线整体 +10 ns**，
+> 相对差值不受影响。
+
+| 配置 | 帧长 | 线侧 P50/P99/max | XGMII 口径 P50/P99/max |
+|---|---|---|---|
+| A 旧基线 32/settle20/带寄存器 | 64 | 185.74 / 191.50 / **191.90** | 47.75 / 52.55 / 52.55 |
+| A 旧基线 | 1518 | 185.55 / 191.12 / 191.51 | 47.75 / 52.55 / 52.55 |
+| B 上轮末 8/4/4/settle4/带寄存器 | 64 | 83.34 / 89.10 / 89.50 | 47.75 / 52.55 / 52.55 |
+| C 8/4/4/settle4/**直驱** | 64 | 73.34 / 79.10 / 79.50 | 37.75 / 42.55 / 42.55 |
+| **D 8/4/4/settle2/直驱（本轮终态）** | **64** | **66.94 / 72.70 / 73.10** | **37.75 / 42.55 / 42.55** |
+| D | 1518 | 66.75 / 72.32 / 72.71 | 37.75 / 42.55 / 42.55 |
+
+- 相对上轮末（B→D）：线侧 89.50 → 73.10（−16.4 ns = 1 个 s_axi 拍 + 1 个 xgmii 拍）。
+- 相对旧基线（A→D）：191.90 → 73.10（−118.8 ns，−62%）。
+- **目标 ≤64 ns 未达成**：P50 差 +2.94 ns，max 差 +9.10 ns（≈1.4 个 xgmii 拍）。
+  max−P50 的 6.16 ns 中有相当部分是 6.4/10 ns 两个采样栅格的量化（≤1 个 xgmii 拍）。
+
+## 12.4 漂移复跑（`SETTLE=2`，1e6 列，depth 8 / ovf 4）
+
+| ppm | 真实占用 max / mean | 覆盖写 | 数据 mismatch | 重复 | 结论 |
+|---|---|---|---|---|---|
+| +100 | 6 / 5.00 | 0 | 0 | 0 | PASS |
+| −100 | 3 / 3.00 | 0 | 0 | 0 | PASS |
+| +200 | 6 / 5.01 | 0 | 0 | 0 | PASS |
+
+`SETTLE` 只影响启动窗口（窗口内不输出），因此对漂移判据无副作用；数据列序列仍逐列一致。
+
+## 12.5 新增/更新的验证
+
+- `sim/tb_axis_if_rx.sv`（新增，FC-076）：`cdc_async_fifo(FWFT)+axis_if_rx` 真实配对，
+  TC-1 顺序/内容（4096 字，随机写间隔 + 55% 随机 `tready`）、TC-2 反压稳定性、
+  TC-3 单拍帧、TC-4 最大帧（FIFO 深度拍）、TC-5 `tlast/tkeep` 一致性、TC-6 复位中途无假拍；
+  失败打印 `RESULT: FAIL` 并 `$fatal(1)`。
+- `sim/tb_rx_latency_64ns.sv`（更新）：新增 **GTY 线侧探针** —— 层次化引用
+  `u_pcs_pma.u_gearbox.rx_data_i/rx_valid_i` 记录 32-bit 字到达时刻，
+  用 `rx_block_o` 的 /S/ 块定位块首字（序号 = 66·b/32），与模型 `P_line` 同口径；
+  三段帧长 × 两种口径共 6 条 `max ≤64 ns` 断言，另保留零丢帧/EB 事件为 0 判定。
+  **预期**：XGMII 口径 PASS（42.55），线侧口径 FAIL（≈73 ns）—— 这正是与模型一致的缺口证据。
+- `sim/latency/rx_latency_model.py`：新增 `--axis-reg/--no-axis-reg` 与采样点修正；
+  复跑 1000 帧 × 3 帧长。
+- `sim/cases_manifest.json`：登记 FC-076。
+
+## 12.6 门禁与静态
+
+| 项目 | 本轮前 | 本轮后 |
+|---|---|---|
+| `ci/run_all.py` | 2620（2541/0/79） | **2620（2541/0/79）**，0 新增 |
+| `param_consistency` | 0 | **0**（`ELASTIC_FIFO_DEPTH` 期望值上一轮已同步为 8，本轮无需再改） |
+| pyslang 全量 error | 7 | 7（同一批），含两个 TB 的 51 文件集合同为 7 |
+
+## 12.7 未达标项与下一档（未实施，需授权）
+
+| 项 | 数值 | 卡在哪 | 下一档 |
+|---|---|---|---|
+| 线侧 max ≤64 ns | 73.10（差 9.1 ns ≈1.4 xgmii 拍） | ① EB 稳态驻留 ≈5 条 = 32 ns（OVERFLOW_THRESHOLD=4 + 3-FF 滞后 3）② 3-FF 写指针同步 3 个 xgmii 拍 ③ gearbox 6.4 ns 结构下限 ④ 采样栅格量化 | **`OVERFLOW_THRESHOLD` 4→2**：驻留降到 ≈3 条，预计 −12.8 ns → ≈60.3 ns max（需用 `eb_drift_check.py` 复跑 ±100/±200 ppm 确认 occ 峰值 ≤ depth） |
+| 组合路径风险 | 未知（NOT RUN） | 去掉了 1 级寄存器, `rd_data 寄存器→顶层端口` 变长 | Vivado 实现后看 WNS；若回退则改用"寄存器前移到 FIFO 读侧"（把 `rd_data` 再打一拍、直驱 port，等效不增净延迟） |
+
+## 12.8 Windows + Vivado 2020.2 待跑
+
+```bat
+cd sim
+:: 单元 TB
+xvlog --sv -d XSIM -d BEHAVIORAL ..\rtl\cdc\cdc_sync_2ff.sv ..\rtl\cdc\cdc_async_fifo.sv ^
+      ..\rtl\interface\axis_if_rx.sv tb_axis_if_rx.sv
+xelab -snapshot tb_axis_if_rx xil_defaultlib.tb_axis_if_rx
+xsim tb_axis_if_rx --runall
+:: 延迟守卫 TB (整链)
+xvlog --sv -d XSIM -d BEHAVIORAL <pkg + rtl/*.sv> tb_rx_latency_64ns.sv
+xelab -snapshot tb_rx_latency_64ns xil_defaultlib.tb_rx_latency_64ns
+xsim tb_rx_latency_64ns --runall
+```
+
+验收点：
+1. `tb_axis_if_rx`：`RESULT: PASS`，TC-1..TC-6 全 PASS；
+2. `tb_rx_latency_64ns`：XGMII 口径三条断言 PASS（≤64 ns）；线侧三条**预期 FAIL（≈73 ns）**，
+   数值应与本表 D 行一致（±1 个采样栅格）；
+3. 零丢帧（J2）、EB overflow/underflow 事件 0（J3）；
+4. 综合/实现：`WNS/WHS` 不低于基线，重点看 `u_axis_if_rx` 到 `m_axis_rx_*` 端口的路径；
+5. 若采用 12.7 的 `OVERFLOW_THRESHOLD` 4→2，再复跑 TB + 漂移 + 综合。
