@@ -28,11 +28,16 @@ module tb_pcs_rx_elastic_buffer;
 
     integer tc_pass, tc_fail, tc_total;
 
+    // PERF-RX-LAT-64NS: 本 TB 用显式参数覆盖固定为"深配置" 32/16/30,
+    //   用于在深水位下验证算法本身(填满/半满/溢出/排空), 与 RTL 默认值
+    //   8/4/2/settle2 解耦 —— RTL 默认(出货)配置由 tb_rx_latency_64ns.sv
+    //   (整链延迟) 与 sim/latency/eb_drift_check.py (±ppm 漂移) 覆盖。
     pcs_rx_elastic_buffer #(
         .FIFO_DEPTH(32),
         .HALF_FULL_THRESHOLD(16),
         .OVERFLOW_THRESHOLD(30),
-        .UNDERFLOW_THRESHOLD(2)
+        .UNDERFLOW_THRESHOLD(2),
+        .SETTLE_CYCLES(2)
     ) u_dut (
         .wr_clk      (wr_clk),
         .rd_clk      (rd_clk),
@@ -165,8 +170,10 @@ module tb_pcs_rx_elastic_buffer;
         $display(" RESULT: %0d/%0d PASS, %0d FAIL", tc_pass, tc_total, tc_fail);
         $display("========================================");
         if (tc_fail > 0) begin
-            $display(" FAIL: tb_pcs_rx_elastic_buffer 用例失败");
+            $display(" RESULT: FAIL (%0d/%0d PASS, %0d FAIL)", tc_pass, tc_total, tc_fail);
             $fatal(1, "tb_pcs_rx_elastic_buffer: %0d failure(s)", tc_fail);
+        end else begin
+            $display(" RESULT: PASS (%0d/%0d)", tc_pass, tc_total);
         end
         $finish;
     end
