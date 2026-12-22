@@ -686,7 +686,7 @@ def main():
         return 0
 
     cfgs = [(a.eb_depth, a.eb_half, a.eb_ovf, a.settle)] if a.mode == 'latency' else \
-           [(32, 16, 30, 20), (16, 8, 14, 8), (8, 4, 6, 4), (8, 4, 4, 4)]
+           [(32, 16, 30, 20), (16, 8, 14, 8), (8, 4, 4, 4), (8, 4, 2, 2)]
     out = {}
     for (dep, half, ovf, st) in cfgs:
         key = f'{dep}/{half}/{ovf}/settle{st}/{a.del_mode}'
