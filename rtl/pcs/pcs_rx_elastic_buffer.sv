@@ -7,14 +7,31 @@
 //       删除: 读侧水位 >= OVERFLOW_THRESHOLD 且队头是 IDLE 列 → 丢弃该列, 指针推进 1
 //   - 只对 IDLE 列做补偿, 数据列一律按序输出
 //   - overflow_o / underflow_o 上报保留 (真实水位事件, 不参与补偿决策)
+//
+// PERF-RX-LAT-64NS (本轮): 压缩 RX 弹性缓冲驻留拍数
+//   1) 深度/阈值 N=32 → N=8 (全部参数化, 默认 8), 水位回绕按 2^PT_W 计算
+//      (原实现回绕分支用 FIFO_DEPTH+1 补偿, 与 PT_W 位指针空间不一致,
+//       wr<rd 时水位恒被高估 ≥ FIFO_DEPTH+1, 导致误删/误报 overflow)
+//   2) 启动屏蔽窗口 SETTLE_CYCLES 参数化, 默认 20 → 4
+//      (只需覆盖 3-FF 写指针同步链 + 1 拍预取, 原 20 拍纯属余量, 直接计入延迟)
+//   3) 删除 IDLE 拍改为「删除 + 同拍输出下一条目, 指针 +2」
+//      原实现删除拍不输出、指针只 +1, 与普通读拍消耗的条目数相同, 对水位没有
+//      任何收敛作用: 读侧恒速自由走时, +ppm 频偏下水位数只增不减, 最终溢出覆盖
+//      未读数据 (drift 模型可复现)。修正后每次删除净排空 1 条, ±ppm 有界。
+//
+//   删除阈值约束: OVERFLOW_THRESHOLD + 3 (3-FF 同步滞后) + 1 <= FIFO_DEPTH
+//     N=8  → OVERFLOW_THRESHOLD <= 4
+//     N=16 → OVERFLOW_THRESHOLD <= 12
+//   sim/latency/eb_drift_check.py 已按 ±100/±200 ppm、1e6 列核对。
 
 import mac_10g_pkg::*;
 
 module pcs_rx_elastic_buffer #(
-    parameter FIFO_DEPTH            = 32,
-    parameter HALF_FULL_THRESHOLD   = 16,
-    parameter OVERFLOW_THRESHOLD    = 30,
-    parameter UNDERFLOW_THRESHOLD   = 2
+    parameter FIFO_DEPTH            = 8,
+    parameter HALF_FULL_THRESHOLD   = 4,
+    parameter OVERFLOW_THRESHOLD    = 4,
+    parameter UNDERFLOW_THRESHOLD   = 2,
+    parameter SETTLE_CYCLES         = 4
 ) (
     input  logic        wr_clk,
     input  logic        rd_clk,
@@ -75,13 +92,13 @@ module pcs_rx_elastic_buffer #(
     end
 
     // ---- Read domain ----
+    // 水位 = 同步后写指针 - 读指针, 两者同为 PT_W 位、按 2^PT_W 回绕,
+    // 直接相减即为模 2^PT_W 的差值 (PT_W 位宽天然截断)。
+    // 原实现: (FIFO_DEPTH + 1) + wr_ptr_synced - rd_ptr_bin — 与 2^PT_W 空间不符。
     wire [PT_W-1:0] rd_level_wire;
-    assign rd_level_wire = (wr_ptr_synced >= rd_ptr_bin) ?
-        wr_ptr_synced - rd_ptr_bin :
-        (FIFO_DEPTH + 1) + wr_ptr_synced - rd_ptr_bin;
+    assign rd_level_wire = wr_ptr_synced - rd_ptr_bin;
 
-    // 复位后同步链/存储建立期间的屏蔽窗口 (原 drain 延迟的替代, 只影响启动)
-    localparam int SETTLE_CYCLES = 20;
+    // 复位后同步链/存储建立期间的屏蔽窗口 (只影响启动)
     wire startup_done = (settle_cnt > SETTLE_CYCLES[7:0]);
 
     // XGMII IDLE 列 (8 字节全是 /I/, 无控制字符)
@@ -98,6 +115,7 @@ module pcs_rx_elastic_buffer #(
     wire ins_idle = startup_done && (rd_level_wire == 0);
 
     logic ins_idle_d;   // ins_idle 打一拍, 供 SVA 对齐 rd_valid_o
+    logic del_idle_d;   // del_idle 打一拍, 供 SVA 对齐 rd_valid_o
 
     always_ff @(posedge rd_clk or negedge rd_rst_n) begin
         if (!rd_rst_n) begin
@@ -106,17 +124,22 @@ module pcs_rx_elastic_buffer #(
             rd_data_o  <= 74'd0;
             rd_valid_o <= 1'b0;
             ins_idle_d <= 1'b0;
+            del_idle_d <= 1'b0;
         end else begin
             rd_valid_o <= 1'b0;
             ins_idle_d <= ins_idle;
+            del_idle_d <= del_idle;
 
             if (!startup_done) begin
                 // 启动窗口: 只预取队头, 不输出
                 head_r <= fifo_mem[rd_ptr_bin[ADDR_W-1:0]];
             end else if (del_idle) begin
-                // 删除 IDLE 列: 不输出, 指针推进, 同沿预取下一列
-                rd_ptr_bin <= rd_ptr_bin + 1'b1;
-                head_r     <= fifo_mem[rd_ptr_bin[ADDR_W-1:0] + 1'b1];
+                // 删除 IDLE 列: 丢弃队头 IDLE, 同拍把下一条目输出, 指针 +2
+                //   (一次消耗 2 条 → 净排空 1 条; 原实现只 +1 不输出, 对水位无收敛)
+                rd_valid_o <= 1'b1;
+                rd_data_o  <= fifo_mem[rd_ptr_bin[ADDR_W-1:0] + 1'b1];
+                rd_ptr_bin <= rd_ptr_bin + 2'd2;
+                head_r     <= fifo_mem[rd_ptr_bin[ADDR_W-1:0] + 2'd2];
             end else if (ins_idle) begin
                 // 插入 IDLE 列: 指针不动, head_r 保持
                 rd_valid_o <= 1'b1;
@@ -134,7 +157,15 @@ module pcs_rx_elastic_buffer #(
     assign half_full_o = (rd_level_wire >= HALF_FULL_THRESHOLD);
     assign underflow_o = startup_done && (rd_level_wire < UNDERFLOW_THRESHOLD);
     assign overflow_o  = startup_done && (rd_level_wire > OVERFLOW_THRESHOLD);
-    assign fifo_level_o = rd_level_wire[5:0];
+
+    // 水位输出 6 bit: PT_W 随 FIFO_DEPTH 变化 (N=8 → PT_W=4), 高位补零
+    generate
+        if (PT_W >= 6) begin : g_level_wide
+            assign fifo_level_o = rd_level_wire[5:0];
+        end else begin : g_level_narrow
+            assign fifo_level_o = {{(6-PT_W){1'b0}}, rd_level_wire};
+        end
+    endgenerate
 
 `ifdef XSIM
     // SVA-EB-01: overflow_o and underflow_o are mutually exclusive
@@ -146,14 +177,19 @@ module pcs_rx_elastic_buffer #(
         else $error("SVA-EB-01 FAIL: overflow_o and underflow_o asserted simultaneously");
 
     // SVA-EB-02: rd_valid_o 与读指针推进一致
-    //   正常读拍: 指针 +1; 插入 IDLE 拍: 指针不变 (不重复/不跳字)
+    //   正常读拍: 指针 +1; 插入 IDLE 拍: 指针不变; 删除 IDLE 拍(同拍输出下一条): 指针 +2
     property p_valid_ptr_consistent;
         @(posedge rd_clk) disable iff(!rd_rst_n)
-        rd_valid_o |-> (ins_idle_d ? (rd_ptr_bin == $past(rd_ptr_bin))
-                                   : (rd_ptr_bin == $past(rd_ptr_bin) + 1'b1));
+        rd_valid_o |-> (del_idle_d ? (rd_ptr_bin == $past(rd_ptr_bin) + 2'd2) :
+                        ins_idle_d ? (rd_ptr_bin == $past(rd_ptr_bin)) :
+                                     (rd_ptr_bin == $past(rd_ptr_bin) + 1'b1));
     endproperty
     a_valid_ptr_consistent: assert property(p_valid_ptr_consistent)
         else $error("SVA-EB-02 FAIL: rd_valid_o 与 rd_ptr 推进不一致");
+
+    // COVER: 读侧删除 IDLE (正频偏补偿生效)
+    cover_idle_delete: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
+        del_idle);
 
     // COVER: overflow detected
     cover_overflow: cover property(@(posedge rd_clk) disable iff(!rd_rst_n)
