@@ -370,3 +370,85 @@ xsim tb_rx_latency_64ns --runall
 3. 零丢帧（J2）、EB overflow/underflow 事件 0（J3）；
 4. 综合/实现：`WNS/WHS` 不低于基线，重点看 `u_axis_if_rx` 到 `m_axis_rx_*` 端口的路径；
 5. 若采用 12.7 的 `OVERFLOW_THRESHOLD` 4→2，再复跑 TB + 漂移 + 综合。
+
+---
+
+# 追加轮 2：`OVERFLOW_THRESHOLD` 4→2（目标 GTY 线侧 max ≤64 ns）
+
+## 13.1 引用定位（只改阈值相关）
+
+| 位置 | 原值 | 处理 |
+|---|---|---|
+| `rtl/pcs/pcs_rx_elastic_buffer.sv:33` `parameter OVERFLOW_THRESHOLD` | 4 | **改为 2** |
+| 同文件 `:114` `del_idle` 比较、`:160` `overflow_o` 比较 | 引用参数 | 不改（算法未动） |
+| 同文件头注释 `:23-26` 阈值约束 | ≤4 | 更新注释（取 2，余量 2） |
+| `docs/Detailed_Design.md` §8.3 参数表 / §8.7 延迟表与结论 | 4 | 更新为 2 及新延迟 |
+| `sim/tb_pcs_rx_elastic_buffer.sv:31-41` 显式覆盖 | 30 | 保留深配置(32/16/30)语义，仅补 `SETTLE_CYCLES(2)` 与注释说明（见 13.4） |
+| `ci/params_manifest.py` | 无 `OVERFLOW_THRESHOLD` 条目 | **无需同步**（该清单只钉 `ELASTIC_FIFO_DEPTH=8`） |
+
+未改动：IDLE 删除/插入算法、`cdc_async_fifo`、`axis_if_rx` 直驱结构、gearbox、MAC 帧格式/FCS。
+
+## 13.2 漂移复跑（`eb_drift_check.py`，depth 8 / ovf 2 / settle 2 / skip，1e6 列）
+
+| 场景 | ppm | 占用 max / mean | 删除 / 插入 | 覆盖写 | mismatch | 重复 | 结论 |
+|---|---|---|---|---|---|---|---|
+| 随机帧长 64…1518，IFG 3 列 | +100 | 4 / 3.008 | 100 / 0 | 0 | 0 | 0 | PASS |
+| 同上 | −100 | 3 / 3.000 | 0 / 99 | 0 | 0 | 0 | PASS |
+| 同上 | +200 | 4 / 3.014 | 200 / 0 | 0 | 0 | 0 | PASS |
+| 长 idle（IFG 40 列，4e5 列） | 0 | 4 / 3.001 | 4 / 3 | 0 | 0 | 0 | PASS |
+| 长 idle | +100 | 4 / 3.004 | 40 / 0 | 0 | 0 | 0 | PASS |
+| 长 idle | −100 | 3 / 3.000 | 0 / 39 | 0 | 0 | 0 | PASS |
+
+判据全部为 0：覆盖写、数据列 mismatch、重复、丢字节；占用峰值 4 ≤ depth 8（余量 4 条），
+删除/插入都只作用于 IDLE 列。`underflow` 声明：`underflow_o = 水位 < UNDERFLOW_THRESHOLD(2)`，
+在上述场景中只在 −ppm 的空闲段出现（设计语义即"水位偏低"指示，不是丢数据），
+模型侧以 `idle_inserted` 计（99 次/1e6 列），数据列零丢失。
+
+## 13.3 延迟（模型，每段 ≥1000 帧，ns）
+
+| 配置 | 帧长 | 样本 | 线侧 P50/P99/max | XGMII 口径 P50/P99/max |
+|---|---|---|---|---|
+| 上一轮终态 8/4/**4**/settle2/直驱 | 64 | 1225 | 66.94 / 72.70 / 73.10 | 37.75 / 42.55 / 42.55 |
+| **本轮 8/4/2/settle2/直驱** | **64** | **1225** | **53.00 / 61.46 / 62.31** | **37.75 / 42.55 / 42.55** |
+| 本轮 | 512 | 1225 | 53.00 / 61.46 / 62.31 | 37.75 / 42.55 / 42.55 |
+| 本轮 | 1518 | 1400 | 52.64 / 61.08 / 61.95 | 37.75 / 42.55 / 42.55 |
+
+- 线侧 max **73.10 → 62.31 ns（−10.79 ns）**，**首次满足 ≤64 ns**（余量 1.69 ns）；P50 53.00。
+- 相对最初基线（191.90 ns）累计 −129.6 ns（−67.5%）。
+- XGMII/PRD 口径不变（37.75/42.55），仍满足。
+- 量化说明：`max−P50 = 9.31 ns` 中约 1 个 xgmii 拍（6.4 ns）来自 6.4/10 ns 双采样栅格，
+  真实设计裕量比 `64−62.31` 略大；但也说明**余量薄**，任何额外一级都会重新超限。
+
+## 13.4 TB / SVA 更新
+
+- `rtl/pcs/pcs_rx_elastic_buffer.sv` 新增 SVA（`ifdef XSIM`）：
+  - `a_level_bounded`(SVA-EB-04)：运行期 `rd_level_wire <= FIFO_DEPTH`（读指针不得越过同步写指针）；
+  - `a_del_outputs_data`(SVA-EB-05)：删除 IDLE 拍必须同拍输出下一条目（不丢数据、不空转）；
+  - `a_ins_outputs_idle`(SVA-EB-06)：插入拍输出必须是 IDLE 条目；
+  - `cover_ovf_threshold`：覆盖水位触到删除阈值（阈值是否过低的证据）；
+  - 既有 `a_valid_ptr_consistent`(SVA-EB-02) 已覆盖"读指针与输出条目一一对应"（+1/不变/+2 三态）。
+- `sim/tb_pcs_rx_elastic_buffer.sv`：补 `SETTLE_CYCLES(2)` 显式覆盖；`RESULT: FAIL + $fatal(1)` 输出
+  （原为 `FAIL:` 文本 + `$fatal`，本轮统一成 `RESULT: PASS/FAIL` 便于脚本抓取）。
+  该 TB 仍固定深配置 32/16/30 以覆盖填满/半满/溢出/排空算法场景，出货配置 8/4/2 由
+  `tb_rx_latency_64ns.sv` + `eb_drift_check.py` 覆盖（已在文件内注明）。
+- `sim/tb_rx_latency_64ns.sv`：无需改断言（预算常量仍 64 ns），线侧三条断言本轮**预期转 PASS**。
+
+## 13.5 门禁与静态
+
+| 项目 | 前 | 后 |
+|---|---|---|
+| `ci/run_all.py` | 2620（2541/0/79） | **2620（2541/0/79）**，0 新增 |
+| `param_consistency` | 0 | 0（清单未钉阈值） |
+| pyslang（52 文件 = 49 RTL + 3 TB） | 7 | **7（同一批 Xilinx 原语/宏），0 新增** |
+
+## 13.6 待复核（NOT RUN）
+
+1. `tb_rx_latency_64ns` / `tb_axis_if_rx` / `tb_pcs_rx_elastic_buffer` 全部 XSim NOT RUN；
+   Windows 命令见 §12.8。线侧断言预期 62.31 ns PASS，若仿真值 >64 ns 说明模型偏差，
+   以实测为准并回退阈值 4。
+2. **WNS/WHS**：`axis_if_rx` 直驱后 `rd_data 寄存器 → m_axis_rx_*` 端口为单级路径
+   （MI-051-D 当年正是这条路径违例），必须 `synth/run_vivado.tcl` 复核；
+   若 WNS 回退，退路是"寄存器前移到 FIFO 读侧"（`rd_data` 打一拍直驱端口，净延迟不增）
+   或把阈值回退到 4（线侧回到 73 ns，即不达标）。
+3. 阈值 2 的**时序**影响：`del_idle` 比较更早触发，删除频率上升（100 次/1e6 列 → 仍极低），
+   BRAM 两读地址（`rd_ptr+1/+2`）为既有结构，无新增端口。

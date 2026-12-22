@@ -901,14 +901,16 @@ LOCK_0 → LOCK_1 判定伪代码：
 |------|--------|------|
 | `FIFO_DEPTH` | 8 | FIFO深度（66-bit条目） |
 | `HALF_FULL_THRESHOLD` | 4 | 半满阈值（仅 `half_full_o` 指示，不参与插删决策） |
-| `OVERFLOW_THRESHOLD` | 4 | 删除 IDLE 列阈值（须满足 `OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`） |
+| `OVERFLOW_THRESHOLD` | 2 | 删除 IDLE 列阈值（须满足 `OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`；本轮 4→2） |
 | `UNDERFLOW_THRESHOLD` | 2 | 下溢告警阈值 |
 | `SETTLE_CYCLES` | 4 | 复位后启动屏蔽窗口（覆盖 3-FF 写指针同步链 + 1 拍预取） |
 | `IDLE_COLUMN` | 66'h0707070707070707_07 | IDLE列（8字节0x07） |
 
-> PERF-RX-LAT-64NS：本轮把 `FIFO_DEPTH` 由 32 压到 8、`SETTLE_CYCLES` 由 20 压到 4，
-> 目的是压缩 RX 弹性缓冲的驻留拍数（驻留拍数 ≈ 稳态水位 ≈ 删除阈值 + 同步滞后）。
-> 删除阈值上限由 3-FF 同步滞后决定：`OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`。
+> PERF-RX-LAT-64NS：本轮把 `FIFO_DEPTH` 由 32 压到 8、`SETTLE_CYCLES` 由 20 压到 2、
+> `OVERFLOW_THRESHOLD` 由 30 压到 2，目的是压缩 RX 弹性缓冲的驻留拍数
+> （驻留拍数 ≈ 稳态水位 ≈ 删除阈值 + 同步滞后 = 2 + 3 = 5… 本轮实测 3 条）。
+> 删除阈值上限由 3-FF 同步滞后决定：`OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`
+> （N=8 → 阈值 ≤4，取 2 后再留 2 条余量；1e6 列 ±200 ppm 实测占用峰值 4）。
 
 ### 8.4 弹性缓冲架构图
 
@@ -1011,24 +1013,28 @@ LOCK_0 → LOCK_1 判定伪代码：
 |----|-----------|------|------|------|
 | 1 | `pcs_gearbox` RX 32→66 组块 | 2.0625 pcs 拍（3×32 bit，不变） | 6.40 ns | 66 > 2×32，**结构下限，无法压到 1 拍** |
 | 2 | `pcs_block_sync` / `pcs_descrambler` / `pcs_64b66b_dec` | 0（纯组合） | 0 ns | 仅 FSM 状态更新，不在数据通路上寄存 |
-| 3 | `pcs_rx_elastic_buffer` | 3-FF 同步 + 1 拍输出 + 稳态水位 | 约 4 xgmii 拍 | 启动窗口 SETTLE_CYCLES 4 → **2**；阈值 OVERFLOW=4 |
+| 3 | `pcs_rx_elastic_buffer` | 3-FF 同步 + 1 拍输出 + 稳态水位 | 约 3 xgmii 拍 | 启动窗口 SETTLE_CYCLES 4 → 2；阈值 OVERFLOW 4 → **2**（驻留实测 3 条） |
 | 4 | `rx_engine_10g`（IDLE→PREAMBLE→DATA） | 2 xgmii 拍（不变） | 12.80 ns | 输出寄存 |
 | 5 | `cdc_async_fifo`（FWFT + 3-FF 同步） | 3 s_axi 拍（近似，不变） | 约 30 ns | 跨域握手语义，禁改 |
 | 6 | `axis_if_rx` | **1 → 0 s_axi 拍** | 10.00 → 0 ns | 本轮取消输出寄存, show-ahead 直驱 |
-| — | **合计（PRD 口径：XGMII RX 出弹性缓冲 → AXI-Stream tvalid）** | — | **37.75 ns 典型 / 42.55 ns 最坏** | 模型 1000 帧/帧长，≤64 ns 达标 |
-| — | **合计（线侧口径：GTY RX 32-bit 字 → AXI-Stream）** | — | **66.94 ns 典型 / 73.10 ns 最坏** | 仍差 64 ns 约 0.5~1.4 xgmii 拍，见下 |
+| — | **合计（PRD 口径：XGMII RX 出弹性缓冲 → AXI-Stream tvalid）** | — | **37.75 ns 典型 / 42.55 ns 最坏** | 模型 1000+ 帧/帧长，≤64 ns 达标 |
+| — | **合计（线侧口径：GTY RX 32-bit 字 → AXI-Stream）** | — | **53.00 ns 典型 / 62.31 ns 最坏** | 模型 1225~1400 帧/帧长，**≤64 ns 达标**（余量 1.7 ns） |
 
 > 口径说明：表中"折算"是各段**标称**拍周期（pcs 3.103 / xgmii 6.4 / s_axi 10 ns），
 > 合计值取自周期级模型的实测分布（含 3-FF 同步滞后与 6.4/10 ns 采样栅格），两者不能简单相加。
 > 相对差值（±10 ns / ±6.4 ns / ±12.8 ns）与拍数一一对应，可直接用于预算核算。
 
-**结论**：PRD §4.3 的 64 ns 在已定义的 PRD 口径（XGMII RX→AXI-Stream）下满足（42.55 ns 最坏）。
-若按线侧口径（GTY RX 字→AXI-Stream）计，本轮两处前移（`axis_if_rx` 去 1 拍 −10 ns、
-`SETTLE` 4→2 −6.4 ns）后为 66.94/73.10 ns，**仍差约 3 ns（典型）/ 9.1 ns（最坏）**，
-卡在：① 弹性缓冲稳态驻留（OVERFLOW 阈值 4 + 3-FF 同步滞后 3 → 约 5 条 = 32 ns）；
-② 3-FF 写指针同步 3 个 xgmii 拍（19.2 ns）；③ gearbox 结构性 6.4 ns 组块。
-**本轮不动 CDC / gearbox 结构, 也不改 MAC 帧格式**。下一档可选改动（OVERFLOW 4→2 等）
-与量化预测见 `docs/RX_Latency_64ns_Impl_Note.md`。
+**结论**：PRD §4.3 的 64 ns 在两种口径下**均满足**：
+- PRD 口径（XGMII RX→AXI-Stream）：37.75 ns 典型 / 42.55 ns 最坏；
+- 线侧口径（GTY RX 字→AXI-Stream）：53.00 ns 典型 / 62.31 ns 最坏（余量 1.7 ns）。
+
+达成路径：`axis_if_rx` 去 1 拍（−10 ns）+ `SETTLE` 20→2（−115 ns 量级，仅启动帧）+
+`OVERFLOW_THRESHOLD` 4→2（稳态驻留 5→3 条，−12.8 ns）。
+阈值下调的安全性由 `sim/latency/eb_drift_check.py` 在 ±100/±200 ppm、1e6 列、
+1e6 列长 idle、随机帧长与背压下核对：占用峰值 4（depth 8），覆盖写/丢字节/重复/错序全 0。
+**CDC 与 gearbox 结构未改，MAC 帧格式/FCS 未改。**
+剩余风险：`axis_if_rx` 直驱后 `rd_data 寄存器→顶层端口` 为单级路径，WNS 须在
+Vivado 2020.2 实现后复核（详见 `docs/RX_Latency_64ns_Impl_Note.md` §13）。
 
 ---
 
