@@ -1007,21 +1007,28 @@ LOCK_0 → LOCK_1 判定伪代码：
 `s_axi_aclk` = 100 MHz（10 ns/拍）。逐级拍数取自 RTL 与周期级模型
 （`sim/latency/rx_latency_model.py`；沙箱无 XSim，数值为模型结果，动态测量标 NOT RUN）。
 
-| 级 | 模块/位置 | 拍数 | 折算 | 备注 |
+| 级 | 模块/位置 | 拍数（上一轮 → 本轮） | 折算 | 备注 |
 |----|-----------|------|------|------|
-| 1 | `pcs_gearbox` RX 32→66 组块 | 2.0625 pcs 拍（3×32 bit） | 6.40 ns | 66 > 2×32，**结构下限，无法压到 1 拍** |
+| 1 | `pcs_gearbox` RX 32→66 组块 | 2.0625 pcs 拍（3×32 bit，不变） | 6.40 ns | 66 > 2×32，**结构下限，无法压到 1 拍** |
 | 2 | `pcs_block_sync` / `pcs_descrambler` / `pcs_64b66b_dec` | 0（纯组合） | 0 ns | 仅 FSM 状态更新，不在数据通路上寄存 |
-| 3 | `pcs_rx_elastic_buffer` | 3-FF 同步 + 1 拍输出 + 稳态水位 | 约 4~5 xgmii 拍 | 启动窗口 SETTLE_CYCLES=4 |
-| 4 | `rx_engine_10g`（IDLE→PREAMBLE→DATA） | 2 xgmii 拍 | 12.80 ns | 输出寄存 |
-| 5 | `cdc_async_fifo`（FWFT + 3-FF 同步） | 3 s_axi 拍（近似） | 约 30 ns | 跨域握手语义，禁改 |
-| 6 | `axis_if_rx` 输出寄存 | 1 s_axi 拍 | 10.00 ns | |
-| — | **合计（PRD 口径：XGMII RX 出弹性缓冲 → AXI-Stream tvalid）** | — | **37.75 ns 典型 / 42.55 ns 最坏** | 模型 500~1000 帧/帧长，≤64 ns 达标 |
-| — | **合计（线侧口径：GTY RX 32-bit 字 → AXI-Stream）** | — | **67.1 ns 典型 / 73.1 ns 最坏** | 仍差 64 ns 预算约 1~1.5 xgmii 拍，见下 |
+| 3 | `pcs_rx_elastic_buffer` | 3-FF 同步 + 1 拍输出 + 稳态水位 | 约 4 xgmii 拍 | 启动窗口 SETTLE_CYCLES 4 → **2**；阈值 OVERFLOW=4 |
+| 4 | `rx_engine_10g`（IDLE→PREAMBLE→DATA） | 2 xgmii 拍（不变） | 12.80 ns | 输出寄存 |
+| 5 | `cdc_async_fifo`（FWFT + 3-FF 同步） | 3 s_axi 拍（近似，不变） | 约 30 ns | 跨域握手语义，禁改 |
+| 6 | `axis_if_rx` | **1 → 0 s_axi 拍** | 10.00 → 0 ns | 本轮取消输出寄存, show-ahead 直驱 |
+| — | **合计（PRD 口径：XGMII RX 出弹性缓冲 → AXI-Stream tvalid）** | — | **37.75 ns 典型 / 42.55 ns 最坏** | 模型 1000 帧/帧长，≤64 ns 达标 |
+| — | **合计（线侧口径：GTY RX 32-bit 字 → AXI-Stream）** | — | **66.94 ns 典型 / 73.10 ns 最坏** | 仍差 64 ns 约 0.5~1.4 xgmii 拍，见下 |
 
-**结论**：PRD §4.3 的 64 ns 在已定义的 PRD 口径（XGMII RX→AXI-Stream）下满足；
-若按线侧口径（GTY RX 字→AXI-Stream）计，压缩后仍差约 9 ns（≈1.5 xgmii 拍），
-卡在 gearbox 的结构性 6.4 ns 组块与 CDC/输出寄存的固定开销上，**本轮不动 CDC 与 gearbox 结构**。
-下一档可选改动见 `docs/RX_Latency_64ns_Impl_Note.md`。
+> 口径说明：表中"折算"是各段**标称**拍周期（pcs 3.103 / xgmii 6.4 / s_axi 10 ns），
+> 合计值取自周期级模型的实测分布（含 3-FF 同步滞后与 6.4/10 ns 采样栅格），两者不能简单相加。
+> 相对差值（±10 ns / ±6.4 ns / ±12.8 ns）与拍数一一对应，可直接用于预算核算。
+
+**结论**：PRD §4.3 的 64 ns 在已定义的 PRD 口径（XGMII RX→AXI-Stream）下满足（42.55 ns 最坏）。
+若按线侧口径（GTY RX 字→AXI-Stream）计，本轮两处前移（`axis_if_rx` 去 1 拍 −10 ns、
+`SETTLE` 4→2 −6.4 ns）后为 66.94/73.10 ns，**仍差约 3 ns（典型）/ 9.1 ns（最坏）**，
+卡在：① 弹性缓冲稳态驻留（OVERFLOW 阈值 4 + 3-FF 同步滞后 3 → 约 5 条 = 32 ns）；
+② 3-FF 写指针同步 3 个 xgmii 拍（19.2 ns）；③ gearbox 结构性 6.4 ns 组块。
+**本轮不动 CDC / gearbox 结构, 也不改 MAC 帧格式**。下一档可选改动（OVERFLOW 4→2 等）
+与量化预测见 `docs/RX_Latency_64ns_Impl_Note.md`。
 
 ---
 
