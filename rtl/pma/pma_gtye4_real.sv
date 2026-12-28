@@ -84,7 +84,12 @@ module pma_gthe4_real #(
     output logic                  rx_byte_is_aligned_o, // RX 字节对齐
     output logic                  rx_byte_realign_o,    // RX 字节重对齐脉冲
     output logic                  rx_commadet_o,        // RX comma 检测
-    output logic                  rx_data_valid_o       // RX 数据有效 (GTY 内部 PCS 锁定后)
+    output logic                  rx_data_valid_o,      // RX 数据有效 (GTY 内部 PCS 锁定后)
+    // MI-065-CR: GT 用户时钟源引出 (顶层经 BUFG_GT 生成 txusrclk2/rxusrclk2)
+    //   TXOUTCLKSEL=RXOUTCLKSEL=TXOUTCLKPMA: 用户时钟 = 线速 ÷ DATA_WIDTH
+    //   DATA_WIDTH=32 → 322.265625 MHz (与 pcs 域 322.266 MHz 一致, BUFG_GT DIV=1)
+    output logic                  txoutclk_o,          // GTHE4 TXOUTCLK (PMA 并行时钟)
+    output logic                  rxoutclk_o           // GTHE4 RXOUTCLK (PMA 并行时钟)
 );
 
     //==========================================================================
@@ -364,20 +369,23 @@ module pma_gthe4_real #(
     );
 
     //==========================================================================
-    // 4. TXOUTCLK / RXOUTCLK 保留
+    // 4. GT 用户时钟引出 (MI-065-CR)
     //    MI-059-C2 / P2-008: DONT_TOUCH 已直接标注在信号声明处 (行 93-94),
-    //      不再用 logic 变量模拟 keep wire。顶层 BUFG_GT 直接使用 GTHE4_CHANNEL 的 TXOUTCLK/RXOUTCLK。
-    //      注: 当前顶层暂用 pcs_clk 作为用户时钟 (mac_10g_top.sv:429-430),
-    //          TXOUTCLK/RXOUTCLK 保留供未来 BUFG_GT 集成 (MI-052 后续)。
+    //      不再用 logic 变量模拟 keep wire。
+    //    MI-065-CR: 原顶层直接用板级 pcs_clk 作 TXUSRCLK2/RXUSRCLK2, 与 GT 实际
+    //      用户时钟无关 (时钟由 GT 内部 PMA 产生)。现将 TXOUTCLK/RXOUTCLK 引出到
+    //      顶层, 由 BUFG_GT 生成 txusrclk2/rxusrclk2 后再回灌本模块与 PCS 逻辑。
     //==========================================================================
+    assign txoutclk_o = txoutclk_int;
+    assign rxoutclk_o = rxoutclk_int;
 
     //==========================================================================
     // 5. 输出寄存器 (改善时序, 隔离 GTHE4 primitive 输出与下游 PCS)
     //    MI-058-C2 / P1-013: 添加异步复位 (统一复位约定, GJB 7400)
-    //      rx_reset_i 为 GTHE4 GTRXRESET (高有效), 反相作为 RX 域低有效复位
+    //      rx_reset_i 为 GTHE4 GTRXRESET (高有效), 直接作为 RX 域异步复位
     //==========================================================================
-    always_ff @(posedge rxusrclk2_i or negedge rx_reset_i) begin
-        if (!rx_reset_i) begin
+    always_ff @(posedge rxusrclk2_i or posedge rx_reset_i) begin
+        if (rx_reset_i) begin
             rx_data_o            <= '0;
             rx_byte_is_aligned_o <= 1'b0;
             rx_byte_realign_o    <= 1'b0;
@@ -404,8 +412,8 @@ module pma_gthe4_real #(
     //    MI-058-C2 / P1-013: 添加异步复位 (统一复位约定)
     //    Detailed_Design §9.2.6 设计要点 2: 2FF 同步 + ASYNC_REG
     //==========================================================================
-    always_ff @(posedge rxusrclk2_i or negedge rx_reset_i) begin
-        if (!rx_reset_i) begin
+    always_ff @(posedge rxusrclk2_i or posedge rx_reset_i) begin
+        if (rx_reset_i) begin
             rx_data_valid_meta <= 1'b0;
             rx_data_valid_sync <= 1'b0;
         end else begin
@@ -430,19 +438,20 @@ module pma_gthe4_real #(
     //==========================================================================
 `ifdef XSIM
     // SVA-1: tx_resetdone 有效时, QPLL 必须已锁定
-    assert property (@(posedge txusrclk2_i) disable iff (!tx_reset_i)
+    //   tx_reset_i 与 GTTXRESET 同极性 (高有效), 复位期间断言不检查
+    assert property (@(posedge txusrclk2_i) disable iff (tx_reset_i)
         tx_resetdone_o |-> gt_pll_locked_o);
 
     // SVA-2: rx_resetdone 有效时, QPLL 必须已锁定
-    assert property (@(posedge rxusrclk2_i) disable iff (!rx_reset_i)
+    assert property (@(posedge rxusrclk2_i) disable iff (rx_reset_i)
         rx_resetdone_o |-> gt_pll_locked_o);
 
     // COVER: TX 复位完成序列
-    cover property (@(posedge txusrclk2_i) disable iff (!tx_reset_i)
+    cover property (@(posedge txusrclk2_i) disable iff (tx_reset_i)
         !tx_resetdone_o ##[1:100] tx_resetdone_o);
 
     // COVER: RX 数据有效序列
-    cover property (@(posedge txusrclk2_i) disable iff (!rx_reset_i)
+    cover property (@(posedge rxusrclk2_i) disable iff (rx_reset_i)
         rx_resetdone_o ##[1:50] rx_valid_o);
 `endif
 

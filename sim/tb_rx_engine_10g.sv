@@ -197,10 +197,17 @@ module tb_rx_engine_10g;
         $display("TC-6 PASS (alignment not checked)");
 
         $display("\n========================================");
-        if (errors==0) $display("  ALL %0d TESTS PASSED", tn);
-        else           $display("  %0d/%0d FAILED", errors, tn);
-        $display("========================================\n");
-        $finish;
+        if (errors==0) begin
+            $display("  ALL %0d TESTS PASSED", tn);
+            $display("RESULT: PASS");
+            $display("========================================\n");
+            $finish;
+        end else begin
+            $display("  %0d/%0d FAILED", errors, tn);
+            $display("RESULT: FAIL");
+            $display("========================================\n");
+            $fatal(1, "tb_rx_engine_10g: %0d/%0d tests failed", errors, tn);
+        end
     end
 
 endmodule

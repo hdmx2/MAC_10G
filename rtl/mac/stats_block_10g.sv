@@ -47,7 +47,13 @@ module stats_block_10g (
     output logic [15:0] rx_jabber_cnt_o,
     output logic [15:0] rx_fcs_err_cnt_o,
     output logic [31:0] rx_pause_cnt_o,
-    output logic [31:0] rx_good_cnt_o
+    output logic [31:0] rx_good_cnt_o,
+
+    // ── MI-067: 溢出(饱和)标志, 粘滞到 clear_i ────────────────────────
+    //   bit0 tx_frame / bit1 tx_byte / bit2 tx_pause
+    //   bit3 rx_frame / bit4 rx_byte / bit5 rx_runt / bit6 rx_jabber
+    //   bit7 rx_fcs_err / bit8 rx_pause / bit9 rx_good / bit10 保留
+    output logic [10:0] ovf_o
 );
 
     // 鈹€鈹€ Internal counters 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
@@ -88,6 +94,16 @@ module stats_block_10g (
     assign rx_fcs_err_cnt_o = rx_fcs_err_cnt_shadow;
     assign rx_pause_cnt_o  = rx_pause_cnt_shadow;
     assign rx_good_cnt_o   = rx_good_cnt_shadow;
+
+    // ── MI-067: 溢出(饱和)标志 ────────────────────────────────────────
+    logic [10:0] ovf_flags;
+    assign ovf_o = ovf_flags;
+
+    // 计数器已在上限且本拍仍要自增 → 该次计数被丢弃
+    wire tx_byte_ovf = tx_frame_event_i &&
+                       (tx_byte_cnt > (48'hFFFFFFFFFFFF - {32'd0, tx_byte_count_i}));
+    wire rx_byte_ovf = rx_frame_event_i &&
+                       (rx_byte_cnt > (48'hFFFFFFFFFFFF - {32'd0, rx_byte_count_i}));
 
     // 鈹€鈹€ Saturation helper: 48-bit adder with clamp 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
     // Only increment if result 鈮?max (no overflow)
@@ -131,7 +147,24 @@ module stats_block_10g (
             rx_pause_cnt_shadow   <= 32'h0;
             rx_good_cnt_shadow    <= 32'h0;
 
+            ovf_flags <= 11'h0;
+
         end else begin
+
+            // ── MI-067: 溢出标志 (饱和计数被丢弃 → 置粘滞位) ──────────────
+            ovf_flags <= ovf_flags | {
+                rx_good_event_i    && (rx_good_cnt    == 32'hFFFFFFFF),  // [9]
+                rx_pause_event_i   && (rx_pause_cnt   == 32'hFFFFFFFF),  // [8]
+                rx_fcs_err_event_i && (rx_fcs_err_cnt == 16'hFFFF),      // [7]
+                rx_jabber_event_i  && (rx_jabber_cnt  == 16'hFFFF),      // [6]
+                rx_runt_event_i    && (rx_runt_cnt    == 16'hFFFF),      // [5]
+                rx_byte_ovf,                                            // [4]
+                rx_frame_event_i   && (rx_frame_cnt   == 32'hFFFFFFFF),  // [3]
+                tx_pause_event_i   && (tx_pause_cnt   == 32'hFFFFFFFF),  // [2]
+                tx_byte_ovf,                                            // [1]
+                tx_frame_event_i   && (tx_frame_cnt   == 32'hFFFFFFFF),  // [0]
+                1'b0                                                    // [10] 保留
+            };
 
             // 鈹€鈹€ Snapshot: latch current counters to shadow 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
             if (snapshot_i) begin
@@ -173,6 +206,8 @@ module stats_block_10g (
                 rx_fcs_err_cnt_shadow <= 16'h0;
                 rx_pause_cnt_shadow   <= 32'h0;
                 rx_good_cnt_shadow    <= 32'h0;
+
+                ovf_flags <= 11'h0;
 
             end else begin
                 // 鈹€鈹€ TX statistics 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€

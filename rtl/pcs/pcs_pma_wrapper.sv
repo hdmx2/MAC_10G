@@ -15,7 +15,8 @@ module pcs_pma_wrapper #(
     input  wire                      pcs_clk,
     input  wire                      xgmii_clk,
     input  wire                      gt_refclk,
-    input  wire                      rst_n,
+    input  wire                      rst_n,       // pcs_clk 域复位 (异步置位, reset_sync 同步释放)
+    input  wire                      xgmii_rst_n, // MI-065-CR: xgmii_clk 域复位 (弹性缓冲读侧专用)
 
     // XGMII TX interface (from MAC, xgmii_clk domain)
     input  wire [XGMII_DATA_WIDTH-1:0] xgmii_txd_i,
@@ -45,18 +46,38 @@ module pcs_pma_wrapper #(
     output wire rxreset_o,
     output wire txuserrdy_o,
     output wire rxuserrdy_o,
+    // MI-065-CR: GT 用户时钟源 (顶层 BUFG_GT 输入) + 复位 FSM 真实状态
+    output wire txoutclk_o,
+    output wire rxoutclk_o,
+    output wire [2:0] fsm_state_o,
 
     // PCS status outputs
     output wire pcs_ready_o,
     output wire block_lock_o,
     output wire hi_ber_o,
     output wire rx_lol_o,
+    // MI-065-DP: 弹性缓冲水位事件单独上报 (原实现 OR 进 rx_lol_o, 与 PCS 失锁混淆)
+    output wire eb_overflow_o,
+    output wire eb_underflow_o,
+    // 0012: TX gearbox 溢出 (输入被丢弃) 事件 + 计数, pcs_clk 域
+    output wire tx_overflow_o,
+    output wire [15:0] tx_ovf_cnt_o,
     // MI-056 (CRT-107 P0-019): RX block 统计输出 (供 stats_collector)
     output wire rx_block_valid_o,
     output wire rx_block_invalid_o,
 
     // Loopback control
     input  wire [1:0] loopback_i,
+
+    // 0011: PCS/PMA 控制面 (PCS_CTRL/PMA_CTRL, 已由顶层同步到 pcs_clk 域)
+    //   bypass_gearbox 无 66-bit 旁路通道, 未在本模块提供输入 (保持保留位)
+    input  wire       bypass_scrambler_i,
+    input  wire       bypass_descrambler_i,
+    input  wire       force_hi_ber_i,
+    input  wire       pcs_soft_reset_i,
+    input  wire       pma_soft_reset_i,
+    input  wire       tx_disable_i,
+    input  wire       rx_disable_i,
 
     // MI-052-E: GTY Serial 端口 (真实 GTYE4 primitive 模式使用)
     // BEHAVIORAL 模式下这些端口被 pma_gtys_wrapper 忽略
@@ -114,63 +135,48 @@ module pcs_pma_wrapper #(
     assign tx_cdc_rd_en = !tx_cdc_empty;
 
     // ===================================================================
-    // 2. pcs_64b66b_enc ── 64-bit XGMII → dual 66-bit encoding blocks
+    // 0011: PCS 数据通路软复位 (CSR PCS_CTRL[5], 单拍脉冲, pcs_clk 域)
+    //   只复位 PCS 编解码/加扰/gearbox/块同步, 不影响 GT 与复位 FSM,
+    //   避免软复位触发整条 GT 复位序列。
     // ===================================================================
-    wire [PCS_BLOCK_WIDTH-1:0] enc_block0, enc_block1;
+    wire pcs_dp_rst_n = rst_n & ~pcs_soft_reset_i;
+
+    // ===================================================================
+    // 2. pcs_64b66b_enc ── 64-bit XGMII → 单块 66-bit 编码 (0012: 取消双块)
+    // ===================================================================
+    wire [PCS_BLOCK_WIDTH-1:0] enc_block0;
     wire                       enc_valid;
 
     pcs_64b66b_enc u_enc (
         .clk           (pcs_clk),
-        .rst_n         (rst_n),
+        .rst_n         (pcs_dp_rst_n),
         .xgmii_txd_i   (tx_cdc_rd_data[XGMII_DATA_WIDTH-1:0]),
         .xgmii_txc_i   (tx_cdc_rd_data[TX_CDC_WIDTH-1:XGMII_DATA_WIDTH]),
         .xgmii_valid_i (!tx_cdc_empty),
         .tx_block0_o   (enc_block0),
-        .tx_block1_o   (enc_block1),
         .tx_valid_o    (enc_valid),
         .enc_busy_o    ()
     );
 
     // ===================================================================
-    // 3. pcs_scrambler ── sequential dual-block (block0→then→block1)
-    //    Single scrambler processes 2 blocks over 2 pcs_clk cycles.
+    // 3. pcs_scrambler ── 一字一块: 每个 XGMII 字只送一个 66B 块
+    //    0012: 删除原 scram_hold_block/scram_phase 隔拍注入逻辑 (enc_block1 恒 0,
+    //    每字额外注入 1 个零块, 破坏 64B/66B 块率与块同步)
     // ===================================================================
-    reg  [PCS_BLOCK_WIDTH-1:0] scram_hold_block;
-    reg                        scram_hold_valid;
-    reg                        scram_phase;   // 0→block0, 1→block1
-
     wire [PCS_BLOCK_WIDTH-1:0] scram_block_in;
     wire                       scram_valid_in;
     wire [PCS_BLOCK_WIDTH-1:0] scram_block;
     wire                       scram_valid;
 
-    always @(posedge pcs_clk or negedge rst_n) begin
-        if (!rst_n) begin
-            scram_hold_block <= 66'd0;
-            scram_hold_valid <= 1'b0;
-            scram_phase      <= 1'b0;
-        end else begin
-            if (enc_valid) begin
-                scram_hold_block <= enc_block1;
-                scram_hold_valid <= 1'b1;
-                scram_phase      <= 1'b0;
-            end else if (scram_hold_valid && scram_phase) begin
-                scram_hold_valid <= 1'b0;
-            end
-            if (scram_phase == 1'b0 && scram_hold_valid)
-                scram_phase <= 1'b1;
-        end
-    end
-
-    assign scram_block_in = scram_phase ? scram_hold_block : enc_block0;
-    assign scram_valid_in = (scram_phase && scram_hold_valid) || enc_valid;
+    assign scram_block_in = enc_block0;
+    assign scram_valid_in = enc_valid;
 
     pcs_scrambler u_scram (
         .clk      (pcs_clk),
-        .rst_n    (rst_n),
+        .rst_n    (pcs_dp_rst_n),
         .block_i  (scram_block_in),
         .valid_i  (scram_valid_in),
-        .bypass_i (1'b0),
+        .bypass_i (bypass_scrambler_i),
         .block_o  (scram_block),
         .valid_o  (scram_valid)
     );
@@ -193,12 +199,14 @@ module pcs_pma_wrapper #(
 
     pcs_gearbox u_gearbox (
         .clk                 (pcs_clk),
-        .rst_n               (rst_n),
+        .rst_n               (pcs_dp_rst_n),
         .tx_block_i          (scram_block),
         .tx_valid_i          (scram_valid),
         .tx_ready_o          (),
         .tx_data_o           (gb_tx_data),
         .tx_valid_o          (gb_tx_valid),
+        .tx_overflow_o       (tx_overflow_o),
+        .tx_ovf_cnt_o        (tx_ovf_cnt_o),
         .rx_data_i           (mux_rx_data),
         .rx_valid_i          (mux_rx_valid),
         .rx_block_o          (gb_rx_block),
@@ -242,7 +250,7 @@ module pcs_pma_wrapper #(
         .tx_userrdy_i   (txuserrdy_o),
         .rx_userrdy_i   (rxuserrdy_o),
         .tx_data_i      (mux_tx_data),
-        .tx_valid_i     (gb_tx_valid),
+        .tx_valid_i     (gb_tx_valid & ~tx_disable_i),
         .tx_ready_o     (),
         .rx_data_o      (gty_rx_data_int),
         .rx_valid_o     (gty_rx_valid_int),
@@ -267,7 +275,10 @@ module pcs_pma_wrapper #(
         .rx_byte_is_aligned_o   (),
         .rx_byte_realign_o      (),
         .rx_commadet_o          (),
-        .rx_data_valid_o        ()
+        .rx_data_valid_o        (),
+        // MI-065-CR: GT 用户时钟源引出到顶层
+        .txoutclk_o             (txoutclk_o),
+        .rxoutclk_o             (rxoutclk_o)
     );
 
     assign gty_tx_data_o    = mux_tx_data;
@@ -286,13 +297,16 @@ module pcs_pma_wrapper #(
         .tx_resetdone   (gty_tx_resetdone),
         .rx_resetdone   (gty_rx_resetdone),
         .block_lock     (block_lock_o),
+        .restart_i      (pma_soft_reset_i),   // 0011: PMA 软复位脉冲 → 重跑复位序列
         .tx_reset       (tx_rst),
         .rx_reset       (rx_rst),
         .tx_userrdy     (tx_rdy),
         .rx_userrdy     (rx_rdy),
         .pcs_ready      (pcs_ready_int),
         .tx_userrdy_done(gty_tx_resetdone),
-        .rx_userrdy_done(gty_rx_resetdone)
+        .rx_userrdy_done(gty_rx_resetdone),
+        // MI-065-CR: 复位 FSM 真实状态输出 (原悬空, 顶层 CSR 读的是另一个实例)
+        .fsm_state_o    (fsm_state_o)
     );
 
     assign txreset_o   = tx_rst;
@@ -324,7 +338,7 @@ module pcs_pma_wrapper #(
 
     pcs_block_sync u_block_sync (
         .clk             (pcs_clk),
-        .rst_n           (rst_n),
+        .rst_n           (pcs_dp_rst_n),
         .rx_block_i      (gb_rx_block_pipe),   // MI-053: 使用流水线寄存器
         .block_valid_i   (gb_rx_valid_pipe),   // MI-053: 使用流水线寄存器
         .block_lock_o    (bs_block_lock),
@@ -342,18 +356,23 @@ module pcs_pma_wrapper #(
     // ===================================================================
     // 9. pcs_ber_monitor ── BER monitoring with sliding window
     // ===================================================================
+    // 0011: force_hi_ber (CSR PCS_CTRL[4]) 注入告警; 其余路径仍用真实 BER 结果
+    wire ber_hi_ber;
+
     pcs_ber_monitor u_ber_mon (
         .clk                (pcs_clk),
-        .rst_n              (rst_n),
+        .rst_n              (pcs_dp_rst_n),
         .sh_invalid_i       (bs_sh_invalid),
         .block_lock_i       (bs_block_lock),
         .ctrl_err_i         (1'b0),
         .block_format_err_i (1'b0),
         .ber_mon_en_i       (1'b1),
         .ber_threshold_i    (16'd16),
-        .hi_ber_o           (hi_ber_o),
+        .hi_ber_o           (ber_hi_ber),
         .window_err_cnt_o   ()
     );
+
+    assign hi_ber_o = ber_hi_ber | force_hi_ber_i;
 
     // ===================================================================
     // 10. pcs_descrambler ── self-synchronising descrambler
@@ -363,10 +382,10 @@ module pcs_pma_wrapper #(
 
     pcs_descrambler u_descram (
         .clk      (pcs_clk),
-        .rst_n    (rst_n),
+        .rst_n    (pcs_dp_rst_n),
         .block_i  (bs_aligned_block),
         .valid_i  (bs_block_valid),
-        .bypass_i (1'b0),
+        .bypass_i (bypass_descrambler_i),
         .block_o  (descram_block),
         .valid_o  (descram_valid)
     );
@@ -380,7 +399,7 @@ module pcs_pma_wrapper #(
 
     pcs_64b66b_dec u_dec (
         .clk            (pcs_clk),
-        .rst_n          (rst_n),
+        .rst_n          (pcs_dp_rst_n),
         .rx_block_i     (descram_block),
         .rx_valid_i     (descram_valid),
         .block_lock_i   (bs_block_lock),
@@ -395,7 +414,8 @@ module pcs_pma_wrapper #(
     // ===================================================================
     // 12. pcs_rx_elastic_buffer ── RX clock-domain compensation
     // ===================================================================
-    wire [PCS_BLOCK_WIDTH-1:0] eb_rd_data;
+    // 74 bit entry: [63:0]=rxd, [71:64]=rxc, [73:72]=reserved
+    wire [73:0] eb_rd_data;
     wire                       eb_rd_valid;
     wire                       eb_overflow;
     wire                       eb_underflow;
@@ -403,8 +423,9 @@ module pcs_pma_wrapper #(
     pcs_rx_elastic_buffer u_elastic_buf (
         .wr_clk      (pcs_clk),
         .rd_clk      (xgmii_clk),
-        .rst_n       (rst_n),
-        .wr_data_i   ({dec_rxc[1:0], dec_rxd[63:0]}),
+        .rst_n       (rst_n),          // 写侧: pcs_clk 域
+        .rd_rst_n    (xgmii_rst_n),    // MI-065-CR: 读侧: xgmii_clk 域 (不再跨域借用 pcs 复位)
+        .wr_data_i   ({2'b00, dec_rxc, dec_rxd[63:0]}),
         .wr_valid_i  (dec_valid),
         .rd_data_o   (eb_rd_data),
         .rd_valid_o  (eb_rd_valid),
@@ -412,14 +433,22 @@ module pcs_pma_wrapper #(
         .underflow_o (eb_underflow)
     );
 
-    assign rx_lol_o = eb_overflow || eb_underflow;
+    // MI-065-DP: RX LOL 只由 block_sync 失锁 / BER 窗口超限产生
+    //   原实现 rx_lol_o = eb_overflow || eb_underflow 属"伪装 LOL":
+    //   弹性缓冲水位事件表示时钟补偿余量不足, 与接收块同步失锁是两类故障,
+    //   混在一起会掩盖真实失锁 (也会在链路正常时误报 LOL)。
+    assign rx_lol_o = !bs_block_lock || hi_ber_o;
+
+    // 弹性缓冲事件独立上报 (pcs_clk 域, 供 stats/中断单独使用)
+    assign eb_overflow_o  = eb_overflow;
+    assign eb_underflow_o = eb_underflow;
 
     // ===================================================================
     // 13. RX CDC → xgmii_clk domain output
     // ===================================================================
     assign xgmii_rxd_o      = eb_rd_data[63:0];
-    assign xgmii_rxc_o      = {6'd0, eb_rd_data[65:64]};
-    assign xgmii_rx_valid_o = eb_rd_valid;
+    assign xgmii_rxc_o      = eb_rd_data[71:64];
+    assign xgmii_rx_valid_o = eb_rd_valid & ~rx_disable_i;
 
     // ===================================================================
     // SVA — Wrapper-level Assertions (XSim 2020.2 compatible)
@@ -466,7 +495,7 @@ module pcs_pma_wrapper #(
     // SVA-W6: hi_ber implies block_lock (BER only meaningful when locked)
     property p_hi_ber_implies_lock;
         @(posedge pcs_clk) disable iff(!rst_n)
-        hi_ber_o |-> block_lock_o;
+        (hi_ber_o && !force_hi_ber_i) |-> block_lock_o;
     endproperty
     assert property (p_hi_ber_implies_lock) else $error("SVA-W6: hi_ber asserted without block_lock");
 
@@ -476,6 +505,13 @@ module pcs_pma_wrapper #(
         $fell(txreset_o) |-> ##[1:20] txuserrdy_o;
     endproperty
     assert property (p_tx_reset_to_userrdy) else $error("SVA-W7: txuserrdy not asserted after txreset deassert");
+
+    // SVA-W8 (MI-065-DP): rx_lol_o 只表示失锁/BER 超限, 不再由弹性缓冲水位产生
+    property p_lol_definition;
+        @(posedge pcs_clk) disable iff(!rst_n)
+        rx_lol_o |-> (!bs_block_lock || hi_ber_o);
+    endproperty
+    assert property (p_lol_definition) else $error("SVA-W8: rx_lol_o 非 LOL 语义");
 
     // ===================================================================
     // COVER — Wrapper-level cover properties

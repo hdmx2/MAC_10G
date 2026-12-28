@@ -31,9 +31,14 @@ module csr_reg_map (
 
     // Statistics sub-module interface
     output logic         stats_csr_rd_en_o,
-    output logic         stats_csr_wr_en_o,   // MI-056 (P0-019): 统计清零写使能
+    output logic         stats_csr_wr_en_o,   // MI-056 (P0-019): 统计区真实写使能 (0x400-0x5FF)
     output logic [31:0]  stats_csr_addr_o,
-    input  logic [31:0]  stats_csr_rd_data_i,
+    input  logic [31:0]  stats_csr_rd_data_i,
+
+    // MI-067: STATS_CTRL (0x660) 自清控制寄存器
+    //   bit0=SNAPSHOT 触发一次统计快照, bit1=CLEAR_ALL 清零全部计数器, bit2=CLEAR_OVF 只清溢出标志
+    output logic         stats_ctrl_wr_o,     // 单周期写选通 (与 stats_ctrl_o 同拍有效)
+    output logic [2:0]   stats_ctrl_o,        // 写 1 有效, 次拍自清; 读回 0
 
     // Interrupt sub-module interface
     output logic         intr_csr_wr_en_o,
@@ -57,7 +62,27 @@ module csr_reg_map (
     // MI-059-C3 / P2-017: MAC 地址过滤配置输出 (s_axi_aclk 域)
     //   由 MAC 区域寄存器 (0x600-0x60F) 聚合而成, 供顶层 CDC 同步至 xgmii_clk
     output logic [47:0]  mac_addr_o,        // {MAC_ADDR_HIGH[15:0], MAC_ADDR_LOW[31:0]}
-    output logic [63:0]  hash_table_o       // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
+    output logic [63:0]  hash_table_o,      // {HASH_TABLE_HIGH[31:0], HASH_TABLE_LOW[31:0]}
+    // MI-065-SEC: PCS_CTRL 导出给数据面使能 (bit0=tx_enable, bit1=rx_enable, 复位 0)
+    output logic [31:0]  pcs_ctrl_o,
+    // 0011: PMA_CTRL 导出 (bit1=tx_invert, bit2=rx_invert, bit3=tx_disable, bit4=rx_disable)
+    output logic [31:0]  pma_ctrl_o,
+    // 0011: 自清控制位改为单拍脉冲输出 (读回恒 0, 与 DD/CSR 映射一致)
+    output logic         pcs_sw_reset_o,      // PCS_CTRL[5] sw_reset_pcs
+    output logic         pma_soft_reset_o,    // PMA_CTRL[0] soft_reset_pma
+    // MI-064: 安全状态可观测输入 (只读, 0x610-0x617)
+    input  logic [31:0]  sec_status_i,
+    input  logic         sec_access_denied_i,
+    input  logic         mdio_wr_denied_i,
+    // 0016: 802.1Q VLAN 配置 (0x640/0x644), 供顶层 CDC 同步至 xgmii_clk
+    output logic [2:0]   vlan_ctrl_o,         // {passthru_en, rx_strip_en, tx_insert_en}
+    output logic [15:0]  vlan_tci_o,          // {PCP[2:0], DEI, VID[11:0]}
+    // 0017: VLAN 事件计数 (只读, s_axi_aclk 域, 经 MAC 统计快照握手搬移)
+    //   0x648 VLAN_INS_CNT / 0x64C VLAN_STRIP_CNT / 0x650 VLAN_SHORT_CNT
+    //   清零: STATS_CTRL.CLEAR_ALL (与其它统计计数器一致)
+    input  logic [31:0]  vlan_ins_cnt_i,
+    input  logic [31:0]  vlan_strip_cnt_i,
+    input  logic [31:0]  vlan_short_cnt_i
 );
 
     //===================================================================
@@ -123,7 +148,9 @@ module csr_reg_map (
     //===================================================================
     // Statistics pass-through wires
     //===================================================================
-    wire stats_rd = in_stats && bus_rd_en;
+    wire stats_rd = in_stats && bus_rd_en;
+    // MI-067: 补真实写使能 (原 stats_csr_wr_en_o 无驱动悬空, 统计计数器无法清零)
+    wire stats_wr = in_stats && bus_wr_en;
 
     //===================================================================
     // PCS register write / read
@@ -142,7 +169,8 @@ module csr_reg_map (
             end
         end else if (in_pcs && bus_wr_en && pcs_idx < 6'd58) begin
             case (pcs_idx)
-                6'd0: pcs_regs[0] <= bus_wr_data;       // PCS_CTRL
+                // 0011: bit5=sw_reset_pcs 自清 — 存储位恒 0, 脉冲由 pcs_sw_reset_pulse 产生
+                6'd0: pcs_regs[0] <= bus_wr_data & 32'hFFFF_FFDF;  // PCS_CTRL
                 6'd3: pcs_regs[3] <= bus_wr_data;       // PCS_BER_CONFIG
                 default: ;  // RO registers ignore writes
             endcase
@@ -179,7 +207,8 @@ module csr_reg_map (
             end
         end else if (in_pma && bus_wr_en && pma_idx < 6'd58) begin
             case (pma_idx)
-                6'd0: pma_regs[0] <= bus_wr_data;       // PMA_CTRL
+                // 0011: bit0=soft_reset_pma 自清 — 存储位恒 0, 脉冲由 pma_soft_reset_pulse 产生
+                6'd0: pma_regs[0] <= bus_wr_data & 32'hFFFF_FFFE;  // PMA_CTRL
                 default: ;  // RO registers
             endcase
         end
@@ -204,7 +233,7 @@ module csr_reg_map (
             mac_addr_high_reg   <= 32'h0;
             hash_table_low_reg  <= 32'h0;
             hash_table_high_reg <= 32'h0;
-        end else if (in_mac && bus_wr_en) begin
+        end else if (in_mac && bus_wr_en && (bus_addr[7:4] == 4'h0)) begin
             // MI-059-C3: 直接使用 bus_addr[3:2] 而非 wire mac_idx, 避免 delta-cycle
             //   竞争 (wire 更新滞后于 bus_addr blocking 赋值, always_ff 可能看到
             //   新 bus_addr 但旧 mac_idx, 导致写错寄存器)
@@ -221,6 +250,77 @@ module csr_reg_map (
     // MI-059-C3 / P2-017: 聚合输出 (组合逻辑, 直接由寄存器读出)
     assign mac_addr_o     = {mac_addr_high_reg[15:0], mac_addr_low_reg};
     assign hash_table_o   = {hash_table_high_reg,     hash_table_low_reg};
+
+    //===================================================================
+    // 0016: VLAN 配置寄存器 (DD §5.2 / 寄存器图 0x640-0x647)
+    //   0x640 VLAN_CONTROL: bit0=tx_insert_en, bit1=rx_strip_en, bit2=passthru_en
+    //   0x644 VLAN_TCI    : [15:0] = {PCP[2:0], DEI, VID[11:0]}
+    //   复位值 0 → VLAN 功能默认关闭, 收发行为与未启用一致
+    //===================================================================
+    logic [2:0]  vlan_ctrl_reg;
+    logic [15:0] vlan_tci_reg;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            vlan_ctrl_reg <= 3'b000;
+            vlan_tci_reg  <= 16'h0;
+        end else if (in_mac && bus_wr_en) begin
+            case (bus_addr[7:2])
+                6'h10: vlan_ctrl_reg <= bus_wr_data[2:0];    // 0x640
+                6'h11: vlan_tci_reg  <= bus_wr_data[15:0];   // 0x644
+                default: ;
+            endcase
+        end
+    end
+
+    assign vlan_ctrl_o = vlan_ctrl_reg;
+    assign vlan_tci_o  = vlan_tci_reg;
+
+    //===================================================================
+    // MI-067: STATS_CTRL (0x660, R/W, 自清)
+    //   HLD §7.5.2 已定义该寄存器 (bit0=snapshot, bit1=clear), 本批实现并扩展:
+    //     bit0 SNAPSHOT : 触发一次统计快照 (MAC 域 stats_block + 统计库传输)
+    //     bit1 CLEAR_ALL: 清零全部统计计数器 (MAC 域 + PCS 域) 与溢出标志
+    //     bit2 CLEAR_OVF: 只清溢出标志 (保留计数值)
+    //   写入后下一拍由 stats_ctrl_wr_o 选通输出给顶层跨域脉冲同步, 随后自清,
+    //   因此读回恒为 0 (无挂起请求)。
+    //===================================================================
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            stats_ctrl_o    <= 3'b000;
+            stats_ctrl_wr_o <= 1'b0;
+        end else begin
+            if (in_mac && bus_wr_en && (bus_addr[7:2] == 6'h18)) begin  // 0x660
+                stats_ctrl_o    <= bus_wr_data[2:0];
+                stats_ctrl_wr_o <= 1'b1;
+            end else begin
+                stats_ctrl_o    <= 3'b000;   // 自清: 读回 0
+                stats_ctrl_wr_o <= 1'b0;
+            end
+        end
+    end
+
+    // MI-065-SEC: PCS_CTRL 复位值 0 → tx_enable=rx_enable=0 (PRD S-002.4 默认关闭)
+    //   注: 与原 pcs_regs[0] 复位值一致, 此处只做只读导出, 不改变写入路径
+    assign pcs_ctrl_o     = pcs_regs[0];
+
+    // 0011: 自清控制位 → 单拍脉冲 (写 1 当拍有效, 次拍自清, 读回恒 0)
+    logic pcs_sw_reset_pulse, pma_soft_reset_pulse;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pcs_sw_reset_pulse   <= 1'b0;
+            pma_soft_reset_pulse <= 1'b0;
+        end else begin
+            pcs_sw_reset_pulse   <= in_pcs && bus_wr_en && (pcs_idx == 6'd0) && bus_wr_data[5];
+            pma_soft_reset_pulse <= in_pma && bus_wr_en && (pma_idx == 6'd0) && bus_wr_data[0];
+        end
+    end
+
+    assign pcs_sw_reset_o   = pcs_sw_reset_pulse;
+    assign pma_soft_reset_o = pma_soft_reset_pulse;
+    // 0011: PMA_CTRL 只读导出 (bit0 恒 0, 其余为真实写入值)
+    assign pma_ctrl_o       = pma_regs[0];
 
     //===================================================================
     // MDIO local register management (0x200-0x20F)
@@ -256,30 +356,14 @@ module csr_reg_map (
     //===================================================================
     // Sub-module routing outputs
     //===================================================================
-    // Statistics: pass-through read strobe
-    assign stats_csr_rd_en_o = stats_rd;
-    assign stats_csr_addr_o  = {20'h0, bus_addr};
+    // Statistics: pass-through read/write strobe
+    assign stats_csr_rd_en_o  = stats_rd;
+    assign stats_csr_wr_en_o  = stats_wr;        // MI-067: 真实写使能 (原悬空)
+    assign stats_csr_addr_o   = {20'h0, bus_addr};
 
     //===================================================================
-    // Interrupt local register file (0x300-0x30F) + pass-through
+    // Interrupt: pass-through read/write (status/enable owned by intr_ctrl)
     //===================================================================
-    logic [31:0] intr_status_reg, intr_enable_reg;
-
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            intr_status_reg <= 32'h0;
-            intr_enable_reg <= 32'h0;
-        end else begin
-            if (in_intr && bus_wr_en) begin
-                case (bus_addr[7:2])
-                    6'd1: intr_enable_reg <= bus_wr_data;                       // INTR_ENABLE
-                    6'd2: intr_status_reg <= intr_status_reg | bus_wr_data;     // INTR_SET (set bits)
-                    6'd3: intr_status_reg <= intr_status_reg & ~bus_wr_data;    // INTR_CLEAR (clear bits)
-                endcase
-            end
-        end
-    end
-
     // Interrupt: pass-through read/write strobe
     assign intr_csr_wr_en_o  = p2p_wr;
     assign intr_csr_rd_en_o  = p2p_rd;
@@ -318,20 +402,27 @@ module csr_reg_map (
                     default: bus_rd_data = 32'h0;
                 endcase
             end else if (in_intr) begin
-                case (bus_addr[7:2])
-                    6'd0: bus_rd_data = intr_status_reg;
-                    6'd1: bus_rd_data = intr_enable_reg;
-                    default: bus_rd_data = intr_csr_rd_data_i;
-                endcase
+                bus_rd_data = intr_csr_rd_data_i;
             end else if (in_stats) begin
                 bus_rd_data = stats_csr_rd_data_i;
             end else if (in_mac) begin
-                // MI-059-C3 / P2-017: MAC 区域读出 (直接用 bus_addr[3:2] 避免 delta-cycle)
-                case (bus_addr[3:2])
-                    2'd0: bus_rd_data = mac_addr_low_reg;
-                    2'd1: bus_rd_data = mac_addr_high_reg;
-                    2'd2: bus_rd_data = hash_table_low_reg;
-                    2'd3: bus_rd_data = hash_table_high_reg;
+                // 0x600-0x60F config, 0x610-0x617 security status (read-only)
+                case (bus_addr[7:2])
+                    6'd0: bus_rd_data = mac_addr_low_reg;
+                    6'd1: bus_rd_data = mac_addr_high_reg;
+                    6'd2: bus_rd_data = hash_table_low_reg;
+                    6'd3: bus_rd_data = hash_table_high_reg;
+                    6'd4: bus_rd_data = sec_status_i;
+                    6'd5: bus_rd_data = {30'h0, mdio_wr_denied_i, sec_access_denied_i};
+                    // 0016: VLAN_CONTROL / VLAN_TCI
+                    6'h10: bus_rd_data = {29'h0, vlan_ctrl_reg};
+                    6'h11: bus_rd_data = {16'h0, vlan_tci_reg};
+                    // 0017: VLAN 事件计数 (只读, 快照值; 写忽略)
+                    6'h12: bus_rd_data = vlan_ins_cnt_i;      // 0x648
+                    6'h13: bus_rd_data = vlan_strip_cnt_i;    // 0x64C
+                    6'h14: bus_rd_data = vlan_short_cnt_i;    // 0x650
+                    // MI-067: 0x660 STATS_CTRL 为自清写寄存器, 读回 0
+                    6'h18: bus_rd_data = 32'h0;
                     default: bus_rd_data = 32'h0;
                 endcase
             end

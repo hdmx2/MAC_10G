@@ -1334,7 +1334,7 @@ Phase 1 审计发现 mega-commit 问题（AQ-01/AQ-02），Phase 2 强制每模�
 | **日期** | 2026-08-11 |
 | **改进内容简述** | 实现时钟门控 (CG) 逻辑降低动态功耗, 基于 XPE 工具完成 10G 功耗预估热分析, 修正 Integration_Guide 资源利用率 (GTY 存根声明 + GTHE4 实测值), pcs_clk 频率 390.625→322.266MHz |
 | **涉及文件** | rtl/cdc/clk_gen.sv, rtl/mac_10g_top.sv, docs/Integration_Guide_10G_MAC_IP.md, docs/Power_Derating_Spec.md |
-| **验证状态** | ✅ 已完成 (P1-037 Closed, 功耗置信度 Low→Medium) |
+| **验证状态** | ⚠ MI-067 复核: 时钟门控**预留、未实现** —— `clk_gate_ctrl` 当时已在顶层例化但输出 (`mac_core_clk_en`/`stats_clk_en`/`mdio_clk_en`/`intr_clk_en`/`gate_status`) 全部悬空, 未驱动任何 BUFGCE, 不产生功耗收益; MI-067 已删除该悬空实例并在 HLD §9.4.6 / PRD §10.1 标注, 功耗数字不含门控收益 |
 
 ---
 

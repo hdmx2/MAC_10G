@@ -56,8 +56,7 @@
 | `xgmii_txd_i` | I | 64 | xgmii_clk | XGMII 发送数据（经 CDC 同步至 pcs_clk） |
 | `xgmii_txc_i` | I | 8 | xgmii_clk | XGMII 发送控制（1=控制字符，0=数据） |
 | `xgmii_valid_i` | I | 1 | xgmii_clk | 输入有效指示 |
-| `tx_block0_o` | O | 66 | pcs_clk | 编码后 66-bit 块 #0（偶数周期） |
-| `tx_block1_o` | O | 66 | pcs_clk | 编码后 66-bit 块 #1（奇数周期） |
+| `tx_block0_o` | O | 66 | pcs_clk | 编码后 66-bit 块（一个 XGMII 字对应一块；原 `tx_block1_o` 已于 0012 删除） |
 | `tx_valid_o` | O | 1 | pcs_clk | 输出有效指示 |
 | `enc_busy_o` | O | 1 | pcs_clk | 编码器忙（反压上游） |
 
@@ -113,6 +112,10 @@
 
 ### 1.5 控制字符映射表
 
+> **txc 位序约定（IEEE 802.3 Clause 46）**：`txc[i] = 1` 表示 Lane i 为控制字符，`txc[0]` 对应 Lane 0。
+> 因此 START = `0x01`（Lane 0 = /S/），TERM 覆盖 `0xF0/0xF8/0xFC/0xFE`（/T/ 分别位于 Lane 4/3/2/1），
+> IDLE = `0xFF`（8 Lane 全 /I/）。RTL 中以 `mac_10g_pkg` 的 `XGMII_TXC_*` 常量统一引用。
+
 | XGMII txc[i] | XGMII txd[7:0] | 控制字符名 | 编码值 | 用途 |
 |-------------|-----------------|-----------|--------|------|
 | 1 | `0xFB` | /S/ (Start) | `0xFB` | 帧起始，限于 Lane 0 |
@@ -124,37 +127,40 @@
 
 ### 1.6 Block Type Field 编码表
 
-| txc 模式 (hex) | 控制字符数 | Block Type | 格式 | 典型场景 |
-|----------------|-----------|------------|------|---------|
-| 0xFF | 8C | `0x1E` | C₀C₁C₂C₃C₄C₅C₆C₇ | 全 IDLE 帧间隙 |
-| 0xFE | 7C+1D | `0x2D` | C₀C₁C₂C₃C₄C₅C₆D₇ | — |
-| 0xFC | 6C+2D | `0x33` | C₀C₁C₂C₃C₄C₅D₆D₇ | — |
-| 0xF8 | 5C+3D | `0x4B` | C₀C₁C₂C₃C₄D₅D₆D₇ | — |
-| 0xF0 | 4C+4D | `0x55` | C₀C₁C₂C₃D₄D₅D₆D₇ | — |
-| 0xE0 | 3C+5D | `0x66` | C₀C₁C₂D₃D₄D₅D₆D₇ | — |
-| 0xC0 | 2C+6D | `0x78` | C₀C₁D₂D₃D₄D₅D₆D₇ | — |
-| 0x80 | 1C+7D | `0x78` | C₀D₁D₂D₃D₄D₅D₆D₇ | /S/ 起始块 (C₀=0xFB) |
-| 0x01 | T+7D | `0x87` | T₀D₁D₂D₃D₄D₅D₆D₇ | /T/ 在 Lane 0 |
-| 0x03 | T+6D | `0x99` | D₀T₁D₂D₃D₄D₅D₆D₇ | /T/ 在 Lane 1 |
-| 0x07 | T+5D | `0xAA` | D₀D₁T₂D₃D₄D₅D₆D₇ | /T/ 在 Lane 2 |
-| 0x0F | T+4D | `0xB4` | D₀D₁D₂T₃D₄D₅D₆D₇ | /T/ 在 Lane 3 |
-| 0x1F | T+3D | `0xCC` | D₀D₁D₂D₃T₄D₅D₆D₇ | /T/ 在 Lane 4 |
-| 0x3F | T+2D | `0xD2` | D₀D₁D₂D₃D₄T₅D₆D₇ | /T/ 在 Lane 5 |
-| 0x7F | T+1D | `0xE1` | D₀D₁D₂D₃D₄D₅T₆D₇ | /T/ 在 Lane 6 |
-| 0x00 | 0C+8D | — | D₀D₁D₂D₃D₄D₅D₆D₇ | 纯数据块 (Sync Header=01) |
+| txc 模式 (hex) | 控制字符数 | Block Type | 控制 lane | 典型场景 |
+|----------------|-----------|------------|-----------|---------|
+| 0xFF | 8C | `0x1E` | Lane 0-7 全 /I/ | 全 IDLE 帧间隙 |
+| 0x01 | /S/ + 7D | `0x78` | Lane 0 = /S/ | 帧起始块 |
+| 0x01 | /O/ + 7D | `0x4B` | Lane 0 = /O/ | 有序集块 |
+| 0x80 | 1C + 7D | `0x87` | Lane 7 = /T/ | 7 数据字节尾拍 |
+| 0xC0 | 2C + 6D | `0x99` | Lane 6 = /T/ | 6 数据字节尾拍 |
+| 0xE0 | 3C + 5D | `0xAA` | Lane 5 = /T/ | 5 数据字节尾拍 |
+| 0xF0 | 4C + 4D | `0xB4` | Lane 4 = /T/ | 4 数据字节尾拍（FCS 拍） |
+| 0xF8 | 5C + 3D | `0xCC` | Lane 3 = /T/ | 3 数据字节尾拍 |
+| 0xFC | 6C + 2D | `0xD2` | Lane 2 = /T/ | 2 数据字节尾拍 |
+| 0xFE | 7C + 1D | `0xE1` | Lane 1 = /T/ | 1 数据字节尾拍 |
+| 0x7F | 7C + 1D | `0x2D` | Lane 0-6 = /I/ | 仅 Lane 7 数据 |
+| 0x03 | 6C + 2D | `0x33` | Lane 0-5 = /I/ | 仅 Lane 6-7 数据（占位，10GBASE-R 不产生） |
+| 0x07 | 3C + 5D | `0x66` | Lane 0-2 = /I/ | Lane 3-7 数据 |
+| 0x0F | 4C + 4D | `0x55` | Lane 0-3 = /I/ | Lane 4-7 数据 |
+| 0x00 | 0C + 8D | — | — | 纯数据块 (Sync Header=01) |
+
+> 尾拍块的数据字节自 payload 低位（`block[17:10]`）起连续放置，`/T/` 位置由 BTF 隐式表示，
+> 其后的控制 lane 在 payload 中填 `0x00`。因此 1/2/3/4 字节尾拍对应的 56-bit 数据位段为
+> `[17:10] / [25:10] / [33:10] / [41:10]`。
 
 ### 1.7 设计要点
 
 1. **合并两个 XGMII 字**：pcs_clk @322.265625MHz 频率是 xgmii_clk @156.25MHz 的约 2.06 倍，每个 pcs_clk 周期可处理 2 个 XGMII 字，编码为 2 个 66-bit 块。
 2. **Block Type Field LUT 实现**：用组合逻辑 ROM（case 语句）根据 txc 模式查找 Block Type Field，共 16 种有效模式（含全数据），面积 ≤ 50 LUT。
-3. **控制字符编码查找**：控制字符 8-bit 值（0xFB/0xFD/0xFE/0x07/0x9C）直接透传到 payload 对应字节位置。
-4. **错误处理**：若 txc 模式不属于上述有效编码，标记为 /E/ 错误块（Block Type = `0xFF`，全 /E/ 传播）。
+3. **控制字符编码查找**：/S/、/O/ 的 8-bit 值（0xFB/0x9C）由 BTF（`0x78`/`0x4B`）隐式表示，payload 只承载其后的 7 个数据字节；/T/ 位置同样由 BTF（`0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1`）隐式表示，尾拍 payload 只承载有效数据字节，其余控制 lane 填 `0x00`；全 IDLE 块（`0x1E`）payload 填 `0x07`。
+4. **错误处理**：若 txc 模式不属于上述有效编码，标记为 /E/ 错误块（Block Type = `0xFF`，全 /E/ 传播）。帧尾拍（`0xF0/0xF8/0xFC/0xFE` 等）必须走 TERM 分支，不得落入 default。
 5. **TDD 测试用例**：
    - 纯数据块编码（txc=0x00）
-   - /S/ 起始块编码（txc=0x80, txd[7:0]=0xFB）
-   - /T/ 终止块编码（各 Lane 位置）
-   - 全 IDLE 帧间隙编码（txc=0xFF, txd 全 0x07）
-   - 无效 txc 模式错误传播（txc=0xAA）
+   - /S/ 起始块编码（txc=0x01, txd[7:0]=0xFB → BTF=0x78）
+   - /T/ 终止块编码（txc=0x80/0xC0/0xE0/0xF0/0xF8/0xFC/0xFE → BTF=0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1）
+   - 全 IDLE 帧间隙编码（txc=0xFF, txd 全 0x07 → BTF=0x1E）
+   - 无效 txc 模式错误传播（BTF=0xFF）
 
 ---
 
@@ -229,29 +235,32 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 
 ### 2.5 Block Type Field 反向映射表
 
-| Block Type | 编码值 | txc 模式（hex） | 控制字符位置 | 说明 |
-|-----------|--------|-----------------|-------------|------|
-| `0x1E` | 0001_1110 | `0xFF` | Lane 7:0 全部 | 8C |
-| `0x2D` | 0010_1101 | `0xFE` | Lane 7:1 (7C) | Lane 0 = 数据 |
-| `0x33` | 0011_0011 | `0xFC` | Lane 7:2 (6C) | Lane 1:0 = 数据 |
-| `0x4B` | 0100_1011 | `0xF8` | Lane 7:3 (5C) | — |
-| `0x55` | 0101_0101 | `0xF0` | Lane 7:4 (4C) | — |
-| `0x66` | 0110_0110 | `0xE0` | Lane 7:5 (3C) | — |
-| `0x78` | 0111_1000 | `0xC0` or `0x80` | Lane 7:6 (2C) 或 Lane 7 (1C) | /S/ 起始块 |
-| `0x87` | 1000_0111 | `0x01` | Lane 0 (1T) | /T/ 终止块，Lane 0 |
-| `0x99` | 1001_1001 | `0x03` | Lane 1 (1T) | /T/ 终止块，Lane 1 |
-| `0xAA` | 1010_1010 | `0x07` | Lane 2 (1T) | /T/ 终止块，Lane 2 |
-| `0xB4` | 1011_0100 | `0x0F` | Lane 3 (1T) | /T/ 终止块，Lane 3 |
-| `0xCC` | 1100_1100 | `0x1F` | Lane 4 (1T) | /T/ 终止块，Lane 4 |
-| `0xD2` | 1101_0010 | `0x3F` | Lane 5 (1T) | /T/ 终止块，Lane 5 |
-| `0xE1` | 1110_0001 | `0x7F` | Lane 6 (1T) | /T/ 终止块，Lane 6 |
-| `0xFF` | 1111_1111 | — | 全控制 | /E/ 错误传播块 |
+> `rxc[i] = 1` 表示输出 Lane i 为控制字符（Lane 0 对应 `rxc[0]`）；/T/ 位置由 BTF 决定，
+> 其后未使用的 lane 输出 /I/（`0x07`）。数据字节自 payload 低位（`block[17:10]`）起按 lane 递增顺序取出。
+
+| Block Type | 编码值 | 输出 txc（hex） | 数据 lane | 说明 |
+|-----------|--------|-----------------|-----------|------|
+| `0x1E` | 0001_1110 | `0xFF` | 无 | 8C，全 /I/ |
+| `0x78` | 0111_1000 | `0x01` | Lane 1-7 | /S/ + 7D |
+| `0x4B` | 0100_1011 | `0x01` | Lane 1-7 | /O/ + 7D |
+| `0x87` | 1000_0111 | `0x80` | Lane 0-6 | /T/ 在 Lane 7 |
+| `0x99` | 1001_1001 | `0xC0` | Lane 0-5 | /T/ 在 Lane 6 |
+| `0xAA` | 1010_1010 | `0xE0` | Lane 0-4 | /T/ 在 Lane 5 |
+| `0xB4` | 1011_0100 | `0xF0` | Lane 0-3 | /T/ 在 Lane 4（FCS 拍） |
+| `0xCC` | 1100_1100 | `0xF8` | Lane 0-2 | /T/ 在 Lane 3 |
+| `0xD2` | 1101_0010 | `0xFC` | Lane 0-1 | /T/ 在 Lane 2 |
+| `0xE1` | 1110_0001 | `0xFE` | Lane 0 | /T/ 在 Lane 1 |
+| `0x2D` | 0010_1101 | `0x7F` | Lane 7 | 7C+1D |
+| `0x33` | 0011_0011 | `0x03` | Lane 6-7 | 6C+2D |
+| `0x66` | 0110_0110 | `0x07` | Lane 3-7 | 3C+5D |
+| `0x55` | 0101_0101 | `0x0F` | Lane 4-7 | 4C+4D |
+| `0xFF` | 1111_1111 | `0xFF` | 无 | /E/ 错误块（`ctrl_err` 置位） |
 
 ### 2.6 设计要点
 
-1. **控制字符恢复**：从 Block Type Field 解码出 `txc` 的位置模式；控制字符值按 Lane 顺序（从 Lane 7 到 Lane 0）从 payload 中提取。
-2. **/S/ 起始块检测**：`txc=0x80` 且 `rxd[7:0]=0xFB` → 标记 frame_start。
-3. **/T/ 终止块检测**：`txc` 仅最低连续位为 1 → 对应 Lane 的字节为 /T/ (0xFD)，后续 Lane 为 IDLE (0x07)。
+1. **控制字符恢复**：从 BTF 解码出 `rxc` 的位置模式，/T/ 位置由 BTF 隐式给出；数据字节按 Lane 递增顺序从 payload 低位（`block[17:10]` 起）提取。
+2. **/S/ 起始块检测**：`BTF=0x78` → `rxc=0x01`，`rxd[7:0]=0xFB`，标记 frame_start。
+3. **/T/ 终止块检测**：`BTF` 属于 `0x87/0x99/0xAA/0xB4/0xCC/0xD2/0xE1` → 对应 Lane 的字节为 /T/ (0xFD)，后续 Lane 为 IDLE (0x07)。
 4. **同步头错误统计**：`sh_err_o` 脉冲输出给 `pcs_ber_monitor` 进行 BER 监测。
 5. **TDD 测试用例**：
    - 纯数据块解码（SH=01）
@@ -399,6 +408,11 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 - TX FIFO深度：16 × 66-bit（覆盖一个GCD周期的抖动）
 - RX FIFO深度：33 × 66-bit（覆盖一个完整GCD周期的数据暂存）
 
+**块率（0012 修正）**：10.3125 Gbps ÷ 66 bit ≈ 156.25 M blocks/s，与 xgmii_clk 156.25 MHz
+**一字一块** 严格对应；编码器只输出单块，不再隔拍注入第二个零块。
+Gearbox 侧 66×156.25M = 32×322.265625M，收支平衡，正常速率下 `tx_overflow_o` 不应触发；
+一旦触发表示上游块率超限（配置/时钟异常），单拍脉冲上报并累计到 `tx_ovf_cnt_o`。
+
 ### 5.2 接口信号表
 
 | 信号名 | 方向 | 位宽 | 时钟域 | 描述 |
@@ -411,6 +425,8 @@ block_lock_i──►│ blk_q        │         │   2'b01 → DATA_BLK   │
 | `tx_ready_o` | O | 1 | pcs_clk | TX 反压（FIFO满） |
 | `tx_data_o` | O | 32 | pcs_clk | TX 32-bit GTY 输出数据 |
 | `tx_valid_o` | O | 1 | pcs_clk | TX 输出有效 |
+| `tx_overflow_o` | O | 1 | pcs_clk | TX 输入被丢弃告警（`tx_bits > 100` 窗口满时单拍脉冲，0012 新增） |
+| `tx_ovf_cnt_o` | O | 16 | pcs_clk | TX 溢出累计次数（饱和，0012 新增） |
 | **RX通道** | | | | |
 | `rx_data_i` | I | 32 | pcs_clk | RX 32-bit GTY 输入数据 |
 | `rx_valid_i` | I | 1 | pcs_clk | RX 输入有效 |
@@ -509,6 +525,12 @@ RX FIFO (32→66):
    - RX方向：连续 68 个 32-bit 字输入，验证恢复的 33 个 66-bit 块正确性
    - 块同步偏移0/1/32/65边界测试
    - FIFO满反压测试
+5. **RX 组块拍数（延迟实测口径）**：RX 32→66 为"凑满 66 bit 才出一个块"的移位寄存器结构，
+   一个 66-bit 块需要 3 个 32-bit 字（66 > 2×32），因此**每块最少 3 个 pcs 拍进入、2.0625 pcs 拍出一个块**
+   （= 6.40 ns，与 xgmii 列周期相等）。该 3 字的组块开销是结构性下限，
+   无法压缩到"1 拍出块"；也不存在额外的"对齐寄存器级"（`block_sync_offset_i` 只参与抽取位置选择，
+   不额外引入整拍延迟）。`sim/latency/rx_latency_model.py --mode gearbox` 用 20000 个随机块
+   做了 66↔32 位映射回归，字序/块序 0 mismatch。
 
 
 ## 6. pcs_block_sync — 块同步 FSM
@@ -877,11 +899,18 @@ LOCK_0 → LOCK_1 判定伪代码：
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
-| `FIFO_DEPTH` | 32 | FIFO深度（66-bit条目） |
-| `HALF_FULL_THRESHOLD` | 16 | 半满阈值 |
-| `OVERFLOW_THRESHOLD` | 30 | 上溢预警阈值 |
-| `UNDERFLOW_THRESHOLD` | 2 | 下溢预警阈值 |
+| `FIFO_DEPTH` | 8 | FIFO深度（66-bit条目） |
+| `HALF_FULL_THRESHOLD` | 4 | 半满阈值（仅 `half_full_o` 指示，不参与插删决策） |
+| `OVERFLOW_THRESHOLD` | 2 | 删除 IDLE 列阈值（须满足 `OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`；本轮 4→2） |
+| `UNDERFLOW_THRESHOLD` | 2 | 下溢告警阈值 |
+| `SETTLE_CYCLES` | 4 | 复位后启动屏蔽窗口（覆盖 3-FF 写指针同步链 + 1 拍预取） |
 | `IDLE_COLUMN` | 66'h0707070707070707_07 | IDLE列（8字节0x07） |
+
+> PERF-RX-LAT-64NS：本轮把 `FIFO_DEPTH` 由 32 压到 8、`SETTLE_CYCLES` 由 20 压到 2、
+> `OVERFLOW_THRESHOLD` 由 30 压到 2，目的是压缩 RX 弹性缓冲的驻留拍数
+> （驻留拍数 ≈ 稳态水位 ≈ 删除阈值 + 同步滞后 = 2 + 3 = 5… 本轮实测 3 条）。
+> 删除阈值上限由 3-FF 同步滞后决定：`OVERFLOW_THRESHOLD + 3 + 1 <= FIFO_DEPTH`
+> （N=8 → 阈值 ≤4，取 2 后再留 2 条余量；1e6 列 ±200 ppm 实测占用峰值 4）。
 
 ### 8.4 弹性缓冲架构图
 
@@ -922,9 +951,12 @@ LOCK_0 → LOCK_1 判定伪代码：
 │                   └──────────┘        └──────────┘                │
 │                                                                   │
 │  IDLE 列插入/删除控制（读侧）:                                     │
-│   rd_level < HALF_FULL → 跳过 1 个 IDLE 列（删除）                │
-│   rd_level > HALF_FULL → 插入 1 个 IDLE 列                        │
-│   HALF_FULL-1 ≤ rd_level ≤ HALF_FULL+1 → 正常读出                 │
+│   rd_level == 0        → 输出 1 个 IDLE 列（插入），读指针不动      │
+│   rd_level >= OVERFLOW_THRESHOLD 且队头为 IDLE                       │
+│                        → 丢弃该 IDLE 并把下一条目同拍输出（指针 +2） │
+│   其余情况             → 正常读出队头（指针 +1）                     │
+│   注：删除拍必须同时输出下一条目，否则与普通读拍消耗条目数相同，      │
+│       对水位没有收敛作用（+ppm 频偏下水位数只增不减 → 最终溢出）。    │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -949,25 +981,60 @@ LOCK_0 → LOCK_1 判定伪代码：
   可操作      不可操作
   (插入/删除)  (等待IDLE列)
      │
-     ├── rd_level < TH_LOW  → 跳过此IDLE列 (删除)
-     ├── rd_level > TH_HIGH → 复制此IDLE列 (插入)
-     └── 正常范围           → 正常读出
+     ├── rd_level == 0                → 输出 IDLE 列 (插入，读指针不动)
+     ├── rd_level >= OVERFLOW_THRESHOLD 且队头 IDLE
+     │                                → 删除该 IDLE + 同拍输出下一条 (指针 +2)
+     └── 其余                          → 正常读出 (指针 +1)
 ```
 
 ### 8.6 设计要点
 
-1. **跨时钟域设计**：读写指针 Gray 码编码 + 2-FF 同步器，与 `cdc_async_fifo` 机制一致。
-2. **IDLE 列操作限制**：仅在当前输出为 IDLE 列（8字节全 0x07）时才可执行插入/删除，确保不破坏数据帧的完整性。
-3. **半满指示**：`half_full_o` 等于在目标（读）时钟域的 `rd_level >= HALF_FULL_THRESHOLD`，供上层了解当前缓冲趋势。
+1. **跨时钟域设计**：二进制读写指针（PT_W 位，按 2^PT_W 回绕）+ 3-FF 同步器（`ASYNC_REG`），
+   水位按 `wr_ptr_synced - rd_ptr_bin` 的模 2^PT_W 差值计算。
+2. **IDLE 列操作限制**：仅在队头为 IDLE 列（`rxc` 全 1、8 字节 0x07）时才可删除，确保不破坏数据帧的完整性。
+3. **半满指示**：`half_full_o` 等于读时钟域的 `rd_level >= HALF_FULL_THRESHOLD`，仅供上层观察趋势，不参与插入/删除决策。
 4. **溢出/欠载处理**：
-   - 溢出：FIFO 满后丢弃新写入的块，置 `overflow_o=1`，统计计数器递增
-   - 欠载：FIFO 空时 `rd_valid_o=0`，置 `underflow_o=1`
+   - 溢出：`overflow_o` = 水位 > `OVERFLOW_THRESHOLD`（水位事件，非"丢块"动作）
+   - 欠载：`underflow_o` = 水位 < `UNDERFLOW_THRESHOLD`；此时读侧输出插入的 IDLE 列，不重复/不跳字
 5. **TDD 测试用例**：
    - 正常读写：验证数据顺序一致性
-   - IDLE 删除场景：模拟读快写慢，验证 IDLE 列被正确跳过
-   - IDLE 插入场景：模拟读慢写快，验证 IDLE 列被正确复制
-   - 溢出检测：快速写满 FIFO，验证 overflow_o=1
-   - 欠载检测：快速读空 FIFO，验证 underflow_o=1
+   - IDLE 删除场景：模拟读慢写快，验证 IDLE 列被正确跳过且同拍补出下一条目
+   - IDLE 插入场景：模拟读快写慢，验证 IDLE 列被插入
+   - 溢出检测：水位超过 OVERFLOW_THRESHOLD，验证 overflow_o=1
+   - 欠载检测：水位低于 UNDERFLOW_THRESHOLD，验证 underflow_o=1
+
+### 8.7 RX 延迟预算（PERF-RX-LAT-64NS）
+
+时钟：`pcs_clk` = 322.265625 MHz（3.103 ns/拍）、`xgmii_clk` = 156.25 MHz（6.4 ns/拍）、
+`s_axi_aclk` = 100 MHz（10 ns/拍）。逐级拍数取自 RTL 与周期级模型
+（`sim/latency/rx_latency_model.py`；沙箱无 XSim，数值为模型结果，动态测量标 NOT RUN）。
+
+| 级 | 模块/位置 | 拍数（上一轮 → 本轮） | 折算 | 备注 |
+|----|-----------|------|------|------|
+| 1 | `pcs_gearbox` RX 32→66 组块 | 2.0625 pcs 拍（3×32 bit，不变） | 6.40 ns | 66 > 2×32，**结构下限，无法压到 1 拍** |
+| 2 | `pcs_block_sync` / `pcs_descrambler` / `pcs_64b66b_dec` | 0（纯组合） | 0 ns | 仅 FSM 状态更新，不在数据通路上寄存 |
+| 3 | `pcs_rx_elastic_buffer` | 3-FF 同步 + 1 拍输出 + 稳态水位 | 约 3 xgmii 拍 | 启动窗口 SETTLE_CYCLES 4 → 2；阈值 OVERFLOW 4 → **2**（驻留实测 3 条） |
+| 4 | `rx_engine_10g`（IDLE→PREAMBLE→DATA） | 2 xgmii 拍（不变） | 12.80 ns | 输出寄存 |
+| 5 | `cdc_async_fifo`（FWFT + 3-FF 同步） | 3 s_axi 拍（近似，不变） | 约 30 ns | 跨域握手语义，禁改 |
+| 6 | `axis_if_rx` | **1 → 0 s_axi 拍** | 10.00 → 0 ns | 本轮取消输出寄存, show-ahead 直驱 |
+| — | **合计（PRD 口径：XGMII RX 出弹性缓冲 → AXI-Stream tvalid）** | — | **37.75 ns 典型 / 42.55 ns 最坏** | 模型 1000+ 帧/帧长，≤64 ns 达标 |
+| — | **合计（线侧口径：GTY RX 32-bit 字 → AXI-Stream）** | — | **53.00 ns 典型 / 62.31 ns 最坏** | 模型 1225~1400 帧/帧长，**≤64 ns 达标**（余量 1.7 ns） |
+
+> 口径说明：表中"折算"是各段**标称**拍周期（pcs 3.103 / xgmii 6.4 / s_axi 10 ns），
+> 合计值取自周期级模型的实测分布（含 3-FF 同步滞后与 6.4/10 ns 采样栅格），两者不能简单相加。
+> 相对差值（±10 ns / ±6.4 ns / ±12.8 ns）与拍数一一对应，可直接用于预算核算。
+
+**结论**：PRD §4.3 的 64 ns 在两种口径下**均满足**：
+- PRD 口径（XGMII RX→AXI-Stream）：37.75 ns 典型 / 42.55 ns 最坏；
+- 线侧口径（GTY RX 字→AXI-Stream）：53.00 ns 典型 / 62.31 ns 最坏（余量 1.7 ns）。
+
+达成路径：`axis_if_rx` 去 1 拍（−10 ns）+ `SETTLE` 20→2（−115 ns 量级，仅启动帧）+
+`OVERFLOW_THRESHOLD` 4→2（稳态驻留 5→3 条，−12.8 ns）。
+阈值下调的安全性由 `sim/latency/eb_drift_check.py` 在 ±100/±200 ppm、1e6 列、
+1e6 列长 idle、随机帧长与背压下核对：占用峰值 4（depth 8），覆盖写/丢字节/重复/错序全 0。
+**CDC 与 gearbox 结构未改，MAC 帧格式/FCS 未改。**
+剩余风险：`axis_if_rx` 直驱后 `rd_data 寄存器→顶层端口` 为单级路径，WNS 须在
+Vivado 2020.2 实现后复核（详见 `docs/RX_Latency_64ns_Impl_Note.md` §13）。
 
 ---
 
@@ -1530,7 +1597,7 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 
 1. **STALL 机制（继承 1G 设计）**：上游 AXI-Stream 的 CDC FIFO 可能短暂空（读快写慢的跨时钟域效应），STALL 状态等待重填而非立即触发 underrun。超时阈值 128 周期（@156.25MHz ≈ 0.82μs）。
 2. **tkeep 处理**：最后一拍数据通过 `tkeep` 指示有效字节（仅当 `tlast=1` 时有效），非最后一拍 `tkeep` 必须为 8'hFF。
-3. **FCS 插入**：FCS 为 CRC32 的按位取反，MSB 先发送。插入时机：数据发送完毕后紧跟 4 字节 FCS。
+3. **FCS 插入**：FCS 为反射 CRC32（poly `0xEDB88320`）结果的按位取反，**小端发送**：Lane 0 = `~crc[7:0]`，Lane 1 = `~crc[15:8]`，Lane 2 = `~crc[23:16]`，Lane 3 = `~crc[31:24]`。插入时机：数据发送完毕后紧跟 4 字节 FCS（txc=`0xF0`，Lane 4 = /T/）。
 4. **前导码格式**：1 个 XGMII 周期 = 8 字节，恰好填入全部前导码（7×0x55 + 1×0xD5），仅需 1 个周期。
 5. **IFG 缺陷机制**：CSR 可配置 `IFG_DEFICIT` 寄存器，当设置为非零值时实际 IFG = 12 - deficit。用于硬件压力测试。
 6. **TDD 测试用例**：
@@ -1637,8 +1704,8 @@ RX CDC FIFO (xgmii_clk → mac_clk):
           │  │    │  FCS_CHECK │                                 │
           │  │    │ 校验CRC32  │                                 │
           │  │    │ 残余值     │                                 │
-          │  │    │ 0x6904BB59 │  ← 直通CRC残差（与标准残差    │
-          │  │    │             │     0xC704DD7B互补，见LL-008）│
+          │  │    │ 0xC704DD7B │  ← 反射 CRC 残差                   │
+          │  │    │             │     (寄存器残差 0xDEBB20E3 位反转) │
           │  │    └──┬──┬─────┘                                 │
           │  │       │  │                                       │
           │  │  通过 │  │ 不通过                                │
@@ -1703,7 +1770,7 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 1. **SFD 检测**：在 64-bit 数据流中定位 0xD5 字节。使用 Barrel Shifter 进行字节偏移检测（XGMII Lane 0-7 任意位置）。
 2. **前导码处理**：检测到 SFD 后，SFD 之前的前导码字节被丢弃，SFD 本身也不纳入帧数据。
 3. **/T/ 终止检测**：解析 `xgmii_rxc` 指示的控制字符，当检测到 /T/ (0xFD) 时标记帧结束。后续 IDLE 列填充到当前 XGMII 字边界。
-4. **CRC32 校验（Magic Number）**：`crc32_chk_10g` 的残差期望值为 `0x6904BB59`（RTL 直通 CRC 残差，与 IEEE 802.3 标准残差 `0xC704DD7B` 互补；`0xC704DD7B = crc32(0xFFFFFFFF, ~0x6904BB59)`，详见 Lessons_Learned LL-008）。若残差 ≠ 0x6904BB59 → FCS 错误。
+4. **CRC32 校验（Magic Number）**：采用反射 CRC-32（poly `0xEDB88320`，init `0xFFFFFFFF`，LSB-first 逐字节处理）。对「数据 + 小端 FCS」计算后，32 位寄存器残差为 `0xDEBB20E3`，经 `crc32_reverse()` 位反转后即为标准残差期望值为 `0xC704DD7B`。RTL 判据统一为 `crc32_reverse(crc_reg) == 32'hC704DD7B`，不等则 `rx_fcs_err_o=1`。
 5. **FCS 剥离**：`fcs_strip_i=1` 时，传递给 AXI-Stream 的帧不含最后 4 字节 FCS。`tlast` 在 `tkeep != 8'hFF` 的最后一个数据拍上置位。
 6. **并发事件处理**：如果同一周期同时检测到 /T/ 和 rx_err，优先丢弃帧（rx_err 优先级高于 /T/）。
 7. **TDD 测试用例**：
@@ -1723,13 +1790,15 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 
 `crc32_gen_10g` 实现 IEEE 802.3 规定的 32-bit CRC 生成器，用于 TX 路径的帧校验序列（FCS）计算。采用 64-bit 并行计算架构，满足 156.25MHz 下每周期处理 64-bit 的吞吐要求。
 
-**多项式**：`0x04C11DB7`（IEEE 802.3 CRC32）
+**多项式**：`0xEDB88320`（IEEE 802.3 CRC32 的反射形式，= bit-reverse(`0x04C11DB7`)）
 **数学表达式**：G(x) = x^32 + x^26 + x^23 + x^22 + x^16 + x^12 + x^11 + x^10 + x^8 + x^7 + x^5 + x^4 + x^2 + x + 1
+**算法方向**：反射（LSB-first），逐字节按 lane0→lane7 处理，`crc = (crc >> 1) ^ POLY`（当 `crc[0] ^ d[i] == 1`）
 
 **使用方式**：
 - 对帧的所有字段（DA/SA/Length/Type/Data/Pad）计算 CRC32，初始值为 `0xFFFFFFFF`
 - 计算结果按位取反：`FCS = ~crc32_result`
-- FCS MSB 先发送
+- **FCS 小端发送**：Lane 0 = `~crc[7:0]`、Lane 1 = `~crc[15:8]`、Lane 2 = `~crc[23:16]`、Lane 3 = `~crc[31:24]`
+- 与软件 `zlib.crc32()` 结果一致（已用参考模型交叉验证）
 
 ### 13.2 接口信号表
 
@@ -1750,7 +1819,7 @@ RX CDC FIFO (xgmii_clk → mac_clk):
 |------|--------|------|
 | `DATA_WIDTH` | 64 | 并行数据位宽 |
 | `CRC_WIDTH` | 32 | CRC 结果位宽 |
-| `POLYNOMIAL` | 32'h04C11DB7 | IEEE 802.3 CRC32 多项式 |
+| `POLYNOMIAL` | 32'hEDB88320 | IEEE 802.3 CRC32 反射多项式（bit-reverse of 0x04C11DB7） |
 | `INIT_VALUE` | 32'hFFFFFFFF | CRC 初始值 |
 
 ### 13.4 64-bit 并行 CRC32 计算架构
@@ -1900,7 +1969,7 @@ Stage 1 (前半 XOR + 预计算)        Stage 2 (后半 XOR)           Stage 3 (
 |------|--------|------|
 | `DATA_WIDTH` | 64 | 并行数据位宽 |
 | `CRC_WIDTH` | 32 | CRC 结果位宽 |
-| `POLYNOMIAL` | 32'h04C11DB7 | IEEE 802.3 CRC32 多项式 |
+| `POLYNOMIAL` | 32'hEDB88320 | IEEE 802.3 CRC32 反射多项式（bit-reverse of 0x04C11DB7） |
 | `INIT_VALUE` | 32'hFFFFFFFF | CRC 初始值 |
 | `MAGIC_NUMBER` | 32'hC704DD7B | 期望残差（IEEE 802.3 Magic Number） |
 
@@ -1939,7 +2008,7 @@ crc32_chk_10g (RX):
 
 1. **代码复用**：`crc32_chk_10g` 与 `crc32_gen_10g` 共享相同的 64-bit 并行 CRC32 计算矩阵。推荐设计为一个公共 `crc32_core` 模块，生成器和校验器各自实例化。
 2. **FCS 包含在计算中**：校验器的 `init_i` 到最后一拍数据（含 FCS）均驱动 `valid_i=1`，使 FCS 4 字节参与整个 CRC 计算。
-3. **Magic Number 验证**：IEEE 802.3 标准规定：若包含 FCS 的帧经 CRC32 处理后残差为 `0xC704DD7B`，则帧无错。**字节序约定**：此 Magic Number 为 big-endian 表述（MSB 先发送），与 IEEE 802.3 FCS 的 MSB-first 发送顺序一致。接收端重组时需注意字节序：若以 little-endian 读取则需字节反转。
+3. **Magic Number 验证**：IEEE 802.3 标准规定：若包含 FCS 的帧经 CRC32 处理后残差为 `0xC704DD7B`，则帧无错。**字节序约定**：RTL 使用反射 CRC-32（poly `0xEDB88320`，LSB-first），对「数据 + 小端 FCS（Lane 0 = `~crc[7:0]`）」计算后寄存器残差为 `0xDEBB20E3`；该值是 `0xC704DD7B` 的位反转形式，因此 `rx_engine_10g` 在比较前调用 `mac_10g_pkg::crc32_reverse()`，判据统一写作 `crc32_reverse(crc_reg) == 32'hC704DD7B`。
 4. **流水线延迟**：同 `crc32_gen_10g`，3 级流水线。`remainder_valid_o` 在数据输入完毕后的第 3 个周期置位。
 5. **TDD 测试用例**：
    - 无错误帧 Magic Number 验证（CRC32 残差 = 0xC704DD7B）
@@ -2297,6 +2366,65 @@ end
 - 64-bit 数据通路中，EtherType 在拍 1 或拍 2（取决于前导码长度）
 - 检测到 0x8100 后，剥离后续 4 字节 VLAN Tag，数据向前移位 4 字节
 - TCI 锁存到 `rx_vlan_tci_o` sideband，与帧尾同时输出
+
+### 5.2.5 实现说明（0016）
+
+- **RTL 模块**：`rtl/mac/vlan_tag_10g.sv`。DD 的 tx_/rx_ 双路径由同一个 AXI-Stream
+  变换引擎例化两次实现：TX 例化位于 `tx_engine_10g` 之前（插入，FCS 由 tx_engine
+  在插入后计算，自动覆盖标签），RX 例化位于 `rx_engine_10g` 之后（剥离，在 FCS
+  校验/剥离之后）。
+- **端口映射**：`tx_data_i/tx_byte_en_i/tx_eof_i` ↔ `s_tdata/s_tkeep/s_tlast`，
+  `tx_sof_i` 由帧内字节偏移 0 隐含；`tx_vlan_insert_en_i/tx_vlan_tci_i` ↔
+  `insert_en_i/tci_i`；`rx_vlan_strip_en_i` ↔ `strip_en_i`；
+  `rx_vlan_detected_o/rx_vlan_tci_o` 同名单端口。
+- **无气泡**：单级流水 + 4 字节前转寄存器 `r0_ff` + 帧尾 `tail` 拍，帧内输出
+  恒为满 8 字节拍（1 拍/周期），帧长严格 +4/-4，`tlast` 只在帧尾。
+- **CSR**：`VLAN_CONTROL`（0x640，bit0=tx_insert、bit1=rx_strip、bit2=passthru）
+  与 `VLAN_TCI`（0x644，[15:0]=PCP+DEI+VID）复位值 0，即默认关闭、行为不变。
+  `passthru=1` 时 TX 对已带 TPID 的帧不重复插入。
+- **统计/观测**：`ins_cnt_o/strip_cnt_o`（16 位饱和）、`rx_vlan_detected_o`
+  单拍脉冲、`rx_vlan_tci_o` 为最近一次检测值。
+- **范围**：仅处理单层 0x8100 标签；0x88A8 外层 QinQ 不剥离（保持原样）。
+
+### 5.2.6 统计口径与计数器（0017）
+
+- **帧长修正**：`rx_engine_10g` 的 `rx_frame_len_o` 按 XGMII 上实际字节计数
+  （含 4B 标签、含 4B FCS）。剥离后 AXI-S 输出少 4 字节，故在 `mac_core_10g`
+  内用 `strip_evt` 生成本帧 `rx_vlan_stripped` 标志，帧尾（`rx_frame_event`，
+  即 stats 采样拍）将字节数减 4 后送入 `stats_block_10g`；未见剥离的帧原样计数。
+  FCS 校验（`crc32_chk_10g` / `rx_engine` ST_CHECK）仍在剥离之前，顺序不变。
+  计数口径仍含 4B FCS（IEEE 帧长定义），本批只扣除标签字节。
+- **CSR 计数器**（只读）：`VLAN_INS_CNT`(0x648)、`VLAN_STRIP_CNT`(0x64C)、
+  `VLAN_SHORT_CNT`(0x650)，32 位饱和。计数在 `xgmii_clk` 域由事件脉冲累加，
+  经 MAC 统计快照握手（512bit，原 416bit）搬到 `s_axi_aclk` 域回读；
+  清零与其它 MAC 统计一致：`STATS_CTRL`(0x660) bit1 `CLEAR_ALL`。
+- **快照语义**：与 0x440–0x470 的 MAC 统计相同 — 周期快照（约 419 µs）或
+  `STATS_CTRL` bit0 软件快照后更新；刚发生事件后需先触发一次快照再读。
+
+### 5.2.7 Q-in-Q (0x88A8) 支持状态与方案（0017 评估，未实现）
+
+- **需求**：PRD `F-009.5` 要求支持双 VLAN Tag（Q-in-Q，TPID=0x88A8）解析/插入；
+  HLD §vlan_processor 亦标注 Q-in-Q 为新增能力。
+- **当前状态**：**不支持**。0016/0017 只处理单层 0x8100：插入恒用 0x8100+TCI，
+  剥离仅识别 0x8100，0x88A8 外层标签原样透传。评审记录 QA-8023-03 已将其定为
+  Minor 并推迟到 Phase 4，本批不改数据通路。
+- **方案（待排期，避免半实现）**：
+  1. **结构**：现有 `vlan_tag_10g` 是"单层 4 字节"变换引擎，Q-in-Q 只需**再串一级**
+     同类实例 —— TX 先插 S-TAG(0x88A8+STCI) 再插 C-TAG(0x8100+TCI)（两级都在
+     字节 12 插入，结果即 S-TAG|C-TAG）；RX 先剥外层再剥内层，两级各用
+     `detected/tci` 输出区分层。
+  2. **CSR**：新增 `VLAN_STCI`(0x654，S-TAG PCP/DEI/VID) 与 `VLAN_CONTROL[3]`
+     `stag_en`；`VLAN_CONTROL[2]` 的 passthru 语义需按层扩展。
+  3. **统计**：`VLAN_INS_CNT/STRIP_CNT` 保持"每帧一次"；新增
+     `VLAN_STAG_CNT`/`VLAN_CTAG_CNT` 区分层计数；帧长修正量由 4 改为
+     "实际剥离层数 × 4"（`rx_vlan_stripped` 改 2 位计数）。
+  4. **验证**：双标签逐字节比对（60/64/65B 边界）、混合 (0x88A8+0x8100) 与单层
+     混跑、非 0x88A8/非 0x8100 不误剥、背压与 tlast；用现有 Python 语义模型
+     扩两帧组合做模糊回归。
+  5. **风险**：串两级各增 1 拍延迟与 4B 前转寄存器（面积约 ×2）；两级 passthru
+     判定与 `VLAN_STRI*` 计数语义需与 PRD 确认口径。
+- **结论**：本批只做**标注 + 方案**，不改数据通路，避免半接线。
+
 
 
 
@@ -2691,7 +2819,10 @@ end
 | **VLAN 控制（0x640–0x65F）— 10G 扩展区** ||||||
 | 0x640 | `VLAN_CONTROL` | 32 | R/W | 0x0000_0000 | VLAN 控制（bit0=tx_insert_en, bit1=rx_strip_en, bit2=passthru_en） |
 | 0x644 | `VLAN_TCI` | 32 | R/W | 0x0000_0000 | VLAN TCI [15:0]（PCP[2:0]+DEI+VID[11:0]） |
-| 0x648–0x65F | — | — | — | — | 保留 |
+| 0x648 | `VLAN_INS_CNT` | 32 | RO | 0x0000_0000 | TX 插入标签帧数（饱和计数，CLEAR_ALL 清零） |
+| 0x64C | `VLAN_STRIP_CNT` | 32 | RO | 0x0000_0000 | RX 剥离标签帧数（饱和计数，CLEAR_ALL 清零） |
+| 0x650 | `VLAN_SHORT_CNT` | 32 | RO | 0x0000_0000 | 请求插入但帧过短未插入的次数（饱和计数，CLEAR_ALL 清零） |
+| 0x654–0x65F | — | — | — | — | 保留 |
 | **流控控制（0x660–0x69F）** ||||||
 | 0x660 | `FLOW_CTRL` | 32 | R/W | 0x0000_0001 | 流控控制（bit0=fc_en, bit1=pfc_en, bit8: 自PAUSE使能） |
 | 0x664 | `PAUSE_QUANTA` | 32 | R/W | 0x0000_FFFF | PAUSE quanta 值 [15:0]（默认 65535 ≈ 215ms） |
@@ -3680,7 +3811,10 @@ mac_10g_pkg
 | 0x538–0x63F | — | — | — | — | 保留 |
 | 0x640 | `VLAN_CONTROL` | 32 | R/W | 0x0000_0000 | VLAN 控制：bit0=tx_insert, bit1=rx_strip, bit2=passthru |
 | 0x644 | `VLAN_TCI` | 32 | R/W | 0x0000_0000 | VLAN TCI：bit[2:0]=PCP, bit3=DEI, bit[15:4]=VID (无效位为 0) |
-| 0x648–0x65F | — | — | — | — | 保留 |
+| 0x648 | `VLAN_INS_CNT` | 32 | RO | 0x0000_0000 | TX 插入标签帧数（饱和，STATS_CTRL.CLEAR_ALL 清零） |
+| 0x64C | `VLAN_STRIP_CNT` | 32 | RO | 0x0000_0000 | RX 剥离标签帧数（饱和，CLEAR_ALL 清零） |
+| 0x650 | `VLAN_SHORT_CNT` | 32 | RO | 0x0000_0000 | 帧过短未插入次数（饱和，CLEAR_ALL 清零） |
+| 0x654–0x65F | — | — | — | — | 保留 |
 | 0x660 | `FLOW_CTRL` | 32 | R/W | 0x0000_0001 | 流控：bit0=fc_en, bit1=pfc_en, bit8=self_pause_en |
 | 0x664 | `PAUSE_QUANTA` | 32 | R/W | 0x0000_FFFF | PAUSE quanta [15:0]，默认 65535 |
 | 0x668 | `PFC_ENABLE_VEC` | 32 | R/W | 0x0000_0000 | PFC 类别使能向量 [7:0] |

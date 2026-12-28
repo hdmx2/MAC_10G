@@ -1,3 +1,6 @@
+// MI-064: 补齐时间精度声明 — 设计内其他单元已声明 timescale, 缺失时
+// xelab/pyslang 报 "design element does not have a time scale defined"。
+`timescale 1ns / 1ps
 // ============================================================================
 // tb_pcs_scrambler — WBS-3.4 加扰器单元 TB
 // GREEN: 15 个测试场景，XSim 回归通过

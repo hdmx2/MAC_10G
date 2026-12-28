@@ -1,0 +1,38 @@
+name: static-checks
+
+# 纯静态检查：不需要 Vivado / 自托管 runner，push 与 PR 均触发。
+# 三个检查任一失败，本 job 即失败（退出码 1）。
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-checks:
+    name: Static checks (hygiene / params / traceability)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Show repository state
+        run: |
+          git rev-parse --abbrev-ref HEAD
+          git rev-parse --short HEAD
+
+      - name: Run static checks
+        run: python ci/run_all.py --github-summary

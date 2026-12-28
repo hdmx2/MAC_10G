@@ -111,18 +111,24 @@ module axi_lite_if #(
     // MI-056 (CRT-107 P0-014): 解锁码集中定义于 mac_10g_pkg, 此处引用, 不再硬编码
     localparam [ADDR_WIDTH-1:0] SEC_UNLOCK_ADDR = 'hFF0;
 
-    wire is_sec_critical = (s_axi_awaddr[11:8] <= 4'h1);  // PCS(0x0) + PMA(0x1)
-    wire is_unlock_write = (s_axi_awaddr == SEC_UNLOCK_ADDR) &&
-                           (s_axi_wdata == SEC_UNLOCK_CODE);
+    // MI-064: 锁存写/读地址与写数据, 防止 AXI 握手后地址变化导致
+    //   安全判定与 reg_addr 使用不同地址 (读写共用地址总线绕过)
+    logic [ADDR_WIDTH-1:0]    aw_addr_r;
+    logic [ADDR_WIDTH-1:0]    ar_addr_r;
+    logic [DATA_WIDTH-1:0]    w_data_r;
+    logic [DATA_WIDTH/8-1:0]  w_strb_r;
+
+    wire is_sec_critical = (aw_addr_r[11:8] <= 4'h1);  // PCS(0x0) + PMA(0x1)
+    wire is_unlock_write = (aw_addr_r == SEC_UNLOCK_ADDR) &&
+                           (w_data_r == SEC_UNLOCK_CODE);
     wire write_denied    = boot_locked_i && is_sec_critical && !is_unlock_write;
 
     // MI-056 (CRT-105 P0-012/013): 未映射地址检测
-    //   已映射区域: 0x000-0x5FF (PCS/PMA/MDIO/INTR/STATS) + 0xFF0 (解锁寄存器)
+    //   已映射区域: 0x000-0x6FF (PCS/PMA/MDIO/INTR/STATS/MAC) + 0xFF0 (解锁寄存器)
     //   写通道: 解锁寄存器 0xFF0 视为已映射; 读通道: 0xFF0 为写只寄存器, 读视为未映射
-    wire aw_unmapped = !(s_axi_awaddr[11:8] <= 4'h1 ||  // PCS/PMA
-                         (s_axi_awaddr[11:8] >= 4'h2 && s_axi_awaddr[11:8] <= 4'h5) ||  // MDIO/INTR/STATS
-                         (s_axi_awaddr == SEC_UNLOCK_ADDR));
-    wire ar_unmapped = !(s_axi_araddr[11:8] <= 4'h5);  // 0xFF0 读访问视为未映射
+    wire aw_unmapped = !(aw_addr_r[11:8] <= 4'h6 ||  // PCS/PMA/MDIO/INTR/STATS/MAC
+                         (aw_addr_r == SEC_UNLOCK_ADDR));
+    wire ar_unmapped = !(ar_addr_r[11:8] <= 4'h6);  // 0xFF0 读访问视为未映射
 
     // MI-056 (CRT-105 P0-012): 写错误 = 安全拒绝 OR 未映射地址
     wire write_err = write_denied | aw_unmapped;
@@ -139,6 +145,28 @@ module axi_lite_if #(
 
     state_t wr_state, rd_state;
 
+    // 串行化读写, 写优先; 避免同一拍读写共用 reg_addr
+    wire write_req = s_axi_awvalid && s_axi_wvalid;
+    wire read_req  = s_axi_arvalid && !write_req;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            aw_addr_r <= '0;
+            ar_addr_r <= '0;
+            w_data_r  <= '0;
+            w_strb_r  <= '0;
+        end else begin
+            if (wr_state == IDLE && s_axi_awvalid && s_axi_wvalid) begin
+                aw_addr_r <= s_axi_awaddr;
+                w_data_r  <= s_axi_wdata;
+                w_strb_r  <= s_axi_wstrb;
+            end
+            if (rd_state == IDLE && s_axi_arvalid && !(s_axi_awvalid && s_axi_wvalid)) begin
+                ar_addr_r <= s_axi_araddr;
+            end
+        end
+    end
+
     //=========================================================================
     // MI-048-B: 访问审计寄存器 (记录最近一次被拒访问)
     //=========================================================================
@@ -150,8 +178,8 @@ module axi_lite_if #(
             denied_addr_r <= '0;
             denied_r      <= 1'b0;
         end else begin
-            if (write_err && (wr_state == IDLE)) begin
-                denied_addr_r <= s_axi_awaddr;
+            if (write_err && (wr_state == WRITE)) begin
+                denied_addr_r <= aw_addr_r;
                 denied_r      <= 1'b1;
             end
         end
@@ -172,7 +200,7 @@ module axi_lite_if #(
         else begin
             case (wr_state)
                 IDLE: begin
-                    if (s_axi_awvalid && s_axi_wvalid)
+                    if (write_req && rd_state == IDLE)
                         wr_state <= WRITE;
                 end
                 WRITE: begin
@@ -199,22 +227,20 @@ module axi_lite_if #(
             wr_err_latched <= write_err;
     end
 
-    assign s_axi_awready = (wr_state == IDLE);
-    assign s_axi_wready  = (wr_state == IDLE);
+    // MI-064: AW/W 同拍握手 (ready 需对侧 valid), 保证地址/数据在同一沿被锁存;
+    //   否则 AW 先到时握手已完成, 地址锁存条件永不满足, 地址丢失
+    assign s_axi_awready = (wr_state == IDLE) && (rd_state == IDLE) && s_axi_wvalid;
+    assign s_axi_wready  = (wr_state == IDLE) && (rd_state == IDLE) && s_axi_awvalid;
+    assign s_axi_arready = (rd_state == IDLE) && (wr_state == IDLE) && !write_req;
 
-    // MI-048-B/MI-056: 写操作门控 — 被拒或未映射时不产生 reg_wr_en
-    // MI-063-F (TR-007 P1-09): 移除 !reg_wr_ack 条件 — 原 !reg_wr_ack 导致
-    //   mac_10g_top.sv 中 reg_wr_ack=1'b1 时 reg_wr_en 恒为 0, 写操作从未发生,
-    //   CSR 回读返回 0x0。修复: reg_wr_en 在 WRITE 状态时拉高, reg_wr_ack 仅控制
-    //   状态跳转 (WRITE->RESP), 不禁止写使能。
-    assign reg_addr      = (rd_state == READ) ? s_axi_araddr : s_axi_awaddr;
+    assign reg_addr      = (wr_state == WRITE) ? aw_addr_r : ar_addr_r;
     assign reg_wr_en     = (wr_state == WRITE) && !write_err;
-    assign reg_wr_data   = s_axi_wdata;
-    assign reg_wr_strb   = s_axi_wstrb;
+    assign reg_wr_data   = w_data_r;
+    assign reg_wr_strb   = w_strb_r;
 
-    // MI-048-B: 安全解锁码写入检测
+    // 安全解锁码写入检测
     assign sec_unlock_wr_o   = (wr_state == WRITE) && is_unlock_write;
-    assign sec_unlock_data_o = s_axi_wdata;
+    assign sec_unlock_data_o = w_data_r;
 
     // MI-056 (CRT-105 P0-012): 写响应使用锁存值, RESP 期间稳定
     //   SLVERR=2'b10, OKAY=2'b00
@@ -230,7 +256,7 @@ module axi_lite_if #(
         else begin
             case (rd_state)
                 IDLE: begin
-                    if (s_axi_arvalid)
+                    if (read_req && wr_state == IDLE)
                         rd_state <= READ;
                 end
                 READ: begin
@@ -242,7 +268,7 @@ module axi_lite_if #(
         end
     end
 
-    assign s_axi_arready = (rd_state == IDLE);
+    // MI-064: s_axi_arready 已在读/写通道串行化处统一定义 (L234)
     // MI-063-F (TR-007 P1-09): 移除 !reg_rd_ack 条件 — 与 reg_wr_en 同因修复
     //   原 !reg_rd_ack 导致 mac_10g_top.sv 中 reg_rd_ack_combined=1 时 reg_rd_en=0,
     //   csr_reg_map 读 mux (依赖 bus_rd_en) 返回默认 0x0, 回读永远为 0。

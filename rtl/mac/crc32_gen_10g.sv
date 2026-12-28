@@ -7,14 +7,18 @@
 //   data_valid_i falling edge. Single always_ff block to avoid XSim
 //   cross-block NBA issues (per LL-008 experience).
 //
-// CRC algorithm: MSB-first straight CRC via mac_10g_pkg::crc64k()
-//   poly=0x04C11DB7, init=0xFFFFFFFF, data+FCS residual=0xC704DD7B (pkg CRC32_MAGIC)
-//   MI-061-B3 / CRT-201: FCS 字节序修正为 IEEE 802.3 真实线序 (大端补码):
-//     先上线字节 (lane0) = ~crc[31:24], 末字节 (lane3) = ~crc[7:0]
-//     fcs_o = {~crc[7:0], ~crc[15:8], ~crc[23:16], ~crc[31:24]} (字节反转字)
-//     独立参考证实: 该序下 chk 残差恒为 0xC704DD7B
-//   MI-061-B3 / CRT-201: 部分 keep beat 用 crc64k 跳过无效 lane
-//     (旧实现零填充无效字节, 0 字节污染 CRC, 60B 帧 FCS 错误)
+// CRC algorithm: reflected CRC-32 (LSB-first) via mac_10g_pkg::crc64k()
+//   poly=0xEDB88320 (CRC32_POLY), init=0xFFFFFFFF, data+FCS 残差=0xC704DD7B
+//   (CRC32_MAGIC, 比较前经 crc32_reverse)。
+//   第九批: 统一为包内实现约定 — fcs_o[7:0]=~crc[7:0] 为线上 lane0 (小端),
+//     fcs_o = {~crc[31:24], ~crc[23:16], ~crc[15:8], ~crc[7:0]}
+//     旧注释/旧实现为"大端补码"(lane0=~crc[31:24]), 与 tx_engine 的
+//     fcs_val=~crc 小端输出相反, 已修正。
+//   keep 感知: crc64k 仅处理 keep_i=1 的 lane (keep=8'hFF 时等价 crc64b)
+//
+// 用途: TX 方向 FCS 预计算/监视模块。当前由 mac_core_10g 例化 (u_crc32_gen),
+//   但 fcs_o/fcs_valid_o 未被消费 (TX FCS 由 tx_engine ST_TAIL 内部自算),
+//   顶层 mac_10g_top 未接入该模块; 保留用于统计/调试与后续独立 FCS 通路。
 //
 // SVA (REFACTOR):
 //   - fcs_valid_o is one-shot (no back-to-back assertions without frame)
@@ -61,10 +65,10 @@ module crc32_gen_10g (
                     if (data_valid_i) begin
                         crc_reg <= crc64k(crc_reg, data_i, keep_i);
                     end else begin
-                        // MI-061-B3 / CRT-201: IEEE 802.3 真实线序 (大端补码)
-                        //   lane0 (fcs_o[7:0]) = ~crc[31:24] 先上线
-                        fcs_o <= {~crc_reg[7:0],  ~crc_reg[15:8],
-                                  ~crc_reg[23:16], ~crc_reg[31:24]};
+                        // 第九批: 与 mac_10g_pkg/tx_engine 统一为小端输出
+                        //   fcs_o[7:0] = ~crc[7:0] = 线上 lane0 (LSB 先发)
+                        fcs_o <= {~crc_reg[31:24], ~crc_reg[23:16],
+                                  ~crc_reg[15:8],  ~crc_reg[7:0]};
                         fcs_valid_o <= 1'b1;
                         crc_reg <= CRC32_INIT;
                         state   <= IDLE;
