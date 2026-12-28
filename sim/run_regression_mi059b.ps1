@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Continue"
+﻿$ErrorActionPreference = "Continue"
 
 # ============================================================================
 # 回归入口: MI-059-B 全量 TDD 回归

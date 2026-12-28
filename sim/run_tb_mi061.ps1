@@ -1,4 +1,4 @@
-# MI-061: 单 TB 快速验证脚本 (与 run_regression_mi059b.ps1 相同的编译/精化/仿真方式)
+﻿# MI-061: 单 TB 快速验证脚本 (与 run_regression_mi059b.ps1 相同的编译/精化/仿真方式)
 # 用法: .\run_tb_mi061.ps1 <tb_name> <tb_path>
 param(
     [Parameter(Mandatory=$true)][string]$TbName,

@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 ============================================================================
  sim/run_all_cases.ps1 — MAC_10G 全 case 回归入口 (MI-064)
