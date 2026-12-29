@@ -301,8 +301,9 @@ module tx_engine_10g #(
             state           <= next_state;
             tx_frame_done_o <= 0;
 
-            // CRC 覆盖 ST_DATA 的每个满拍 (尾拍在 ST_TAIL 装拍时逐拍累加)
-            if (state == ST_DATA && next_state == ST_DATA && axis_tvalid_i)
+            // CRC 覆盖 ST_DATA 的每个有效拍 (含 tlast 满拍, 尾拍在 ST_TAIL 装拍时逐拍累加)
+            // MI-067: 移除 next_state==ST_DATA 条件, tlast 满拍也必须累加 CRC
+            if (state == ST_DATA && axis_tvalid_i)
                 crc_reg <= crc64k(crc_reg, axis_tdata_i, axis_tkeep_i);
 
             // 尾拍装拍: 每拍累加数据/补零字节 (FCS 不参与 CRC)
@@ -340,7 +341,8 @@ module tx_engine_10g #(
                         fcs_rem   <= fcs_insert_i ? 3'd4 : 3'd0;
                         byte_cnt  <= tail_data_total + tail_pad_need;
                         // 尾拍无数据字节时 (无补零), 直接沿用满拍后的 CRC 取反
-                        fcs_val   <= ~crc_reg;
+                        // MI-067: 组合计算最后一拍 CRC, 避免用旧 crc_reg (NBA 延迟)
+                        fcs_val   <= ~crc64k(crc_reg, axis_tdata_i, axis_tkeep_i);
                         tx_busy_o <= 1;
                     end
                     ST_TERM: begin
