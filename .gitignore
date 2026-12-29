@@ -55,6 +55,9 @@ sim/logs/*
 # Cocotb DLLs
 sim/*.dll
 
+# MI-064: 全 case 回归产物 (run_all_cases.ps1 输出: CSV/Markdown/逐 case 日志)
+sim/fullcase_results/
+
 # Stub / temporary generated files
 sim/stub_*.sv
 
@@ -76,3 +79,24 @@ output/
 # Python cache
 __pycache__/
 *.pyc
+
+# Root-level Vivado/sim artifacts
+*.jou
+*.log
+*.pb
+*.wdb
+*.vcd
+*.cache/
+*.hw/
+*.xpr
+xsim.dir/
+sim/xsim.dir/
+
+# Temp files at root
+temp*
+temp_*.sv
+temp_*.md
+
+# Vivado backup files
+*_backup.jou
+*_backup.log
