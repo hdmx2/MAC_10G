@@ -137,24 +137,22 @@ module pcs_64b66b_enc (
             end
 
             // ── 低 lane 控制 + 高 lane 数据 (通用 XGMII, 10GBASE-R 数据通路不产生) ──
-            //   与 dec 的 0x33/0x66/0x55/0x2D 语义对齐: 数据仍自 payload 低位起
-            8'h03: begin              // controls0-1, data lanes2-7
-                // 注: 802.3 表 49-1 无 "2C+6D (全 /I/)" 编码, 10GBASE-R 数据通路
-                //     不会产生该 txc; 此处仅为占位映射, 不保证与 dec 往返一致。
-                //     0015: 已加不可达断言 a_txc_03_unreachable, 行为保持不变。
-                enc_block0[9:2]   = 8'h33;  // 6C+2D
+            //   MI-067: 对照 IEEE 802.3 Table 49-1 修正 BTF 映射
+            //   原映射 0x33/0x66/0x55/0x2D 错误, 正确值为 0x99/0xCC/0xB4/0xE1
+            8'h03: begin              // 2C+6D: lanes0-1 control
+                enc_block0[9:2]   = 8'h99;
                 enc_block0[57:10] = txd_q[63:16];
             end
-            8'h07: begin              // controls0-2, data lanes3-7
-                enc_block0[9:2]   = 8'h66;  // 5C+3D
+            8'h07: begin              // 3C+5D: lanes0-2 control
+                enc_block0[9:2]   = 8'hCC;
                 enc_block0[49:10] = txd_q[63:24];
             end
-            8'h0F: begin              // controls0-3, data lanes4-7
-                enc_block0[9:2]   = 8'h55;  // 4C+4D
+            8'h0F: begin              // 4C+4D: lanes0-3 control
+                enc_block0[9:2]   = 8'hB4;
                 enc_block0[41:10] = txd_q[63:32];
             end
-            8'h7F: begin              // controls0-6, data lane7
-                enc_block0[9:2]   = 8'h2D;  // 7C+1D
+            8'h7F: begin              // 7C+1D: lanes0-6 control
+                enc_block0[9:2]   = 8'hE1;
                 enc_block0[17:10] = txd_q[63:56];
             end
 

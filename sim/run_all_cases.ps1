@@ -65,27 +65,24 @@ function Write-Log {
 function Read-LogTextUtf8 {
     param([string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) { return "" }
-    # MI-064: 改用 StreamReader 流式读取, 避免 ReadAllBytes 在大文件时
-    # 报 "file too long (<2GB)" 错误 (xsim sim.log 可达数百MB)
+    # MI-067: 大文件 (>10MB) 只读末尾 2MB, 避免 ReadToEnd 内存耗尽卡死
+    # (loopback sim.log 可达 378MB, PASS/FAIL 判定关键字均在末尾)
+    $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
     try {
-        $fs = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        $len = $fs.Length
+        $maxRead = 2MB
+        if ($len -gt $maxRead) {
+            # 只读末尾 2MB
+            $fs.Seek(-$maxRead, [System.IO.SeekOrigin]::End) | Out-Null
+        }
         $sr = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8, $true)
         $text = $sr.ReadToEnd()
         $sr.Close()
-        $fs.Close()
-        # BOM 已由 StreamReader 自动处理, 这里直接返回
         return $text
     } catch {
-        # Fallback: 读取前 1MB (足够判定 PASS/FAIL 关键字)
-        try {
-            $bytes = New-Object byte[] 1048576
-            $fs2 = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
-            $read = $fs2.Read($bytes, 0, $bytes.Length)
-            $fs2.Close()
-            return [System.Text.Encoding]::UTF8.GetString($bytes, 0, $read)
-        } catch {
-            return ""
-        }
+        return ""
+    } finally {
+        $fs.Close()
     }
 }
 

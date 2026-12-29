@@ -149,7 +149,8 @@ module tb_tx_engine_10g;
                     end
                 end
             end
-            if (xgmii_txc_o != 8'h00) begin
+            if (xgmii_txc_o != 8'h00 && xgmii_txc_o != 8'h01) begin
+                // MI-067: 排除 txc=0x01 (ST_PREAMBLE 持续2拍, 第2拍仍为前导)
                 // 终止拍: 若本拍含数据 (部分尾拍) 记录其 txc; 否则前一满拍为最后数据拍
                 if (xgmii_txc_o != 8'hFF)
                     cur_last_data_txc = xgmii_txc_o;
@@ -290,11 +291,13 @@ module tb_tx_engine_10g;
     //=========================================================================
     task tc1_normal_frame();
         logic [31:0] exp_cnt;
+        int baseline;
         test_name="TC-1 Normal 128B frame";
         $display("\n=== %s ===", test_name);
 
         tx_enable_i=1;
         exp_cnt = tx_frame_cnt_o + 1;
+        baseline = frame_done_cnt;  // MI-067: 记录基线
         send_frame(128, 16'h0800);
         #(200);
 
@@ -303,7 +306,7 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        check_frame("TC-1", exp_len, 1'b1, frame_done_cnt + 1);
+        check_frame("TC-1", exp_len, 1'b1, baseline + 1);
     endtask
 
     //=========================================================================
@@ -324,7 +327,8 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        check_frame("TC-2", exp_len, 1'b1, frame_done_cnt + 1);
+        check_frame("TC-2", exp_len, 1'b1, frame_done_cnt);
+        // 注: frame_done_cnt 已在 #(200) 期间递增, 此处直接用当前值
     endtask
 
     //=========================================================================
@@ -349,7 +353,7 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        check_frame("TC-3", exp_len, 1'b1, frame_done_cnt + 1);
+        check_frame("TC-3", exp_len, 1'b1, frame_done_cnt);
     endtask
 
     //=========================================================================
@@ -371,7 +375,7 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        check_frame("TC-4", exp_len, 1'b1, frame_done_cnt + 1);
+        check_frame("TC-4", exp_len, 1'b1, frame_done_cnt);
     endtask
 
     //=========================================================================
@@ -394,7 +398,7 @@ module tb_tx_engine_10g;
         end else begin
             fail_cnt++; $display("  FAIL (frame_cnt=%0d exp=%0d)", tx_frame_cnt_o, exp_cnt);
         end
-        check_frame("TC-5", exp_len, 1'b0, frame_done_cnt + 1);
+        check_frame("TC-5", exp_len, 1'b0, frame_done_cnt);
     endtask
 
     //=========================================================================

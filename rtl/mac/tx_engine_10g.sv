@@ -255,7 +255,7 @@ module tx_engine_10g #(
                     next_state = ST_PREAMBLE;
             end
             ST_PREAMBLE: begin
-                if (pre_cnt >= 1)
+                if (pre_cnt >= 0)  // MI-067: 前导只持续1拍 (IEEE 802.3 Clause 46)
                     next_state = ST_DATA;
             end
             ST_DATA: begin
@@ -332,8 +332,9 @@ module tx_engine_10g #(
                     end
                     ST_TAIL: begin
                         // 记录真实尾拍并按 PAD_MIN 计算补零量
+                        // MI-067: 满拍(tkeep=0xFF)数据已在ST_DATA输出, tail_real=0避免重复
                         tail_data <= axis_tdata_i;
-                        tail_real <= 4'($countones(axis_tkeep_i));
+                        tail_real <= (axis_tkeep_i == 8'hFF) ? 4'd0 : 4'($countones(axis_tkeep_i));
                         pad_rem   <= tail_pad_need[7:0];
                         fcs_bytes <= fcs_insert_i ? 3'd4 : 3'd0;
                         fcs_rem   <= fcs_insert_i ? 3'd4 : 3'd0;
