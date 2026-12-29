@@ -104,6 +104,7 @@ module tb_tx_engine_10g;
     int         xgmii_err_cnt;
 
     always @(negedge clk) begin
+        #1;  // MI-067: 确保在 send_frame 驱动 axis_tdata 之后采样, 避免落后一拍
         if (!rst_n) begin
             cap_len       = 0;
             cap_ifg       = 0;
@@ -141,13 +142,16 @@ module tb_tx_engine_10g;
             // 收集本拍有效数据 lane (txc bit=0 为数据)
             if (xgmii_txc_o == 8'h00)
                 cur_last_data_txc = 8'h00;
-            for (int l = 0; l < 8; l++) begin
+            // MI-067: 排除 txc=0x01 (ST_PREAMBLE 第2拍), 不记录前导码为帧数据
+            if (xgmii_txc_o != 8'h01) begin
+              for (int l = 0; l < 8; l++) begin
                 if (!xgmii_txc_o[l]) begin
                     if (cur_len < MAX_BYTES) begin
                         cap_b[cur_len] = xgmii_txd_o[l*8 +: 8];
                         cur_len = cur_len + 1;
                     end
                 end
+              end
             end
             if (xgmii_txc_o != 8'h00 && xgmii_txc_o != 8'h01) begin
                 // MI-067: 排除 txc=0x01 (ST_PREAMBLE 持续2拍, 第2拍仍为前导)
