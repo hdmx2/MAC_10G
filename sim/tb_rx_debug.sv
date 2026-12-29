@@ -26,6 +26,9 @@ module tb_rx_debug;
     // MI-061-B1: rx_engine 新增 PAUSE 检测输出端口 (.* 连接需同名信号)
     wire rx_pause_req_o;
     wire [15:0] rx_pause_quanta_o;
+    // MI-064: rx_engine_10g 的帧长输出端口缺同名 net, .* 连接会报
+    //   "could not find connection for implicit named port 'rx_frame_len_o'"
+    wire [15:0] rx_frame_len_o;
 
     rx_engine_10g #(.DATA_WIDTH(64)) dut (.*);
 

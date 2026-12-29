@@ -18,7 +18,6 @@ module tb_pcs_64b66b_enc;
     reg  [7:0]  xgmii_txc;
     reg         xgmii_valid;
     wire [65:0] tx_block0;
-    wire [65:0] tx_block1;
     wire        tx_valid;
     wire        enc_busy;
 
@@ -30,7 +29,6 @@ module tb_pcs_64b66b_enc;
         .xgmii_txc_i   (xgmii_txc),
         .xgmii_valid_i (xgmii_valid),
         .tx_block0_o   (tx_block0),
-        .tx_block1_o   (tx_block1),
         .tx_valid_o    (tx_valid),
         .enc_busy_o    (enc_busy)
     );

@@ -1,3 +1,5 @@
+// MI-064: 补齐时间精度声明 (与其他 TB 一致), 避免混合 timescale 报错
+`timescale 1ns / 1ps
 //===========================================================================
 // Testbench:  tb_csr_reg_map
 // Phase:      REFACTOR — SVA + cover properties, regression verify
@@ -158,6 +160,16 @@ module tb_csr_reg_map;
             bus_write(ADDR_PCS_CTRL, 32'h0000_0005);
             bus_read(ADDR_PCS_CTRL, rdata);
             check("TC02", rdata == 32'h0000_0005, "PCS_CTRL R/W round-trip");
+        end
+
+        // ---------------------------------------------------
+        // TC02b (0011): sw_reset_pcs (bit5) 自清 — 写 1 后读回 0
+        // ---------------------------------------------------
+        begin
+            logic [31:0] rdata;
+            bus_write(ADDR_PCS_CTRL, 32'h0000_0020);
+            bus_read(ADDR_PCS_CTRL, rdata);
+            check("TC02b", rdata[5] == 1'b0, "PCS_CTRL[5] sw_reset self-clears");
         end
 
         // ---------------------------------------------------

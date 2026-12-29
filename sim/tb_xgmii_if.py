@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# OBSOLETE (0015): 仅测死模块 xgmii_if（顶层未例化），已从回归清单移除，勿再执行。
 """TB: xgmii_if — XGMII接口适配 cocotb测试"""
 import cocotb
 from cocotb.clock import Clock

@@ -14,6 +14,8 @@ module pcs_gearbox #(
     output logic        tx_ready_o,
     output logic [31:0] tx_data_o,
     output logic        tx_valid_o,
+    output logic        tx_overflow_o,   // 0012: 窗口满时输入被丢弃 → 单拍脉冲
+    output logic [15:0] tx_ovf_cnt_o,     // 0012: 溢出累计数 (饱和)
     input  logic [31:0] rx_data_i,
     input  logic        rx_valid_i,
     output logic [65:0] rx_block_o,
@@ -28,6 +30,24 @@ module pcs_gearbox #(
 
     wire tx_can_accept = (tx_bits <= 8'd100);
     assign tx_ready_o = tx_can_accept;
+
+    // 0012: 窗口满 (tx_bits>100) 时输入被丟弃 — 原实现静默丢失, 现上报
+    wire tx_drop = tx_valid_i && !tx_can_accept;
+
+    logic [15:0] tx_ovf_cnt;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            tx_overflow_o <= 1'b0;
+            tx_ovf_cnt    <= 16'd0;
+        end else begin
+            tx_overflow_o <= tx_drop;
+            if (tx_drop && tx_ovf_cnt != 16'hFFFF)
+                tx_ovf_cnt <= tx_ovf_cnt + 16'd1;
+        end
+    end
+
+    assign tx_ovf_cnt_o = tx_ovf_cnt;
 
     wire [131:0] tx_sr_loaded;
     wire [7:0]   tx_bits_loaded;

@@ -100,3 +100,9 @@ temp_*.md
 # Vivado backup files
 *_backup.jou
 *_backup.log
+
+# Root-level compile artifacts (must not be tracked)
+/xelab.log
+/xelab.pb
+/xvlog.log
+/xvlog.pb

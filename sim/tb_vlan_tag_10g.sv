@@ -1,250 +1,448 @@
+`timescale 1ns / 1ps
 //=============================================================================
-// tb_vlan_tag_10g.sv — Testbench for VLAN Tag Insert/Remove
-// WBS-2.5 | Phase 2
+// tb_vlan_tag_10g.sv — 802.1Q VLAN Tag 插入 / 剥离 Testbench
+//
+// 0016: 按新接口 (AXI-Stream + insert/strip/passthru/TCI + 计数) 重写。
 //
 // Test Plan:
-//   TC1 - Pass-through: frame unchanged
-//   TC2 - Insert: VLAN tag inserted after SRC MAC, frame +4 bytes
-//   TC3 - Remove: VLAN tag stripped, frame -4 bytes
-//   TC4 - Mode switch mid-stream
-//   TC5 - Minimum frame (64B) insert
-//   TC6 - Large frame insert
-//   TC7 - Remove on non-VLAN frame (no change)
+//   TC1 透传          : 关闭插入/剥离, 64B 帧逐字节一致
+//   TC2 TX 插入       : 60B 帧 → 64B, 字节 12..15 = 81 00 TCI[15:8] TCI[7:0]
+//   TC3 TX 插入 (64B) : 64B 帧 → 68B, 长度 +4 且逐字节比对
+//   TC4 RX 剥离       : 带 0x8100 标签的 64B 帧 → 60B, 标签后内容前移 4B
+//   TC5 RX 非 VLAN    : 无标签帧 → 原样输出 (不误剥)
+//   TC6 RX 双标签     : Q-in-Q (0x8100 + 0x8100) → 只剥外层, 内层保留
+//   TC7 RX 0x88A8     : 外层 TPID=0x88A8 → 不剥离
+//   TC8 TX passthru   : 已带标签帧 + passthru_en=1 → 不重复插入
+//   TC9 背压          : m_tready 50% 占空比, 插入/剥离结果仍正确
+//   TC10 无气泡       : 帧内输出拍必须满 8 字节 (仅帧尾拍可 tkeep<全 1)
+//
+// 判定: 任一 TC 失败 → "RESULT: FAIL" + $fatal; 全通过 → "RESULT: PASS"
 //=============================================================================
-
-`timescale 1ns / 1ps
-
 module tb_vlan_tag_10g;
 
+    //------------------------------------------------------------------
+    // DUT 接口
+    //------------------------------------------------------------------
     logic        clk;
     logic        rst_n;
-    logic        data_valid_i;
-    logic [63:0] data_i;
-    logic [7:0]  keep_i;
-    logic [1:0]  vlan_mode_i;
-    logic [15:0] vlan_tag_i;
-    logic        data_valid_o;
-    logic [63:0] data_o;
-    logic [7:0]  keep_o;
 
-    vlan_tag_10g dut (.*);
+    logic        insert_en;
+    logic        strip_en;
+    logic        passthru_en;
+    logic [15:0] tci;
 
-    // Clock: 156.25 MHz (6.4 ns period)
+    logic [63:0] s_tdata;
+    logic [7:0]  s_tkeep;
+    logic        s_tvalid;
+    logic        s_tlast;
+    logic        s_tready;
+
+    logic [63:0] m_tdata;
+    logic [7:0]  m_tkeep;
+    logic        m_tvalid;
+    logic        m_tlast;
+    logic        m_tready;
+    logic        bp_on;          // 背压开关 (50% 占空比)
+    logic [7:0]  bp_cnt;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) bp_cnt <= 8'h0;
+        else        bp_cnt <= bp_cnt + 8'd1;
+    end
+    assign m_tready = bp_on ? bp_cnt[0] : 1'b1;
+
+    logic        vlan_detected;
+    logic [15:0] vlan_tci;
+    logic        ins_evt, strip_evt, short_evt;
+    logic [15:0] ins_cnt, strip_cnt;
+
+    vlan_tag_10g dut (
+        .clk                (clk),
+        .rst_n              (rst_n),
+        .insert_en_i        (insert_en),
+        .strip_en_i         (strip_en),
+        .passthru_en_i      (passthru_en),
+        .tci_i              (tci),
+        .s_tdata            (s_tdata),
+        .s_tkeep            (s_tkeep),
+        .s_tvalid           (s_tvalid),
+        .s_tlast            (s_tlast),
+        .s_tready           (s_tready),
+        .m_tdata            (m_tdata),
+        .m_tkeep            (m_tkeep),
+        .m_tvalid           (m_tvalid),
+        .m_tlast            (m_tlast),
+        .m_tready           (m_tready),
+        .rx_vlan_detected_o (vlan_detected),
+        .rx_vlan_tci_o      (vlan_tci),
+        .ins_evt_o          (ins_evt),
+        .strip_evt_o        (strip_evt),
+        .short_evt_o        (short_evt),
+        .ins_cnt_o          (ins_cnt),
+        .strip_cnt_o        (strip_cnt)
+    );
+
+    // 156.25 MHz
     always #3.2 clk = ~clk;
 
-    //===================================================
-    // Packet Queue & Checker
-    //===================================================
-    byte exp_queue[$];    // expected output bytes
-    byte rx_queue[$];     // bytes received
-    int  fail_cnt = 0;
-    int  pass_cnt = 0;
+    //------------------------------------------------------------------
+    // 发送队列 (每拍一条)
+    //------------------------------------------------------------------
+    logic [63:0] q_data[$];
+    logic [7:0]  q_keep[$];
+    logic        q_last[$];
 
-    // --- Send one XGMII beat ---
-    task send_beat(input logic [63:0] d, input logic [7:0] k);
-        @(posedge clk);
-        data_valid_i <= 1'b1;
-        data_i       <= d;
-        keep_i       <= k;
-    endtask
-
-    // --- End of frame ---
-    task send_eof();
-        @(posedge clk);
-        data_valid_i <= 1'b0;
-        data_i       <= 64'h0;
-        keep_i       <= 8'hFF;  // MI-061-B6: XGMII 控制语义 idle
-    endtask
-
-    // --- Drive packet + pre-compute expected output ---
-    task send_packet(input byte pkt[], input logic [1:0] mode, input logic [15:0] vtag = 16'h0);
-        automatic int  idx, j;
-        automatic logic [63:0] beat;
-        automatic logic [7:0]  kp;
-        automatic int  pkt_len = pkt.size();
-        automatic byte vlan_bytes[4];
-
-        vlan_mode_i <= mode;
-        vlan_tag_i  <= vtag;
-
-        // --- Pre-compute expected output ---
-        case (mode)
-            2'b00: begin  // Pass-through
-                for (int i = 0; i < pkt_len; i++)
-                    exp_queue.push_back(pkt[i]);
-            end
-            2'b01: begin  // Insert VLAN tag after SRC MAC
-                for (int i = 0; i < 12; i++)
-                    exp_queue.push_back(pkt[i]);
-                // TPID = 0x8100, TCI = vlan_tag_i
-                exp_queue.push_back(8'h81);
-                exp_queue.push_back(8'h00);
-                exp_queue.push_back(vtag[15:8]);
-                exp_queue.push_back(vtag[7:0]);
-                for (int i = 12; i < pkt_len; i++)
-                    exp_queue.push_back(pkt[i]);
-            end
-            2'b10: begin  // Remove VLAN tag if present at EtherType position
-                for (int i = 0; i < pkt_len; i++) begin
-                    if (i == 12 && pkt[i]==8'h81 && (i+1<pkt_len) && pkt[i+1]==8'h00) begin
-                        i += 3;  // skip 4 bytes of VLAN tag (loop will ++i)
-                    end else begin
-                        exp_queue.push_back(pkt[i]);
-                    end
-                end
-            end
-        endcase
-
-        // --- Drive packet beats ---
-        // MI-061-B6 / CRT-201: RTL keep 为 XGMII 控制语义 (0=数据, 1=控制/idle)
-        //   原 TB 用 tkeep 语义 (1=有效) 驱动, 全 1 keep 被 RTL 判为 idle → 无输出
-        for (idx = 0; idx < pkt_len; idx += 8) begin
-            beat = 64'h0;
-            kp   = 8'h00;  // 全数据 (控制语义 0=数据)
-            for (j = 0; j < 8; j++) begin
-                if (idx + j < pkt_len)
-                    beat[j*8 +: 8] = pkt[idx + j];
-                else
-                    kp[j] = 1'b1;  // 无效 lane = 控制
-            end
-            send_beat(beat, kp);
-        end
-        send_eof();
-
-        // Pipeline drain
-        repeat (4) @(posedge clk);
-    endtask
-
-    // --- Collect output bytes ---
-    // MI-061-B6: keep_o 为 XGMII 控制语义 (0=数据) — 采集 !keep_o[j] 的 lane
-    always_ff @(posedge clk) begin
-        if (data_valid_o) begin
-            for (int j = 0; j < 8; j++) begin
-                if (!keep_o[j])
-                    rx_queue.push_back(data_o[j*8 +: 8]);
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            s_tvalid <= 1'b0;
+            s_tdata  <= 64'h0;
+            s_tkeep  <= 8'h0;
+            s_tlast  <= 1'b0;
+        end else if (!s_tvalid || s_tready) begin
+            if (q_data.size() > 0) begin
+                s_tvalid <= 1'b1;
+                s_tdata  <= q_data.pop_front();
+                s_tkeep  <= q_keep.pop_front();
+                s_tlast  <= q_last.pop_front();
+            end else begin
+                s_tvalid <= 1'b0;
+                s_tkeep  <= 8'h0;
+                s_tlast  <= 1'b0;
             end
         end
     end
 
-    // --- Check results ---
-    task check_result(input string tc_name);
-        if (rx_queue.size() != exp_queue.size()) begin
-            $display("[FAIL] %s: length mismatch  exp=%0d  got=%0d", tc_name, exp_queue.size(), rx_queue.size());
-            fail_cnt++;
-        end else begin
-            for (int i = 0; i < rx_queue.size(); i++) begin
-                if (rx_queue[i] !== exp_queue[i]) begin
-                    $display("[FAIL] %s: byte[%0d]  exp=0x%02h  got=0x%02h", tc_name, i, exp_queue[i], rx_queue[i]);
-                    fail_cnt++;
-                    rx_queue.delete(); exp_queue.delete();
-                    return;
-                end
-            end
-            $display("[PASS] %s", tc_name);
-            pass_cnt++;
-        end
-        rx_queue.delete();
-        exp_queue.delete();
-    endtask
+    //------------------------------------------------------------------
+    // 输出采集
+    //------------------------------------------------------------------
+    byte         rx_bytes[$];     // 收到的字节
+    int          rx_beats;        // 收到的拍数
+    int          rx_bad_beats;    // 帧内 (非 tlast) 不满 8 字节的拍数
+    int          rx_frames;
+    int          bad_total = 0;   // 全测试期内帧内不满 8 字节的输出拍总数
 
-    //===================================================
-    // Helper: Generate test packet
-    //===================================================
-    function automatic void gen_pkt(ref byte pkt[], input int dlen, input bit with_vlan = 1'b0);
-        pkt = new[dlen];
-        // DST MAC: 00:11:22:33:44:55
-        pkt[0] = 8'h00; pkt[1] = 8'h11; pkt[2] = 8'h22;
-        pkt[3] = 8'h33; pkt[4] = 8'h44; pkt[5] = 8'h55;
-        // SRC MAC: AA:BB:CC:DD:EE:FF
-        pkt[6]  = 8'hAA; pkt[7]  = 8'hBB; pkt[8]  = 8'hCC;
-        pkt[9]  = 8'hDD; pkt[10] = 8'hEE; pkt[11] = 8'hFF;
-        if (with_vlan) begin
-            pkt[12] = 8'h81; pkt[13] = 8'h00;   // TPID
-            pkt[14] = 8'h20; pkt[15] = 8'h00;   // TCI
-            for (int i = 16; i < dlen; i++)
-                pkt[i] = i[7:0];
-        end else begin
-            pkt[12] = 8'h08; pkt[13] = 8'h00;   // EtherType IPv4
-            for (int i = 14; i < dlen; i++)
-                pkt[i] = i[7:0];
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            rx_beats     <= 0;
+            rx_bad_beats <= 0;
+            rx_frames    <= 0;
+        end else if (m_tvalid && m_tready) begin
+            for (int i = 0; i < 8; i++) begin
+                if (m_tkeep[i]) rx_bytes.push_back(m_tdata[i*8 +: 8]);
+            end
+            rx_beats <= rx_beats + 1;
+            if (!m_tlast && (m_tkeep != 8'hFF)) begin
+                rx_bad_beats <= rx_bad_beats + 1;
+                bad_total    = bad_total + 1;
+            end
+            if (m_tlast) rx_frames <= rx_frames + 1;
         end
+    end
+
+    //------------------------------------------------------------------
+    // 期望 / 统计
+    //------------------------------------------------------------------
+    int err_cnt = 0;
+    int tc_num  = 0;
+
+    `define CHK(cond, msg) \
+        if (!(cond)) begin \
+            err_cnt = err_cnt + 1; \
+            $display("[FAIL] TC%0d %s (time=%0t)", tc_num, msg, $time); \
+        end
+
+    //------------------------------------------------------------------
+    // 工具任务
+    //------------------------------------------------------------------
+    function automatic logic [7:0] keep_of(input int n);
+        keep_of = (n >= 8) ? 8'hFF : (8'hFF >> (8 - n));
     endfunction
 
-    //===================================================
-    // Main
-    //===================================================
+    task automatic reset_bus();
+        rst_n       = 1'b0;
+        insert_en   = 1'b0;
+        strip_en    = 1'b0;
+        passthru_en = 1'b0;
+        tci         = 16'h0;
+        bp_on       = 1'b0;
+        q_data.delete();
+        q_keep.delete();
+        q_last.delete();
+        rx_bytes.delete();
+        repeat (5) @(posedge clk);   // 复位期间由 always 块清零 rx_beats/rx_frames
+        rst_n = 1'b1;
+        repeat (2) @(posedge clk);
+    endtask
+
+    // 把字节流压入发送队列 (每 8 字节一拍, 末拍按实际字节数给 tkeep)
+    task automatic push_frame(input byte pkt[$]);
+        int n;
+        int idx;
+        n   = pkt.size();
+        idx = 0;
+        while (idx < n) begin
+            int bn;
+            logic [63:0] d;
+            bn = (n - idx > 8) ? 8 : (n - idx);
+            d  = 64'h0;
+            for (int i = 0; i < bn; i++) d[i*8 +: 8] = pkt[idx + i];
+            q_data.push_back(d);
+            q_keep.push_back(keep_of(bn));
+            q_last.push_back((idx + bn) >= n);
+            idx = idx + bn;
+        end
+    endtask
+
+    // 等待发送完成 + 输出帧结束 (带超时)
+    task automatic wait_done(input int max_cycles = 5000);
+        int cyc;
+        cyc = 0;
+        while ((q_data.size() > 0 || s_tvalid || rx_frames == 0) && cyc < max_cycles) begin
+            @(posedge clk);
+            cyc = cyc + 1;
+        end
+        repeat (4) @(posedge clk);
+        `CHK(cyc < max_cycles, "等待输出超时")
+    endtask
+
+    // 逐字节比对
+    task automatic cmp_bytes(input byte exp_bytes[$], input string tag);
+        string got;
+        `CHK(rx_bytes.size() == exp_bytes.size(),
+             $sformatf("%s 字节数不符: exp=%0d got=%0d", tag, exp_bytes.size(), rx_bytes.size()))
+        for (int i = 0; i < exp_bytes.size() && i < rx_bytes.size(); i++) begin
+            if (rx_bytes[i] !== exp_bytes[i]) begin
+                `CHK(1'b0, $sformatf("%s 字节[%0d] 不符: exp=%02h got=%02h",
+                                    tag, i, exp_bytes[i], rx_bytes[i]))
+                i = exp_bytes.size();
+            end
+        end
+        if (err_cnt != 0) begin
+            got = "";
+            for (int i = 0; i < rx_bytes.size() && i < 24; i++)
+                got = {got, $sformatf("%02h ", rx_bytes[i])};
+            $display("        got 前 24B: %s", got);
+        end
+    endtask
+
+    //------------------------------------------------------------------
+    // 帧构造
+    //------------------------------------------------------------------
+    // DA(6) + SA(6) + type(2) + payload(n) → 总长 = 14 + n
+    function automatic void build_frame(output byte pkt[$], input int payload_n,
+                                        input logic [15:0] etype,
+                                        input logic is_tagged,
+                                        input logic [15:0] vtag,
+                                        input bit double_tag);
+        pkt.delete();
+        for (int i = 0; i < 6; i++) pkt.push_back(8'hFF);                 // DA
+        for (int i = 0; i < 6; i++) pkt.push_back(8'h02 + i);             // SA
+        if (is_tagged) begin
+            pkt.push_back(8'h81); pkt.push_back(8'h00);
+            pkt.push_back(vtag[15:8]); pkt.push_back(vtag[7:0]);
+            if (double_tag) begin
+                pkt.push_back(8'h81); pkt.push_back(8'h00);
+                pkt.push_back(8'h30); pkt.push_back(8'h01);
+            end
+        end
+        pkt.push_back(etype[15:8]); pkt.push_back(etype[7:0]);
+        for (int i = 0; i < payload_n; i++) pkt.push_back(i[7:0]);
+    endfunction
+
+    //------------------------------------------------------------------
+    // 主流程
+    //------------------------------------------------------------------
+    byte pkt[$];
+    byte exp[$];
+    int  base_n;
+
     initial begin
-        byte pkt[];
-
         clk = 1'b0;
-        rst_n = 1'b0;
-        data_valid_i = 1'b0;
-        data_i = 64'h0;
-        keep_i = 8'h0;
-        vlan_mode_i = 2'b00;
-        vlan_tag_i  = 16'h2037;
 
+        //==============================================================
+        // TC1 透传
+        //==============================================================
+        tc_num = 1;
+        reset_bus();
+        build_frame(pkt, 50, 16'h0800, 1'b0, 16'h0, 1'b0);   // 64B
+        base_n = pkt.size();
+        `CHK(base_n == 64, "TC1 帧构造长度应为 64")
+        exp.delete();
+        foreach (pkt[i]) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC1 透传");
+        `CHK(rx_beats == 8, $sformatf("TC1 输出拍数应为 8, got=%0d", rx_beats))
+        `CHK(ins_cnt == 0 && strip_cnt == 0, "TC1 不应产生插入/剥离计数")
+
+        //==============================================================
+        // TC2 TX 插入 (60B → 64B)
+        //==============================================================
+        tc_num = 2;
+        reset_bus();
+        insert_en = 1'b1;
+        tci       = 16'h2037;                                 // PCP=1 DEI=0 VID=0x037
+        build_frame(pkt, 46, 16'h0800, 1'b0, 16'h0, 1'b0);    // 14+46 = 60B
+        `CHK(pkt.size() == 60, "TC2 帧构造长度应为 60")
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);   // DA+SA
+        exp.push_back(8'h81); exp.push_back(8'h00);           // TPID
+        exp.push_back(8'h20); exp.push_back(8'h37);           // TCI
+        for (int i = 12; i < 60; i++) exp.push_back(pkt[i]);  // 其余前移
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC2 插入");
+        `CHK(rx_bytes.size() == 64, $sformatf("TC2 插入后应为 64B, got=%0d", rx_bytes.size()))
+        `CHK(ins_cnt == 16'd1, $sformatf("TC2 插入计数应为 1, got=%0d", ins_cnt))
+        `CHK(rx_beats == 8, $sformatf("TC2 输出拍数应为 8, got=%0d", rx_beats))
+
+        //==============================================================
+        // TC3 TX 插入 (64B → 68B) + 末拍/尾拍拼接
+        //==============================================================
+        tc_num = 3;
+        reset_bus();
+        insert_en = 1'b1;
+        tci       = 16'hA5C3;
+        build_frame(pkt, 50, 16'h0806, 1'b0, 16'h0, 1'b0);    // 64B
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);
+        exp.push_back(8'h81); exp.push_back(8'h00);
+        exp.push_back(8'hA5); exp.push_back(8'hC3);
+        for (int i = 12; i < 64; i++) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC3 插入");
+        `CHK(rx_bytes.size() == 68, $sformatf("TC3 插入后应为 68B, got=%0d", rx_bytes.size()))
+        // 64+4 = 68B → 8 满拍 + 1 个 4B 尾拍
+        `CHK(rx_beats == 9, $sformatf("TC3 输出拍数应为 9, got=%0d", rx_beats))
+
+        //==============================================================
+        // TC4 RX 剥离 (64B tagged → 60B)
+        //==============================================================
+        tc_num = 4;
+        reset_bus();
+        strip_en = 1'b1;
+        build_frame(pkt, 46, 16'h0800, 1'b1, 16'h2037, 1'b0); // 14+4+46 = 64B
+        `CHK(pkt.size() == 64, "TC4 帧构造长度应为 64")
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);   // DA+SA
+        for (int i = 16; i < 64; i++) exp.push_back(pkt[i]);  // 跳过标签
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC4 剥离");
+        `CHK(rx_bytes.size() == 60, $sformatf("TC4 剥离后应为 60B, got=%0d", rx_bytes.size()))
+        `CHK(strip_cnt == 16'd1, $sformatf("TC4 剥离计数应为 1, got=%0d", strip_cnt))
+        `CHK(vlan_tci == 16'h2037, $sformatf("TC4 提取 TCI 应为 0x2037, got=%04h", vlan_tci))
+        `CHK(rx_beats == 8, $sformatf("TC4 输出拍数应为 8, got=%0d", rx_beats))
+
+        //==============================================================
+        // TC5 RX 非 VLAN 帧不误剥
+        //==============================================================
+        tc_num = 5;
+        reset_bus();
+        strip_en = 1'b1;
+        build_frame(pkt, 50, 16'h0800, 1'b0, 16'h0, 1'b0);    // 64B, 无标签
+        exp.delete();
+        foreach (pkt[i]) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC5 非 VLAN");
+        `CHK(strip_cnt == 0, "TC5 不应产生剥离计数")
+
+        //==============================================================
+        // TC6 RX 双标签 (Q-in-Q): 只剥外层
+        //==============================================================
+        tc_num = 6;
+        reset_bus();
+        strip_en = 1'b1;
+        build_frame(pkt, 42, 16'h0800, 1'b1, 16'h2037, 1'b1); // 14+8+42 = 64B
+        `CHK(pkt.size() == 64, "TC6 帧构造长度应为 64")
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);
+        for (int i = 16; i < 64; i++) exp.push_back(pkt[i]);  // 仅去掉外层 4B
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC6 双标签");
+        `CHK(strip_cnt == 16'd1, "TC6 只应剥离一次")
+
+        //==============================================================
+        // TC7 RX 外层 TPID=0x88A8 不剥离
+        //==============================================================
+        tc_num = 7;
+        reset_bus();
+        strip_en = 1'b1;
+        build_frame(pkt, 46, 16'h0800, 1'b0, 16'h0, 1'b0);
+        pkt[12] = 8'h88; pkt[13] = 8'hA8;                    // 改 TPID
+        exp.delete();
+        foreach (pkt[i]) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC7 0x88A8");
+        `CHK(strip_cnt == 0, "TC7 不应剥离 0x88A8")
+
+        //==============================================================
+        // TC8 TX passthru: 已带标签帧不重复插入
+        //==============================================================
+        tc_num = 8;
+        reset_bus();
+        insert_en   = 1'b1;
+        passthru_en = 1'b1;
+        tci         = 16'h1111;
+        build_frame(pkt, 46, 16'h0800, 1'b1, 16'h2037, 1'b0); // 64B 已带标签
+        exp.delete();
+        foreach (pkt[i]) exp.push_back(pkt[i]);
+        push_frame(pkt);
+        wait_done();
+        cmp_bytes(exp, "TC8 passthru");
+        `CHK(ins_cnt == 0, "TC8 passthru 不应插入")
+        `CHK(rx_bytes.size() == 64, "TC8 帧长应保持 64B")
+
+        //==============================================================
+        // TC9 背压 (m_tready 50%)
+        //==============================================================
+        tc_num = 9;
+        reset_bus();
+        insert_en = 1'b1;
+        tci       = 16'h0BEA;
+        build_frame(pkt, 50, 16'h0800, 1'b0, 16'h0, 1'b0);
+        exp.delete();
+        for (int i = 0; i < 12; i++) exp.push_back(pkt[i]);
+        exp.push_back(8'h81); exp.push_back(8'h00);
+        exp.push_back(8'h0B); exp.push_back(8'hEA);
+        for (int i = 12; i < 64; i++) exp.push_back(pkt[i]);
+        // 背压: m_tready 50% 占空比 (bp_on 打开)
+        bp_on = 1'b1;
+        push_frame(pkt);
+        wait_done(20000);
+        bp_on = 1'b0;
+        cmp_bytes(exp, "TC9 背压插入");
+        `CHK(ins_cnt == 16'd1, "TC9 背压下仍应插入一次")
+
+        //==============================================================
+        // TC10 无气泡: 帧内输出拍必须满 8 字节
+        //==============================================================
+        tc_num = 10;
+        `CHK(bad_total == 0,
+             $sformatf("TC10 帧内出现 %0d 个不满 8 字节的输出拍 (气泡)", bad_total))
+
+        //==============================================================
+        // 汇总
+        //==============================================================
         repeat (5) @(posedge clk);
-        rst_n <= 1'b1;
-        @(posedge clk);
-
-        // TC1: Pass-through — 80-byte packet
-        $display("\n=== TC1: Pass-through ===");
-        gen_pkt(pkt, 80, 1'b0);
-        send_packet(pkt, 2'b00);
-        check_result("TC1 Pass-through");
-
-        // TC2: Insert — 80-byte, vlan_tag=0x2037 → expect 84B
-        $display("\n=== TC2: Insert ===");
-        gen_pkt(pkt, 80, 1'b0);
-        send_packet(pkt, 2'b01, 16'h2037);
-        check_result("TC2 Insert");
-
-        // TC3: Remove — 84-byte with VLAN tag → expect 80B
-        $display("\n=== TC3: Remove ===");
-        gen_pkt(pkt, 84, 1'b1);
-        send_packet(pkt, 2'b10);
-        check_result("TC3 Remove");
-
-        // TC4: Mode switch
-        $display("\n=== TC4: Mode switch ===");
-        gen_pkt(pkt, 64, 1'b0);
-        send_packet(pkt, 2'b01, 16'h1111);
-        check_result("TC4a Insert");
-
-        gen_pkt(pkt, 64, 1'b0);
-        send_packet(pkt, 2'b00);
-        check_result("TC4b Pass-through");
-
-        // TC5: Min frame (64B) insert → 68B
-        $display("\n=== TC5: Min frame insert ===");
-        gen_pkt(pkt, 64, 1'b0);
-        send_packet(pkt, 2'b01, 16'hA005);
-        check_result("TC5 Min insert");
-
-        // TC6: Large frame (256B) insert → 260B
-        $display("\n=== TC6: Large frame insert ===");
-        gen_pkt(pkt, 256, 1'b0);
-        send_packet(pkt, 2'b01, 16'hBEEF);
-        check_result("TC6 Large insert");
-
-        // TC7: Remove on non-VLAN frame (should pass-through)
-        $display("\n=== TC7: Remove no-tag ===");
-        gen_pkt(pkt, 80, 1'b0);
-        send_packet(pkt, 2'b10);
-        check_result("TC7 Remove no-tag");
-
-        // Summary
-        $display("\n==================================");
-        $display("=== TEST SUMMARY ===");
-        $display("  PASS: %0d  FAIL: %0d", pass_cnt, fail_cnt);
-        if (fail_cnt == 0)
-            $display("  RESULT: ALL PASS");
-        else
-            $display("  RESULT: %0d FAILURES", fail_cnt);
-        $display("==================================\n");
-
+        if (err_cnt == 0) begin
+            $display("RESULT: PASS (tb_vlan_tag_10g: 10 TC)");
+        end else begin
+            $display("RESULT: FAIL (%0d errors)", err_cnt);
+            $fatal(1, "tb_vlan_tag_10g FAILED");
+        end
         $finish;
+    end
+
+    // 全局超时保护
+    initial begin
+        #2_000_000;
+        $display("RESULT: FAIL (timeout)");
+        $fatal(1, "tb_vlan_tag_10g TIMEOUT");
     end
 
 endmodule

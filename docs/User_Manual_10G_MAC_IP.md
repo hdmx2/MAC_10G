@@ -249,6 +249,13 @@ glbl_rstn ──► reset_sync ──► xgmii_rst_n  (MAC 数据通路)
 |------|--------|------|--------|------|
 | 0x640 | `VLAN_CONTROL` | R/W | `0x0000_0000` | bit0=tx_insert, bit1=rx_strip, bit2=passthru |
 | 0x644 | `VLAN_TCI` | R/W | `0x0000_0000` | [15:0]=PCP+DEI+VID |
+| 0x648 | `VLAN_INS_CNT` | RO | `0x0000_0000` | TX 插入标签帧数（饱和计数） |
+| 0x64C | `VLAN_STRIP_CNT` | RO | `0x0000_0000` | RX 剥离标签帧数（饱和计数） |
+| 0x650 | `VLAN_SHORT_CNT` | RO | `0x0000_0000` | 帧过短未插入次数（饱和计数） |
+
+> 三个 VLAN 计数器为只读快照值，与 MAC 统计计数器同时刷新（周期快照或
+> STATS_CTRL(0x660) bit0 软件快照），由 STATS_CTRL bit1 `CLEAR_ALL` 清零。
+> 统计周期快照约 419 µs；软件刚读出非零值前建议先触发一次快照。
 
 ### 4.6 流控 (0x660–0x69F)
 

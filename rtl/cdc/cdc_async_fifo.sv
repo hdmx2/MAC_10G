@@ -237,7 +237,10 @@ module cdc_async_fifo #(
         if (!rd_rst_n)
             empty_reg <= 1'b1;  // 复位后为空
         else
-            empty_reg <= empty_comb;
+            // MI-065-DP: 用 rptr_gray_next (含本拍 pop) 计算, 使 empty 与实际可读数据对齐。
+            //   原用 empty_comb (pop 前的指针) 滞后一拍: FIFO 弹空后的一拍仍报"非空",
+            //   消费侧 (axis_if_rx) 会再弹一次读到同一个字 → 首字重复/重复输出。
+            empty_reg <= (rptr_gray_next == wptr_sync_to_rd);
     end
 
     assign full  = full_reg;
@@ -314,21 +317,18 @@ module cdc_async_fifo #(
     //=========================================================================
     generate
         if (FWFT) begin : gen_fwft
-            // 预取当前数据 (rptr_bin 指向的地址)
-            // MI-054 修复 (CRT-101 + FWFT 回归):
-            //   MI-041 将 rd_addr_prefetch 改为 rptr_bin+1 (无条件预取) 打断组合环,
-            //   但 rptr_bin+1 指向 NEXT word, 导致 FWFT 输出错误数据。
-            //   MI-054: 改回 rptr_bin (当前 word), 组合环已由 empty 寄存器化打断。
-            //   empty_reg (寄存器) → rd_en → rptr_gray_next → rptr_gray (寄存器)
-            //   路径中有 2 级寄存器, 无 LUT 级组合环。
-            (* dont_touch = "true" *) logic [ADDR_WIDTH-1:0] rd_addr_prefetch;
-            assign rd_addr_prefetch = rptr_bin[ADDR_WIDTH-1:0];
+            // MI-065-DP: 真正 show-ahead — rd_data 恒为当前读指针所指的字 (FIFO 头部);
+            //   本拍 pop 时同沿预取第 2 个字 (pop 后取数), 连续读不重复、不跳字。
+            (* dont_touch = "true" *) logic [ADDR_WIDTH-1:0] rd_addr_next;
+            logic rd_advance;
+            assign rd_advance   = rd_en && !empty_comb;
+            assign rd_addr_next = rptr_bin[ADDR_WIDTH-1:0] + rd_advance;
             // MI-045: 统一异步复位风格 (posedge clk or negedge rst_n)
             always_ff @(posedge rd_clk or negedge rd_rst_n) begin
                 if (!rd_rst_n) begin
                     rd_data <= '0;
-                end else begin
-                    rd_data <= mem[rd_addr_prefetch];
+                end else if (rd_advance || !empty_comb) begin
+                    rd_data <= mem[rd_addr_next];
                 end
             end
         end else begin : gen_no_fwft
@@ -361,6 +361,26 @@ module cdc_async_fifo #(
     endproperty
     no_underflow_check: assert property (no_underflow)
         else $error("[cdc_async_fifo] UNDERFLOW: read while empty");
+
+`ifdef XSIM
+    // MI-065-DP: FWFT show-ahead 数据正确性
+    //   读有效拍之后的下一拍, rd_data 必须等于新读指针所指的字 (mem[rptr_bin]),
+    //   即"期望字"; 违反说明出现重复字/跳字 (首字重复缺陷的回归守卫)。
+    property p_fwft_show_ahead;
+        @(posedge rd_clk) disable iff (!rd_rst_n)
+        (rd_en && !empty_comb) |=> (rd_data == mem[rptr_bin[ADDR_WIDTH-1:0]]);
+    endproperty
+    a_fwft_show_ahead: assert property (p_fwft_show_ahead)
+        else $error("[cdc_async_fifo] FWFT show-ahead mismatch: rd_data != mem[rptr]");
+
+    // 弹空后不得再次呈现同一个字 (post-pop empty 语义守卫)
+    property p_no_repeat_after_empty;
+        @(posedge rd_clk) disable iff (!rd_rst_n)
+        (rd_en && !empty_comb && (rd_avail_words == 1)) |=> empty;
+    endproperty
+    a_no_repeat_after_empty: assert property (p_no_repeat_after_empty)
+        else $error("[cdc_async_fifo] empty not asserted after popping the last word");
+`endif
 
     // Gray码单bit翻转 (跨时钟域)
     //   MI-061-B1: 加 $isunknown 防护 — 复位释放初期跨域同步链建立前

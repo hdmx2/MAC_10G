@@ -49,7 +49,7 @@ module tb_mac_10g_fullchain;
     logic [63:0] xgmii_txd;
     logic [7:0]  xgmii_txc;
     logic        xgmii_tx_valid;
-    logic [65:0] enc_block0, enc_block1;
+    logic [65:0] enc_block0;
     logic        enc_valid;
     logic        enc_busy;
 
@@ -91,6 +91,7 @@ module tb_mac_10g_fullchain;
         .tx_userrdy_done  (1'b1),
         .rx_userrdy_done  (1'b1),
         .block_lock       (block_lock),
+        .restart_i        (1'b0),   // 0011: 软复位输入, TB 不触发
         .tx_reset         (tx_reset),
         .rx_reset         (rx_reset),
         .tx_userrdy       (tx_userrdy),
@@ -167,7 +168,6 @@ module tb_mac_10g_fullchain;
         .xgmii_txc_i   (xgmii_txc),
         .xgmii_valid_i (xgmii_tx_valid),
         .tx_block0_o   (enc_block0),
-        .tx_block1_o   (enc_block1),
         .tx_valid_o    (enc_valid),
         .enc_busy_o    (enc_busy)
     );

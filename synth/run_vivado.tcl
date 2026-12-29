@@ -64,6 +64,12 @@ if {[llength $pma_files] > 0} { add_files -fileset sources_1 $pma_files }
 set mgmt_files [glob -nocomplain ${rtl_root}/mgmt/*.sv]
 if {[llength $mgmt_files] > 0} { add_files -fileset sources_1 $mgmt_files }
 
+# --- 0015: 死模块排除 (顶层无例化, 仅自身 TB 使用; 文件保留) ---
+set cdc_files  [lsearch -all -inline -not $cdc_files  ${rtl_root}/cdc/clk_gen.sv]
+set if_files   [lsearch -all -inline -not $if_files   ${rtl_root}/interface/xgmii_if.sv]
+set mgmt_files [lsearch -all -inline -not $mgmt_files ${rtl_root}/mgmt/pcs_csr_if.sv]
+puts "\[INFO\] 0015 excluded dead modules: clk_gen.sv / xgmii_if.sv / pcs_csr_if.sv"
+
 # --- Top-level (last) ---
 set top_files [glob -nocomplain ${rtl_root}/top/mac_10g_top.sv]
 if {[llength $top_files] > 0} { add_files -fileset sources_1 $top_files }
